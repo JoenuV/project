@@ -132,8 +132,9 @@ function boot() {
   // Licht einschalten im Countdown: zuerst dunkel, die Klappen gehen auf, dann springt das Licht an, blendet kurz und beruhigt sich
   const ON = .5, glimmer = (t) => (t < ON ? 0 : Math.min(1, (t - ON) / .07) * (1 + .75 * Math.exp(-(t - ON) * 6.5)));
   function dazzle() { // Schein in der Linse, nur solange die Kamera von vorn ins Licht schaut
-    const l = []; if ((mode === 'count' || (photo && own > .5)) && glim > .02 && sun < .5) for (const [c, m] of [[car, model], ...(foe ? [[foe, foeM]] : [])]) for (const { o, c: q } of m.lens) {
-      const p = o.localToWorld(q.clone()), h = head(c), dx = cam.position.x - p.x, dz = cam.position.z - p.z, f = clamp(((Math.sin(h) * dx - Math.cos(h) * dz) / (Math.hypot(dx, dz) || 1) - .1) / .7, 0, 1); if (f > 0) l.push([p, f * glim * (ink.calm ? .6 : 1)]); } flare.set(l);
+    const l = []; if ((mode === 'count' || (photo && own > .5)) && glim > .02 && (photo || sun < .5)) for (const [c, m] of [[car, model], ...(foe ? [[foe, foeM]] : [])]) for (const { o, c: q } of m.lens) {
+      const p = o.localToWorld(q.clone()), h = head(c), dx = cam.position.x - p.x, dz = cam.position.z - p.z, f = clamp(((Math.sin(h) * dx - Math.cos(h) * dz) / (Math.hypot(dx, dz) || 1) - .1) / .7, 0, 1); if (f > 0 && (c === car || sun < .5)) l.push([p, f * glim * (ink.calm ? .6 : 1) * (1 - .2 * sun)]); }
+    if (photo && own > .5) for (const q of model.lamps) { const p = (model.rig ?? model.body).localToWorld(q.clone()), h = model.rig && car.tow ? car.tow.psi : head(car), dx = cam.position.x - p.x, dz = cam.position.z - p.z, f = clamp((-(Math.sin(h) * dx - Math.cos(h) * dz) / (Math.hypot(dx, dz) || 1) - .15) / .6, 0, 1); if (f > 0) l.push([p, -f * .8]); } flare.set(l);
   }
   function throwBeam(i, m) { beams[i].matrix.copy(m.root.matrixWorld); beams[i].matrixWorldNeedsUpdate = true; }
   function stellen(c, m, dt) { // ein Auto auf die Strasse stellen
@@ -143,19 +144,19 @@ function boot() {
     if (m.rig && c.tow) { m.rig.rotation.y = h - c.tow.psi; m.rig.rotation.z = clamp((c.tow.out ?? 0) * .16 + (c.tow.whip ?? 0) * .03, -.13, .13); } for (const w of m.wheels) { w.sp.rotation.x -= ((c.v / (m.R ?? .31)) * (w.front ? 1 : c.drift ? 1.5 : 1) + (w.front ? 0 : burn * 60)) * dt; if (w.front) w.st.rotation.y = -(c.drift ? -c.beta * .75 + c.steer * .1 : c.steer * .4); }
     m.pop?.(m.fly && !track.fly ? clamp((c.alt ?? 0) / .9, 0, 1) : Math.max(0, popK)); m.fly?.(track.fly ? track.lift(c.s) + c.alt : c.alt ?? 0); if (c === car && leap) r.visible = false; cover(m, dt); m.seat?.(c !== car || !blown); m.brake((c.braking || (mode === 'garage' && lamp !== false)) && (c !== car || lit === 1));
     if (c === car && blown) { const t = blown.t, u = clamp(t / .62, 0, 1); r.position.y += 3.4 * u * (1 - u); r.rotation.x += Math.sin(u * 3.14) * .2; m.body.rotation.z += Math.sin(u * 3.14) * blown.side * .3 + blown.side * .035 * u; } // hochgeschleudert
-    m.lights((c === car ? own : sun > .5 ? 0 : 1) * (c === car || c === foe ? Math.min(1, glim) : 1), sun); r.updateMatrixWorld();
+    m.lights((c === car ? own : sun > .5 ? 0 : 1) * (c === car || c === foe ? Math.min(1, glim) : 1), sun, !!photo && c === car && sun > .5); r.updateMatrixWorld();
   }
   // Stoffverdeck: fährt bei Regen in gut anderthalb Sekunden zu, bei trockenem Wetter wieder auf
   function cover(m, dt) { if (!m.top) return; const to = pour ? 1 : 0, k0 = m.k ?? 0; m.k = k0 + clamp(to - k0, -dt / 1.6, dt / 1.6); if (m === model && m.k !== k0) { if (k0 === 1 - to) snd.hit(500, .5, .25); if (m.k === to) snd.hit(1500, .06, .4); } m.top(m.k); }
   // Licht von Hand: beim Fahren, in der Garage und im Fotomodus. Es bleibt so bis zum nächsten Start
   const LAMPS = [...document.querySelectorAll('.lamp')]; let shown = null;
   function bulbs() { const on = shines() && lit > 0; if (on === shown) return; shown = on; for (const b of LAMPS) { b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); } }
-  function flick() { if (lit < 1 || mode === 'count') return; lamp = !shines(); snd.start(); snd.hit(lamp ? 3200 : 1800, .05, .4); bulbs(); }
+  function flick() { if (lit < 1 || mode === 'count') return; lamp = !shines(); if (photo) photo.auto = false; snd.start(); snd.hit(lamp ? 3200 : 1800, .05, .4); bulbs(); }
   // Fotomodus: die Welt steht still, die Kamera kreist frei um das Auto. Aus der Pause und aus der Garage
   function shoot(on) {
     if (on === !!photo) return; const inn = mode === 'garage';
     if (on) { if (!inn && (mode !== 'pause' || pause.was !== 'drive')) return; close(); snd.start(); const big = model.cam ? 1.9 : 1, port = cam.aspect < 1; photo = new Eye(inn ? orb : car.d - car.beta > 0 ? -.72 : .72, inn ? Math.max(.08, tilt) : .13, port, big); photo.px = px; photo.sun = null; photo.old = [cam.position.clone(), cam.quaternion.clone(), cam.up.clone(), cam.fov]; held = null; fingers.clear(); keys.clear(); $('camt').classList.toggle('off', store.get('fotos', 0) > 2); }
-    else { const { px: p, old: o, sun: s, free: f } = photo; if (inn) { orb = photo.turn; idle = 0; spin = 0; } photo = null; if (f && !inn) world.update(car.s, 99, BACK); if (p !== px) { px = p; resize(); } cam.position.copy(o[0]); cam.quaternion.copy(o[1]); cam.up.copy(o[2]); cam.fov = o[3]; settle(); if (s !== null || f) air(0, 99); trails.forEach((t) => (t.o.material.opacity = 1)); if (!inn) { pose(0); air(0); draw(); } }
+    else { const { px: p, old: o, sun: s, free: f } = photo; if (photo.auto) lamp = null; if (inn) { orb = photo.turn; idle = 0; spin = 0; } photo = null; if (f && !inn) world.update(car.s, 99, BACK); if (p !== px) { px = p; resize(); } cam.position.copy(o[0]); cam.quaternion.copy(o[1]); cam.up.copy(o[2]); cam.fov = o[3]; settle(); if (s !== null || f) air(0, 99); trails.forEach((t) => (t.o.material.opacity = 1)); if (!inn) { pose(0); air(0); draw(); } }
     document.body.classList.toggle('photo', on); $('cd').classList.toggle('day', sun > .5); txt('cp', px ? 'Pixel' : 'Normal');
   }
   // Zwei Finger schieben die Kamera frei durch die Welt, die Strecke wird um sie herum weitergebaut. Am Computer auch WASD oder Pfeile, Q und E
@@ -173,7 +174,7 @@ function boot() {
   }
   function frozen(dt) { wander(dt); popK += ((own < .5 || (track.fly && track.lift(car.s) < .12) ? 0 : 1) - popK) * (1 - Math.exp(-dt * 5)); still(); pose(0); air(0, dt); if (photo.sun !== null) trails.forEach((t) => (t.o.material.opacity = 1 - .9 * sun)); glare(); if (nuke) bomb(0); rain.u.uC.value.copy(cam.position); draw(); }
   // Tag oder Nacht nur für das Foto, danach ist wieder die Zeit der Strecke
-  function noon() { photo.sun = (photo.sun ?? sun) > .5 ? 0 : 1; $('cd').classList.toggle('day', !!photo.sun); snd.start(); snd.hit(photo.sun ? 2600 : 1500, .05, .4); }
+  function noon() { if (lamp === null && shines()) { lamp = true; photo.auto = true; } /* wer das Licht an hat, behält es am Tag */ photo.sun = (photo.sun ?? sun) > .5 ? 0 : 1; $('cd').classList.toggle('day', !!photo.sun); snd.start(); snd.hit(photo.sun ? 2600 : 1500, .05, .4); }
   // Scheinwerfer der anderen folgen der Kamera und dem Licht
   const glare = () => glows.forEach((g, i) => { const c = flow?.cars[i]; g.o.visible = !!c && !c.crashed && c.dir < 0 && sun < .5; if (!g.o.visible) return; const m = models[c.model]; g.set(m.body.matrixWorld, ...(m.eyes ?? [.54, .66, -2.1]), cam.position.distanceTo(m.root.position)); });
   // Auslösen: einmal gross zeichnen und in ein eigenes Bild kopieren, Pixel Art wird scharf vergrössert

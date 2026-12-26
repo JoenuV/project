@@ -66,13 +66,13 @@ export class Brands {
 }
 // Schein eigener Scheinwerfer, wenn man von vorn hineinschaut: heller Kern, warmer Hof, feine Strahlen wie im Auge oder in der Kamera
 export class Flare {
-  constructor(scene, n = 4) {
+  constructor(scene, n = 8) { // k unter 0: roter Schein der Rücklichter
     const g = this.g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-.5, -.5, 0, .5, -.5, 0, .5, .5, 0, -.5, .5, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.instanceCount = 0; this.a = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); g.setAttribute('a', this.a);
     this.o = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
-      vertexShader: 'attribute vec4 a;varying vec2 q;varying float k;void main(){k=a.w;q=position.xy*2.;vec4 c=modelViewMatrix*vec4(a.xyz,1.);c.xy+=position.xy*(2.+1.4*k);gl_Position=projectionMatrix*c;}',
+      vertexShader: 'attribute vec4 a;varying vec2 q;varying float k;void main(){k=a.w;q=position.xy*2.;vec4 c=modelViewMatrix*vec4(a.xyz,1.);c.xy+=position.xy*(k<0.?1.5:2.+1.4*k);gl_Position=projectionMatrix*c;}',
       fragmentShader: `varying vec2 q;varying float k;void main(){float d=length(q),a=atan(q.y,q.x),f=smoothstep(1.,.35,d);
         float ray=pow(abs(cos(a*3.+.35)),70.)*.5+pow(abs(cos(a*7.+1.1)),40.)*.22,core=exp(-d*d*210.),halo=.085/(.05+d*d*14.),st=exp(-abs(q.y)*70.)*exp(-abs(q.x)*3.4);
-        vec3 c=vec3(1.,.98,.9)*core*1.3+vec3(1.,.85,.55)*halo*.34*f+vec3(1.,.9,.68)*ray*exp(-d*7.5)*.55+vec3(.75,.85,1.)*st*.2*f;gl_FragColor=vec4(c*k,0.);}` })); this.o.frustumCulled = false; this.o.renderOrder = 8; scene.add(this.o);
+        vec3 c=vec3(1.,.98,.9)*core*1.3+vec3(1.,.85,.55)*halo*.34*f+vec3(1.,.9,.68)*ray*exp(-d*7.5)*.55+vec3(.75,.85,1.)*st*.2*f;if(k<0.)c=vec3(1.,.10,.08)*halo*.42*f+vec3(1.,.5,.4)*core*.5;gl_FragColor=vec4(c*abs(k),0.);}` })); this.o.frustumCulled = false; this.o.renderOrder = 8; scene.add(this.o);
   }
   set(l) { l.forEach(([p, k], i) => this.a.setXYZW(i, p.x, p.y, p.z, k)); this.a.needsUpdate = true; this.g.instanceCount = l.length; this.o.visible = l.length > 0; }
 }
