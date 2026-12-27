@@ -15,6 +15,7 @@ import { buildHill } from '../src/hill.js';
 import { BIOMES, PLACES, WASTE, ZONE, bay, placesOf, chosen, timeOf, code } from '../src/biome.js';
 import { Eye, SPACE, NARROW, ROAM, WASTELAND, CEIL, ground, locate } from '../src/photo.js';
 import { SEATS, VIEWS, seat, turnOf } from '../src/cabin.js';
+import { BAYS, inBay } from '../src/blast.js';
 import { slide, lens, blend, STOP, NAME, OUT, END, FAR } from '../src/opening.js';
 import { forecast, dryBeach } from '../src/weather.js';
 import { ENGINES, GEARS, Motor, Tyres, loop, squeal } from '../src/engine.js';
@@ -522,4 +523,9 @@ test('Vorspann: das Auto driftet ohne Sprung ins Bild und steht am Schluss genau
   for (let t = 1 / 60; t < END; t += 1 / 60) { const q = slide(t); assert.ok(q.back <= p.back + 1e-9 && p.back - q.back < 1.2 && Math.abs(q.beta - p.beta) < .11 && Math.abs(q.side - p.side) < .1, 'Sprung bei ' + t.toFixed(2)); assert.ok(Math.abs((p.back - q.back) * 60 - (p.v + q.v) / 2) < 1.5); assert.ok(q.side - 2.4 < 1.5 && q.side >= 0); far = Math.max(far, q.beta); p = q; }
   assert.ok(far > 1 && far < 1.2, 'richtig quer'); const z = slide(OUT); assert.deepEqual([z.back, z.v, z.brake], [0, 0, false]); assert.ok(Math.abs(z.side) + Math.abs(z.beta) < 1e-9);
   for (const port of [false, true]) for (let t = 0; t <= END; t += .05) { const l = lens(t, port); assert.ok(l.h > .25 && l.h < .5, 'am Boden'); assert.ok(l.f > 4 && l.fov < 75 && l.follow >= 0 && l.follow <= 1); } assert.equal(blend(OUT), 0); assert.equal(blend(END), 1);
+});
+
+test('Motorbrand: jedes Auto hat seinen Motorraum, vorne vor der Scheibe, beim DeLorean hinten, beim Kei Truck unter der Ladefläche', () => {
+  for (const { id, box } of CARS) { const b = BAYS[id]; assert.ok(b, id); assert.ok(b.z0 < b.z1 && b.z0 > -box[0] - .2 && b.z1 < box[0] && b.w < box[1], id); for (let i = 0; i < 200; i++) { const [x, y, z] = inBay(b); assert.ok(Math.abs(x) < box[1] + .1 && y > .4 && y < 2 && z >= b.z0 - .04 && z <= b.z1, id); }
+    if (id === 'delo') assert.ok(b.z0 > 1); else if (id === 'kei') assert.ok(b.under && b.z0 > SEATS[id].eye[2] && b.z1 < 1); else assert.ok(b.z1 <= SEATS[id].cut[1] + .2, id + ' brennt vor der Scheibe'); }
 });

@@ -41,29 +41,6 @@ export class Puffs {
     P.needsUpdate = A.needsUpdate = true;
   }
 }
-// Explosion: Blitz und Druckwelle, Feuerball, aufsteigende Feuersäule, danach schwarzer Rauch. k: Grösse, vx/vz: Schwung des Autos, calm: ohne grellen Blitz
-export function fireball(P, x, y, z, { k = 1, vx = 0, vz = 0, calm = false } = {}) {
-  const r = () => Math.random() - .5, R = Math.random, put = (n, f) => { for (let i = 0; i < Math.round(n); i++) f(i); };
-  put(10 * k, () => P.emit(x + r() * 2.4 * k, y + 1 + R() * 1.6 * k, z + r() * 2.4 * k, { size: (1.1 + R()) * k, grow: 1.5, max: 1.3 + R() * .9, wait: .22 + R() * .5, spark: .47, vy: 2.2 + R() * 2.4, vx: vx * .2 + r() * 2.5, vz: vz * .2 + r() * 2.5 }));
-  P.emit(x, y + .8, z, { size: 7 * k, grow: 5 * k, max: 1.15, spark: 4, vy: 1.5, vx: vx * .3, vz: vz * .3 }); if (!calm) P.emit(x, y + .4, z, { size: 13 * k, grow: 16 * k, max: .24, spark: 4, vy: 0, vx: vx * .5, vz: vz * .5 }); P.emit(x, y + .3, z, { size: 1.5 * k, grow: 40 * k, max: .34, spark: 5, vy: 0, vx: vx * .5, vz: vz * .5 });
-  put(8 * k, (i) => P.emit(x + r() * 1.2 * k, y + .3 + R() * .8, z + r() * 1.2 * k, { size: (1.3 + R() * .7) * k, grow: 2.8 * k, max: .75 + R() * .6, wait: i * .035, spark: 2, vy: 4.5 + R() * 5 * k, drag: 1.7, vx: vx * .3 + r() * 2.4, vz: vz * .3 + r() * 2.4 })); // Säule
-  put(15 * k, () => { const a = R() * 6.283, v = (5 + R() * 9) * k; P.emit(x + r(), y + r() * .5, z + r(), { size: (1.2 + R() * 1.2) * k, grow: 7 * k, max: .42 + R() * .5, spark: 2, vy: .6 + R() * 5, drag: 4.2, vx: vx * .5 + Math.cos(a) * v, vz: vz * .5 + Math.sin(a) * v }); }); // Ball
-  put(26 * k, (i) => P.emit(x, y, z, { size: i % 4 ? .06 + R() * .1 : .2 + R() * .26, grow: 0, spark: i % 4 ? 1 : 3, g: 9.8, vy: 3 + R() * 9, max: .9 + R() * .9, vx: vx * .4 + r() * 19, vz: vz * .4 + r() * 19 }));
-}
-// Brennende Trümmer: fliegen im Bogen, ziehen Feuer und Rauch hinter sich her, hüpfen und brennen am Boden aus
-export class Brands {
-  constructor(max = 22) { this.l = []; this.max = max; }
-  clear() { this.l = []; }
-  // ground(x, z): Höhe der Strasse an dieser Stelle
-  add(ground, x, y, z, n, vx = 0, vz = 0, s = 1) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, v = 3 + Math.random() * 7; this.l.push({ ground, x, y, z, vx: vx * .4 + Math.cos(a) * v, vy: 5 + Math.random() * 6, vz: vz * .4 + Math.sin(a) * v, t: 1.1 + Math.random() * 1.3, s: s * (.7 + Math.random() * .6), e: 0 }); } if (this.l.length > this.max) this.l.splice(0, this.l.length - this.max); }
-  update(dt, P) {
-    for (const b of this.l) {
-      b.t -= dt; b.vy -= 11 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; const y = b.ground(b.x, b.z) + .12; if (b.y < y) { b.y = y; b.vy = b.vy < -2.5 ? -b.vy * .34 : 0; b.vx *= .55; b.vz *= .55; }
-      if ((b.e -= dt) > 0) continue; b.e = .038; const f = Math.min(1, b.t * 1.6); P.emit(b.x, b.y + .12, b.z, { size: (.42 + Math.random() * .3) * b.s * f, grow: -.25, max: .3 + Math.random() * .26, spark: 2, vy: .9 + Math.random(), vx: b.vx * .25, vz: b.vz * .25 }); if (Math.random() < .22) P.emit(b.x, b.y + .4, b.z, { size: .3 * b.s, grow: .9, max: .8, spark: .45, vy: 1.6 });
-    }
-    this.l = this.l.filter((b) => b.t > 0);
-  }
-}
 // Schein eigener Scheinwerfer, wenn man von vorn hineinschaut: heller Kern, warmer Hof, feine Strahlen wie im Auge oder in der Kamera
 export class Flare {
   constructor(scene, deep = false, n = deep ? 64 : 4) { // k unter 0: roter Schein der Rücklichter. deep: was davor steht, verdeckt den Schein
