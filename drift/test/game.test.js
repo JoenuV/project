@@ -15,6 +15,7 @@ import { buildHill } from '../src/hill.js';
 import { BIOMES, PLACES, WASTE, ZONE, bay, placesOf, chosen, timeOf, code } from '../src/biome.js';
 import { Eye, SPACE, NARROW, ROAM, WASTELAND, CEIL, ground, locate } from '../src/photo.js';
 import { SEATS, VIEWS, seat, turnOf } from '../src/cabin.js';
+import { slide, lens, blend, STOP, NAME, OUT, END, FAR } from '../src/opening.js';
 import { forecast, dryBeach } from '../src/weather.js';
 import { ENGINES, GEARS, Motor, Tyres, loop, squeal } from '../src/engine.js';
 import { Traffic, outcome } from '../src/traffic.js';
@@ -514,4 +515,11 @@ test('Fotokamera frei: zwei Finger schieben sie überall hin, nie unter den Bode
     far = Math.max(far, e.moved); assert.ok(e.free); e.home(); assert.ok(!e.free); const b = e.view(car, t, p.a); assert.ok(Math.hypot(b.at[0] - car.x, b.at[2] - car.z) < 1e-9); }
   assert.ok(far > 40, 'kommt weit: ' + far); assert.ok(WASTELAND[0] < 0);
   const t = new Track(3, false, 'reis'); t.ensure(3000); const p = t.at(500), car = { s: 500, d: 0, x: p.x, z: p.z, alt: 0 }, e = new Eye(Math.PI, .3, false); e.dist = 3; for (let i = 0; i < 40; i++) { e.zoom(1.05); e.roam(1 / 60, [0, 0, 0], true, car, t, p.a); } const a = locate(t, car.x + e.o[0], car.z + e.o[2], 500).s; assert.ok(a > 508, 'fliegt nach vorn ' + a); for (let i = 0; i < 60; i++) e.roam(1 / 60, [0, 0, 0], false, car, t, p.a); assert.ok(locate(t, car.x + e.o[0], car.z + e.o[2], 500).s > a + 1, 'Schwung');
+});
+
+test('Vorspann: das Auto driftet ohne Sprung ins Bild und steht am Schluss genau auf dem Platz in der Garage', () => {
+  assert.ok(NAME < STOP && STOP < OUT && OUT < END && END < 6); const a = slide(0); assert.equal(a.back, FAR); let p = a, far = 0;
+  for (let t = 1 / 60; t < END; t += 1 / 60) { const q = slide(t); assert.ok(q.back <= p.back + 1e-9 && p.back - q.back < 1.2 && Math.abs(q.beta - p.beta) < .11 && Math.abs(q.side - p.side) < .1, 'Sprung bei ' + t.toFixed(2)); assert.ok(Math.abs((p.back - q.back) * 60 - (p.v + q.v) / 2) < 1.5); assert.ok(q.side - 2.4 < 1.5 && q.side >= 0); far = Math.max(far, q.beta); p = q; }
+  assert.ok(far > 1 && far < 1.2, 'richtig quer'); const z = slide(OUT); assert.deepEqual([z.back, z.v, z.brake], [0, 0, false]); assert.ok(Math.abs(z.side) + Math.abs(z.beta) < 1e-9);
+  for (const port of [false, true]) for (let t = 0; t <= END; t += .05) { const l = lens(t, port); assert.ok(l.h > .25 && l.h < .5, 'am Boden'); assert.ok(l.f > 4 && l.fov < 75 && l.follow >= 0 && l.follow <= 1); } assert.equal(blend(OUT), 0); assert.equal(blend(END), 1);
 });
