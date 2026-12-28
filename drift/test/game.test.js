@@ -37,6 +37,8 @@ export function play(seed, spec, wet, input = makeBot(), max = 400) {
   assert.ok(worst < 0.05, 'Karosserie in der Wand: ' + worst.toFixed(2)); return { worst: +worst.toFixed(3), hits, m: Math.round(c.s), t: Math.round(run.t), score: run.score, driftT: Math.round(driftT), top: Math.round(run.top * 3.6), gates: run.gates };
 }
 
+Track.curl = false; // die meisten Tests prüfen das Fahrgefühl mit einem Fahrer, der nie bremst: ohne Haarnadeln. Die haben eigene Tests am Schluss
+const curly = (f) => { Track.curl = true; try { return f(); } finally { Track.curl = false; } };
 test('jedes Auto schafft die Strecke, trocken und nass', () => {
   for (const spec of CARS) for (const wet of [false, true]) {
     const r = [1, 2, 3, 4].map((s) => play(s, spec, wet));
@@ -529,3 +531,26 @@ test('Motorbrand: jedes Auto hat seinen Motorraum, vorne vor der Scheibe, beim D
   for (const { id, box } of CARS) { const b = BAYS[id]; assert.ok(b, id); assert.ok(b.z0 < b.z1 && b.z0 > -box[0] - .2 && b.z1 < box[0] && b.w < box[1], id); for (let i = 0; i < 200; i++) { const [x, y, z] = inBay(b); assert.ok(Math.abs(x) < box[1] + .1 && y > .4 && y < 2 && z >= b.z0 - .04 && z <= b.z1, id); }
     if (id === 'delo') assert.ok(b.z0 > 1); else if (id === 'kei') assert.ok(b.under && b.z0 > SEATS[id].eye[2] && b.z1 < 1); else if (b.right) assert.ok(id === 'peel' && b.z0 >= 0); else assert.ok(b.z1 <= SEATS[id].cut[1] + .2, id + ' brennt vor der Scheibe'); }
 });
+
+test('Haarnadeln: eng wie in Akina, nur am Berg, im Kirschwald und im Bambus, die Strasse kreuzt sich nie und das Gelände hat Platz', () => curly(() => {
+  let km = 0, n = 0, five = 0; for (let s = 0; s < 40; s++) for (const place of ['berg', 'sakura', 'zufall']) for (const race of [false, true]) {
+    const t = new Track(s, race, place); t.ensure(8000); const N = t.nodes, P = t.corners.filter((c) => c.pin); km += (race ? 2.4 : 8) * (place === 'zufall' ? 0 : 1); if (place !== 'zufall') n += P.length;
+    for (const q of N) assert.ok(Math.abs(q.a) < 1.45 && Math.abs(q.k) < 1 / 13.5, 'zu eng ' + 1 / q.k);
+    for (const c of P) { assert.ok(c.s > 700 && c.radius > 13.5 && c.radius < 24 && c.turn > 1.9, JSON.stringify(c)); assert.ok(['berg', 'sakura', 'bambus'].includes(t.biome(c.s)) && ['berg', 'sakura', 'bambus'].includes(t.biome(c.end))); assert.ok(c.end < (t.city ?? Infinity)); assert.equal(t.scene(Math.floor((c.s + 20) / 60)), null, 'Haus in der Haarnadel'); }
+    for (let i = 4; i < P.length; i++) if (P[i].s - P[i - 4].s < 420) five++;
+    for (let i = 0; i < N.length; i += 3) for (let j = i + 24; j < Math.min(N.length, i + 160); j += 3) assert.ok(Math.hypot(N[i].x - N[j].x, N[i].z - N[j].z) > 24, `zwei Strassen zu nah bei ${i * 2}`);
+    let p = t.profile(2), y = N[1].y; for (let m = 4; m < Math.min(3000, t.city ?? 3000); m += 2) { const g = N[m / 2].y - N[m / 2 - 1].y; assert.ok(g <= 1e-9 && Math.abs(g - y) < .02, 'Knick'); y = g; for (const k of [-1, 1]) assert.ok(t.room(m / 2, k).d > 13, 'kein Platz'); const q = t.profile(m); for (const e of ['w', 'r1', 'l1']) assert.ok(Math.abs(q[e] - p[e]) < 2.6, `Stufe ${e} bei ${m}: ${p[e]} ${q[e]}`); p = q; }
+  } console.log('Haarnadeln je km', (n / km).toFixed(2), 'Fünferketten', five); assert.ok(n / km > .8 && n / km < 3 && five > 5);
+}));
+test('Haarnadeln: jedes Auto kommt gebremst durch, trocken und nass, ohne hängen zu bleiben', () => curly(() => {
+  for (const spec of CARS) for (const wet of [false, true]) for (const fixed of [false, true]) { let hits = 0, pins = 0, m = 0, slow = 99, harm = 0; for (const seed of [1, 2, 3]) { const t = new Track(seed, false, 'berg'), c = newCar(t, { ...spec }, wet, 0), H = human(.1, true); c.fixed = fixed; let u; for (let i = 0; i < 120 * 90; i++) { t.ensure(c.s + 500); if (i % 2 === 0) u = H(c); step(c, u, 1 / 120); if (c.hit > 5) hits++; if (i > 1200) slow = Math.min(slow, c.v); } m += c.s; harm = Math.max(harm, c.harm); pins += t.corners.filter((q) => q.pin && q.end < c.s).length; }
+    console.log(spec.id, wet ? 'nass' : 'trocken', fixed ? 'classic' : 'neu', 'Haarnadeln', pins, 'harte Aufpralle', hits, 'langsamstes', (slow * 3.6).toFixed(0), 'km/h, Schaden', harm.toFixed(2), 'Schnitt', (m / 270 * 3.6).toFixed(0)); assert.ok(pins > 3, 'keine Haarnadel'); assert.ok(hits <= pins * .5 + 1, `${spec.id} ${wet} ${fixed}: ${hits} Aufpralle in ${pins} Haarnadeln`); assert.ok(slow > 4, spec.id + ' bleibt hängen ' + slow); }
+}));
+
+test('Haarnadeln: Rennen bleiben knapp, der Verkehr hält die Spur, die Fotokamera bleibt über dem Boden, nach dem Zeitsprung keine im Reisfeld', () => curly(() => {
+  let wins = 0, n = 0, wide = 0; for (const [i, me] of CARS.entries()) for (const k of [1, 4, 7]) { const own = CARS[(i + k) % CARS.length], r = duel(me, own, 40 + n, n % 3 === 0), id = me.id + ' gegen ' + own.id; n++; if (r.won) wins++; wide = Math.max(wide, Math.abs(r.me - r.foe)); assert.ok(r.me && r.foe && Math.abs(r.me - r.foe) < 9 && r.worst < .05, id + ' ' + JSON.stringify([r.me, r.foe, r.worst])); }
+  console.log('Siege', wins, 'von', n, 'grösster Abstand', wide.toFixed(1)); assert.ok(wins > n * .25 && wins < n * .85);
+  const rnd = rng(3); let met = 0, bad = 0; for (const [i, spec] of CARS.entries()) { const t = new Track(i + 1, false, 'berg'), c = newCar(t, { ...spec }, false, -2.4), F = new Traffic(t, 'high', rnd), H = human(.1, true, dodge(F, c)), seen = new Set(); let u, w = i; for (let k = 0; k < 120 * 70; k++) { t.ensure(c.s + 500); if (k % 2 === 0) u = H(c); step(c, u, 1 / 120); if (F.step(c, 1 / 120, () => [MIX[w++ % MIX.length], 0])) bad++; for (const o of F.cars) { seen.add(o); if (!o.crashed && k % 4 === 0) assert.ok(Math.abs(o.d) + o.spec.box[1] < 5.8, 'streift die Mauer ' + o.d); } } met += seen.size; } console.log('Verkehr', bad, 'von', met); assert.ok(bad <= met * .05);
+  let looked = 0; for (let s = 1; s < 7; s++) { const t = new Track(s, false, 'berg'); t.ensure(5000); for (const co of t.corners.filter((q) => q.pin).slice(0, 3)) { const m = (co.s + co.end) / 2, p = t.at(m), car = { s: m, d: 0, x: p.x, z: p.z, alt: 0 }, e = new Eye(s, .3, false), r = (k) => Math.sin(s * 7.7 + k * 31.3); for (let i = 0; i < 300; i++) { if (i % 50 < 30) e.shift(r(i / 50 | 0) * 26, r((i / 50 | 0) + .5) * 26); e.roam(1 / 60, [0, 0, 0], i % 50 < 30, car, t, p.a, [0, 1e9]); const v = e.view(car, t, p.a), q = locate(t, v.x, v.z, e.s ?? m); assert.ok([v.x, v.y, v.z, ...v.at].every(Number.isFinite)); assert.ok(v.y > q.q.y - .5, 'Kamera unter der Strasse'); looked++; } } } assert.ok(looked > 2000);
+  for (let s = 0; s < 20; s++) { const t = new Track(s, false, 'berg'); t.ensure(5000); const at = 1500, x = t.at(at + 60).x; t.shift(() => 'reis', at - 400, true, true, at + 90); assert.ok(t.corners.every((c) => !c.pin || c.s <= at + 90)); assert.ok(Math.abs(t.at(at + 60).x - x) < 1e-9, 'Strasse springt'); t.ensure(5000); for (let i = 1; i < t.nodes.length; i++) assert.ok(Math.abs(t.nodes[i].a - t.nodes[i - 1].a) < .16 && t.nodes[i].y <= t.nodes[i - 1].y + 1e-9, 'Knick'); }
+}));

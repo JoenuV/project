@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { STEP, HALF_W, rng } from './track.js';
+import { STEP, HALF_W, PINS, rng } from './track.js';
 import { roadMat, wallMat, solidMat, groundMat, spriteMat, cityMat, riceMat, fenceMat, sandMat, ruinMat, aeroMat, beachMat, seaMat, shoreMat } from './shader.js';
 import { cityTex, buildCity } from './city.js';
 import { shopTex, buildShop } from './shop.js';
@@ -51,7 +51,7 @@ export class World {
   drop(g) { this.scene.remove(g); g.traverse((o) => o.geometry?.dispose()); }
   update(s, budget = 1, back = 25) { // back: so weit bleibt die Strasse hinter dem Auto stehen
     const L = SEG * STEP, a = Math.max(-Math.ceil(BACK / L), Math.floor((s - back) / L)), b = Math.floor((s + 330) / L);
-    this.track.ensure((b + 2) * L); if (this.warm && --this.warm.n < 0) { this.drop(this.warm); this.warm = null; }
+    this.track.ensure((b + 2) * L + 280); if (this.warm && --this.warm.n < 0) { this.drop(this.warm); this.warm = null; }
     for (const [k, g] of this.chunks) if (k < a || k > b) { this.drop(g); this.chunks.delete(k); }
     for (let k = a; k <= b && budget > 0; k++) if (!this.chunks.has(k)) { const g = this.build(k); this.chunks.set(k, g); this.scene.add(g); budget--; }
   }
@@ -65,7 +65,7 @@ export class World {
   goHome(s) { this.track.goHome((Math.max(...this.chunks.keys()) + 1) * SEG * STEP, s); this.paint(); }
   paint() { if (this.track.zone(0) === 'berg') this.m.town ??= cityMat(suburbTex()); if (this.track.city) this.m.city ??= cityMat(cityTex(), 1); if (this.track.home) this.m.shop ??= cityMat(shopTex()); }
   build(k) {
-    const T = this.track, r = rng(k * 7919 + 13), i0 = k * SEG, W = HALF_W, S0 = i0 * STEP, bio = T.biome(S0), scene = bio === 'berg' || bio === 'vorort' ? T.scene(k) : null;
+    const T = this.track, r = rng(k * 7919 + 13), i0 = k * SEG, W = HALF_W, S0 = i0 * STEP, own = T.biome(S0), pinned = !T.fly && T.tight(k), bio = pinned && !PINS[own] && !WASTE[own] && own !== 'stadt' ? 'berg' : own /* nach einem Zeitsprung mitten in einer Haarnadel */, scene = bio === 'berg' || bio === 'vorort' ? T.scene(k) : null;
     const road = new Buf(), wall = new Buf(), ground = new Buf(), solid = new Buf(), spr = new Buf(), flora = new Buf(), rice = new Buf(), fence = new Buf(), town = new Buf();
     const pt = (n, d, h) => [n.x + Math.cos(n.a) * d, n.y + h, n.z + Math.sin(n.a) * d];
     if (T.fly) { this.m.city ??= cityMat(cityTex(), 1); this.air ??= skyMats(spriteMat); }
@@ -79,17 +79,19 @@ export class World {
     // Gelände: Querschnitt je Knoten, an den Grenzen gehen die Landschaften ineinander über
     const prof = Array.from({ length: SEG + 1 }, (_, i) => T.profile(i === SEG ? S0 + SEG * STEP - .01 : S0 + i * STEP)), lerp = (a, b, t) => a + (b - a) * t;
     const gy = (i, d) => { const p = prof[i - i0], a = Math.abs(d) - W; return d > 0 ? (a < 8 ? lerp(p.w, p.r1, Math.max(0, a - .8) / 7.2) : lerp(p.r1, p.r2, (a - 8) / 20)) : a < 9 ? lerp(-.1, p.l1, Math.max(0, a - 1.2) / 7.8) : lerp(p.l1, p.l2, (a - 9) / 19); };
+    // In engen Kurven endet das Gelände dort, wo das der Strasse gegenüber beginnt (room), und trifft es auf halber Höhe
+    const far = (i, d) => { const R = T.room(i, d); return R.d < 40 && Math.abs(d) > R.d ? Math.sign(d) * R.d : d; }, hy = (i, d) => { const R = T.room(i, d), h = gy(i, d); if (R.d > 40) return h; const u = Math.min(1, Math.abs(d) / R.d); return h + R.dy / 2 * u * u; };
     const PETAL = bio === 'sakura' ? [2, 1, 1] : undefined, EARTH = { berg: undefined, sakura: [1.9, 1.05, 1.7], bambus: [1.15, 1.3, .8], reis: [1.1, 1.35, .9], vorort: [1.1, 1.35, .9] }[bio];
     const blue = dry ? [.33, .19, .13] : [.36, .42, .56], hi = dry ? [.52, .33, .22] : [.55, .62, .76], ink = [.02, .025, .05];
     for (let i = i0; i < i0 + SEG; i++) {
       const p = T.node(i), q = T.node(i + 1), s = i * STEP, e = s + STEP, A = prof[i - i0], B = prof[i - i0 + 1];
-      const slope = (M, d0, d1) => M.quad(pt(p, d0, gy(i, d0)), pt(p, d1, gy(i, d1)), pt(q, d1, gy(i + 1, d1)), pt(q, d0, gy(i + 1, d0)), undefined, EARTH);
+      const slope = (M, d0, d1) => { const a0 = far(i, d0), a1 = far(i, d1), b0 = far(i + 1, d0), b1 = far(i + 1, d1); if (a0 === a1 && b0 === b1) return; M.quad(pt(p, a0, hy(i, a0)), pt(p, a1, hy(i, a1)), pt(q, b1, hy(i + 1, b1)), pt(q, b0, hy(i + 1, b0)), undefined, EARTH); };
       const strip = (M, d0, h0, d1, h1, uv, col) => M.quad(pt(p, d0, h0), pt(p, d1, h1), pt(q, d1, h1), pt(q, d0, h0), uv, col);
       strip(road, -W, 0, W, 0, [-W, s, W, s, W, e, -W, e], bio === 'vorort' || (scene && scene !== 'schrein' && i > i0 + 1 && i < i0 + SEG - 2) ? [1, 1, 2] : dry ? [T.biome(S0 - 1) === 'reis' ? 1 - (i - i0) / SEG : 0, 1, 1] : PETAL); // Lichtkreise der Laternen
       if (A.w > .12 || B.w > .12) { const c = 2.6 - A.w, f = 2.6 - B.w; wall.quad(pt(p, W, 0), pt(p, W + .25, A.w), pt(q, W + .25, B.w), pt(q, W, 0), [c, s, 2.6, s, 2.6, e, f, e]); wall.quad(pt(p, W + .25, A.w), pt(p, W + .8, A.w + .02), pt(q, W + .8, B.w + .02), pt(q, W + .25, B.w), [2.6, s, 2.7, s, 2.7, e, 2.6, e]); }
       if (bio === 'reis') for (const g of [-1, 1]) { const o = g * W; strip(ground, o, 0, o + g * 1.4, -.55, undefined, EARTH); strip(rice, o + g * 1.4, -.55, o + g * 40, -.6, [o + g * 1.4, s, o + g * 40, s, o + g * 40, e, o + g * 1.4, e]); }
       else { if (A.w <= .12) strip(ground, W, 0, W + .8, 0, undefined, EARTH); slope(ground, W + .8, W + 8); slope(ground, W + 8, W + 28); if (!sun) strip(ground, -W, 0, -W - 1.2, -.1, undefined, EARTH); if (!sun) { slope(ground, -W - 1.2, -W - 9); slope(ground, -W - 9, -W - 28); } }
-      if (!dry && !T.fly && i % 2 === 0) this.rim(T, i, pt, ground, (j, g) => (bio === 'reis' ? -.6 : gy(j, g * RIM[0])), EARTH, sun ? [1] : [-1, 1], 2);
+      if (!dry && !T.fly && i % 2 === 0) this.rim(T, i, pt, ground, (j, g) => (bio === 'reis' ? -.6 : gy(j, g * RIM[0])), EARTH, (sun ? [1] : [-1, 1]).filter((g) => T.room(i, g).d > 40 && T.room(i + 2, g).d > 40), 2);
       // Leitplanke, im Bambuswald stattdessen beidseits ein Zaun
       for (const f of [-1, 1]) {
         if (bio === 'bambus') { const o = f * (W + (f > 0 && Math.max(A.w, B.w) > .12 ? -.03 : .04)); strip(fence, o, -.05, o + f * .04, 1.5, [0, s, 1.5, s, 1.5, e, 0, e]); continue; }
@@ -98,7 +100,9 @@ export class World {
         if (i % 2 === 0) { const a = pt(p, g + f * .08, -.3), c = pt(p, g + f * .08, .8), u = [Math.sin(p.a) * .16, 0, -Math.cos(p.a) * .16], add = (v) => [v[0] + u[0], v[1], v[2] + u[2]]; solid.quad(a, add(a), add(c), c, undefined, dry ? [.27, .16, .12] : [.25, .29, .4]); }
       }
     }
+    let crossed = false;
     const board = (i, d, h, w, ht, uv, tw, col, B = spr) => { // Bild quer zur Fahrbahn, h über der Strasse
+      if (Math.abs(d) > W + 1.4) { const R = T.room(i, d).d; if (R < 40 && (Math.abs(d) > R - .5 || 2 * R - Math.abs(d) - w / 2 < W + 1)) return; if (pinned && h < 6 && ht > 1.8 && (B === spr || B === flora) && !crossed) { crossed = true; board(i, d, h, w, ht, uv, tw + 1.57, col, B); crossed = false; } } // kein Baum auf der Strasse gegenüber. Bei Haarnadeln steht jeder Baum über Kreuz, dort sieht man ihn von allen Seiten
       const n = T.node(i), a = n.a + tw, cx = Math.cos(a) * w / 2, cz = Math.sin(a) * w / 2, o = pt(n, d, h); if (uv.length === 2) uv = [uv[0], 0, uv[1], 0, uv[1], 1, uv[0], 1];
       B.quad([o[0] - cx, o[1], o[2] - cz], [o[0] + cx, o[1], o[2] + cz], [o[0] + cx, o[1] + ht, o[2] + cz], [o[0] - cx, o[1] + ht, o[2] - cz], uv, col); B.b ??= []; while (B.b.length < (B.p.length / 3 - 4) * 2) B.b.push(0); B.b.push(-cx, -cz, cx, cz, cx, cz, -cx, -cz); // side: halbe Breite, damit sich das Bild im Fotomodus zur Kamera drehen kann
     };

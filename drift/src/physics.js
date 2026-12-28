@@ -350,7 +350,8 @@ export function score(run, c, dt) {
   if (c.hit) { if (run.chain) ev.push('lost'); run.chain = 0; run.held = 0; run.mult = 1; }
   if (c.s >= run.gate) {
     run.gates++; run.gate += GATE;
-    run.added = Math.max(17, 25 - run.gates * 0.7) + 2 * run.wet;
+    c.track.ensure(run.gate); const pins = c.track.corners.filter((q) => q.pin && q.s < run.gate && q.end > run.gate - GATE).length;
+    run.added = Math.max(17, 25 - run.gates * 0.7) + 2 * run.wet + 3.5 * pins; // Haarnadeln kosten Zeit
     run.time += run.added; run.score += 500 * run.gates; ev.push('gate');
   }
   if (run.time <= 0) {

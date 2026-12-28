@@ -63,6 +63,8 @@ An der Tankstelle bremst das Auto des Spielers von selbst (`valet`, `arrive` und
 
 Wetter (`src/weather.js`): klar, Regen oder «Random». Im Wechsel kommt und geht der Regen entlang der Strecke, Tropfen, nasse Strasse, Geräusch und Grip ändern sich weich.
 
+Haarnadeln wie am Pass von Akina (`Track.pins`): ab 720 m, nur am Berg, im Kirschwald und im Bambus, einzeln oder bis zu fünf hintereinander, Radius 14 bis 21 m. `room(i, g)` sagt, wie weit das Gelände neben der Strasse reichen darf, bis die andere Seite der Kurve näher ist. Je Haarnadel gibt es beim nächsten Tor mehr Zeit. Im FuryRumble keine (`track.curl = false`).
+
 Drei Looks (`localStorage['nightpass.bild']`): `pixel` (`src/pixel.js`), `normal` (Manga) und `retro` (`src/retro.js`), der 2000er-Look wie bei den Rennspielen im Automaten. `uRetro` schaltet in `shader.js` auf Fototexturen, weiches Licht und spiegelnden Lack um, die Muster liegen in einer Kachel (`grit`, `uGrit`). `skin(f)` meldet alles an, was beim Wechsel getauscht wird (Bäume ohne Tusche, Konturen aus, Reifenabdruck). `Film` macht danach Leuchten, Bewegungsunschärfe und matte Farben.
 
 Peel P50 (`src/peel.js`): drei Räder, ein Scheinwerfer (`solo`), eigene Kameraabstände (`near`), neigt sich stärker (`lean`). `uBox` und `uTwin` im Shader passen Schatten und Lichtkegel an.

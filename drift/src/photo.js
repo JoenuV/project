@@ -22,7 +22,7 @@ export class Eye {
   shift(dx, dy) { const k = this.dist * .0022; this.todo[0] -= dx * k; this.todo[1] += dy * k; }
   axes(h) { const F = [Math.sin(h), -Math.cos(h)], R = [Math.cos(h), Math.sin(h)], a = Math.cos(this.turn), b = Math.sin(this.turn); return [F[0] * a + R[0] * b, F[1] * a + R[1] * b]; } // waagrecht vom Punkt zur Kamera
   // Grenzen quer zur Strasse: am Auto eng, unterwegs weiter
-  wide(track, s) { const b = track.biome(s), n = SPACE[b] ?? NARROW, w = track.fly ? SPACE.himmel : ROAM[b] ?? WASTELAND, u = clamp(this.moved / 7, 0, 1), k = u * u * (3 - 2 * u); return track.fly ? [w[0], w[1]] : [n[0] + (w[0] - n[0]) * k, n[1] + (w[1] - n[1]) * k]; }
+  wide(track, s) { const b = track.biome(s), n = SPACE[b] ?? NARROW, w = track.fly ? SPACE.himmel : ROAM[b] ?? WASTELAND, u = clamp(this.moved / 7, 0, 1), k = u * u * (3 - 2 * u); if (track.fly) return [w[0], w[1]]; const i = Math.round(s / 2), L = track.room?.(i, -1).d ?? 99, R = track.room?.(i, 1).d ?? 99; return [Math.max(n[0] + (w[0] - n[0]) * k, -L), Math.min(n[1] + (w[1] - n[1]) * k, R)]; } // in der Haarnadel nur bis zur Mitte, dahinter beginnt die andere Seite
   // Ein Bild weiter: schieben, Schwung, Tasten go = [rechts, hoch, vor] je -1..1. hold: Finger liegen auf, span = erlaubte Meter der Strecke
   roam(dt, go, hold, car, track, h, span = [0, 1e9]) {
     const [dx, dz] = this.axes(h), S = Math.sin(this.tilt), C = Math.cos(this.tilt), T = this.todo.map((v, i) => v + go[i] * (i === 1 ? 6 : 13) * dt); this.todo = [0, 0, 0]; const some = Math.hypot(...T) > 1e-5, u = go[1] ? 0 : S, w = go[1] ? 1 : C; // Tasten heben senkrecht
