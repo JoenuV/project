@@ -10,9 +10,9 @@ export const boden = () => open('tank').kopf.boden; // Asphalt der Tankstelle im
 // Breite, wie weit etwas vorsteht, Tiefe, Höhe
 export const size = (n) => { const { kopf } = open(setOf(n)); const [, , w, f, d, h] = kopf[n]; return { w, f, d, h }; };
 // Stellt ein Haus in den Puffer B. o: Mitte der Vorderseite am Boden, (x, z): Richtung nach rechts, von der Strasse aus gesehen; k: Massstab, col: Farbton
-export function put(B, n, o, x, z, k = 1, col = [1, 1, 1], ky = k) {
+export function put(B, n, o, x, z, k = 1, col = [1, 1, 1], ky = k, tilt = 0) { // tilt: so viel steigt der Boden je Meter in Richtung (x, z)
   const { raw, kopf, at, num } = open(setOf(n)), [from, len] = kopf[n], q = (n === 'torii' ? 1 / 20000 : 1 / 1000), i16 = (i) => ((raw[at + i * 2] | raw[at + i * 2 + 1] << 8) << 16 >> 16) * q, U = at + num * 6, C = at + num * 10, u16 = (i) => (raw[U + i * 2] | raw[U + i * 2 + 1] << 8) / 65535, s = B.p.length / 3;
-  for (let i = from; i < from + len; i++) { const a = i16(i) * k, d = i16(num + i) * k, c = raw[C + i] / 200; B.p.push(o[0] + x * a + z * d, o[1] + i16(num * 2 + i) * ky, o[2] + z * a - x * d); B.u.push(u16(i), u16(num + i)); B.c.push(col[0] * c, col[1] * c, col[2] * c); B.i.push(s + i - from); }
+  for (let i = from; i < from + len; i++) { const a = i16(i) * k, d = i16(num + i) * k, c = raw[C + i] / 200; B.p.push(o[0] + x * a + z * d, o[1] + i16(num * 2 + i) * ky + a * tilt, o[2] + z * a - x * d); B.u.push(u16(i), u16(num + i)); B.c.push(col[0] * c, col[1] * c, col[2] * c); B.i.push(s + i - from); }
 }
 // Haus an der Strasse: zwischen Knoten i und j, g = Seite, D = Abstand der Vorderseite von der Mitte. Gerade Häuser in Kurven rücken so weit zurück, dass keine Ecke auf das Trottoir ragt
 export function place(B, T, n, i, j, g, D, k = 1, col, ky) {

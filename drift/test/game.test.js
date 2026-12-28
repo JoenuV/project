@@ -12,7 +12,7 @@ import { Parking, APPROACH, BAY, FRONT, DEEP } from '../src/shop.js';
 import { duel } from './duel.mjs';
 import { buildHill } from '../src/hill.js';
 import { Akina } from '../src/akina.js';
-import { BIOMES, PLACES, WEST, ZONE, bay, placesOf, chosen, timeOf, code } from '../src/biome.js';
+import { BIOMES, PLACES, WEST, ZONE, bay, placesOf, chosen, timeOf, code, TANKS } from '../src/biome.js';
 import { Eye, SPACE, NARROW, ROAM, WILD, CEIL, ground, locate } from '../src/photo.js';
 import { SEATS, VIEWS, seat, turnOf } from '../src/cabin.js';
 import { BAYS, inBay } from '../src/blast.js';
@@ -218,7 +218,7 @@ test('Berg: Szenen kommen gemischt, nur mitten im Berg, und nichts ragt in die F
   for (let s = 1; s < 60; s++) {
     const t = new Track(s * 7717, false, s % 2 ? 'berg' : 'zufall', s % 4 === 0); t.ensure(4000); assert.equal(t.scene(0) ?? t.scene(1), null);
     for (let k = 0; k < 60; k++) {
-      const S = t.scene(k); if (S === 'tank') { assert.equal(t.biome(k * 60), 'vorort'); continue; } if (S) { assert.equal(t.biome(k * 60), 'berg'); assert.notEqual(S, t.scene(k - 1)); } if (t.biome(k * 60) !== 'berg') continue; all++; seen[S] = (seen[S] || 0) + 1; if (seen[S] > 6) continue;
+      const S = t.scene(k); if (S === 'tank') { assert.ok(TANKS.includes(t.biome(k * 60))); continue; } if (S) { assert.equal(t.biome(k * 60), 'berg'); assert.notEqual(S, t.scene(k - 1)); } if (t.biome(k * 60) !== 'berg') continue; all++; seen[S] = (seen[S] || 0) + 1; if (seen[S] > 6) continue;
       const pts = [], quad = (...q) => pts.push(...q.slice(0, 4)), B = { quad }, i0 = k * SEG, prof = Array.from({ length: SEG + 1 }, (_, i) => t.profile(k * 60 + Math.min(59.99, i * 2))), pt = (n, d, h) => [n.x + Math.cos(n.a) * d, n.y + h, n.z + Math.sin(n.a) * d];
       const tube = (i, d, h0, h1, R, c, R1 = R, N = 6, off = 0) => { const n = t.node(i), e = pt(n, d, h0); for (const q of [-R, R]) for (const h of [h0, h1]) { const p = pt(n, d + q, h); pts.push([p[0] + Math.sin(n.a) * off, p[1], p[2] - Math.cos(n.a) * off]); } }, beam = (i, d0, d1, h0, h1) => pts.push(pt(t.node(i), d0, h0), pt(t.node(i), d1, h1)), board = (i, d, h, w) => { const n = t.node(i); pts.push(pt(n, d - w / 2, h), pt(n, d + w / 2, h)); };
       const haus = { p: [], u: [], c: [], i: [] }; buildHill({ T: t, r: rng(k * 7919 + 13), i0, n: SEG, W, gy: (i, d) => (d > 0 ? prof[i - i0].w : 0), board, tube, beam, solid: B, town: B, haus, pt, S0: k * 60 }, S); for (let v = 0; v < haus.p.length; v += 3) pts.push(haus.p.slice(v, v + 3)); assert.equal(haus.p.length > 0, S === 'schrein'); assert.ok(pts.length > 20);
@@ -228,7 +228,7 @@ test('Berg: Szenen kommen gemischt, nur mitten im Berg, und nichts ragt in die F
   for (const S of ['dorf', 'hof', 'rast', 'galerie', 'schrein']) assert.ok(seen[S] > all * .02, S); assert.ok(seen.null > all * .35 && seen.null < all * .75);
 });
 test('Rastplatz und Tankstelle: man kann hineinfahren, parken, weiterfahren; nur die Tankstelle repariert', () => {
-  let n = 0; for (const [place, name] of [['berg', 'rast'], ['vorort', 'tank']]) for (const spec of CARS) for (let s = 1; s < 5; s++) {
+  let n = 0; for (const [place, name] of [['berg', 'rast'], ['vorort', 'tank'], ['berg', 'tank'], ['sakura', 'tank'], ['stadt:nacht', 'tank']]) for (const spec of CARS) for (let s = 1; s < 5; s++) {
     const t = new Track(s * 911, false, place); let k = 2; while (k < 200 && t.scene(k) !== name) k++; assert.equal(t.scene(k), name); t.ensure(k * 60 + 900); const a = k * 60, id = `${spec.id} ${name} ${s}`;
     assert.ok(t.bay(a) === 0 && t.bay(a + 60) === 0 && t.bay(a + 28) > 9); const c = newCar(t, spec, false, 0, a - 60), run = newRun(false); c.v = 18; c.harm = .5; let clock = 0;
     const go = (sec, f) => { for (let i = 0; i < sec * 120; i++) { step(c, f(), 1 / 120); score(run, c, 1 / 120); const e = reach(c, t.at(c.s)); assert.ok(e.out < .05 && e.right < HALF_W + .05, id + ' in der Wand ' + e.out); } };
@@ -237,10 +237,10 @@ test('Rastplatz und Tankstelle: man kann hineinfahren, parken, weiterfahren; nur
     go(5, () => ({ steer: 0, brake: false, drift: false })); assert.equal(c.v, 0, id + ' rollt weg'); assert.equal(run.time, clock, 'Uhr läuft'); if (name === 'tank') assert.equal(c.harm, 0); else assert.ok(c.harm >= h);
     go(.3, () => ({ steer: .6, brake: false, drift: false })); go(12, () => ({ ...lane(0)(), brake: c.v > 12 })); assert.ok(c.s > a + 90 && c.d > -HALF_W, `${id} kommt nicht hinaus: ${c.s - a} ${c.d}`); if (name === 'tank') assert.ok(c.harm < .12, id + ' Schaden beim Hinausfahren ' + c.harm); n++;
   }
-  assert.equal(n, CARS.length * 8);
-  let z = 0, have = 0; for (let s = 1; s < 80; s++) { const t = new Track(s * 31, false, 'zufall', true); for (let q = 0; q < 14; q++) if (t.biome(q * ZONE + 1) === 'vorort') { z++; const l = []; for (let j = 0; j < 10; j++) if (t.scene(q * 10 + j) === 'tank') l.push(j); assert.ok(l.length < 2); if (l.length) have++; } }
-  for (let s = 1; s < 30; s++) { const t = new Track(s * 13, false, 'vorort'), l = []; for (let k = 0; k < 120; k++) if (t.scene(k) === 'tank') l.push(k); for (let i = 1; i < l.length; i++) assert.ok(l[i] - l[i - 1] > 9, 'Tankstellen zu dicht'); assert.ok(l.length > 2); }
-  console.log('Tankstellen in', have, 'von', z, 'Vorstädten'); assert.ok(have > z * .55);
+  assert.equal(n, CARS.length * 20);
+  // etwa alle 1,2 km eine, nie in zwei Zonen hintereinander, nur in den Orten aus TANKS, keine am Strand, in der Zielstadt, auf Akina oder im Rennen am Lagerhaus
+  for (const place of [...TANKS.map((b) => b + ':nacht'), 'zufall']) { let km = 0, n = 0; for (let s = 1; s < 30; s++) { const t = new Track(s * 13, false, place), l = []; for (let k = 0; k < 120; k++) if (t.scene(k) === 'tank') { l.push(k); assert.ok(TANKS.includes(t.biome(k * 60))); assert.ok(!t.tight(k) && t.room(k * 30 + 15, -1).d >= 40, 'kein Platz'); } for (let i = 1; i < l.length; i++) assert.ok(l[i] - l[i - 1] > 9, 'Tankstellen zu dicht'); n += l.length; km += 7.2; } console.log('Tankstellen', place, 'alle', (km / n).toFixed(2), 'km'); assert.ok(km / n > 1.1 && km / n < 1.7, place); }
+  { const t = new Track(5, false, 'stadt:nacht'); t.ensure(3000); t.goHome(3000); for (let k = 50; k * 60 < t.length - 400; k++) assert.equal(t.scene(k), null); const s = new Track(3, false, 'strand'), a = new Akina(1), l = Track.street(); for (let k = 0; k < 100; k++) { assert.notEqual(s.scene(k), 'tank'); assert.notEqual(a.scene(k), 'tank'); if (k < 14) assert.equal(l.scene(k), null); } }
 });
 test('Hin und her schwingt wie ein Pendel: weich gezogen oder gerissen, das Heck springt nie', () => { // auf gerader Strasse, langsamere Takte brauchen eine Kurve
   for (const spec of CARS) for (const per of [.55, .7, .8]) for (const snap of [false, true]) {
@@ -527,4 +527,9 @@ test('Tankstelle aus der 3D-Datei: nichts steht auf der Strasse oder dort, wo da
     assert.ok(zapf.p.length > 1000 && zapf.p.every(Number.isFinite)); seen++;
     for (let v = 0; v < zapf.p.length; v += 3) { const [x, y, z] = zapf.p.slice(v, v + 3); let b = null, best = 1e9; for (let i = i0 - 6; i < i0 + 36; i++) { const q = T.node(i), e = (q.x - x) ** 2 + (q.z - z) ** 2; if (e < best) { best = e; b = q; } } const h = y - b.y; if (h > .12 && h < 2.7) near = Math.min(near, Math.sqrt(best)); } }
   console.log('Tankstellen', seen, 'nächstes Teil', near.toFixed(1), 'm neben der Mitte'); assert.ok(near > HALF_W + 6.4 + 1.1, 'zu nah am Halteplatz: ' + near);
+});
+test('Tankstelle in der Stadt: linke Häuserzeile macht Platz, rechts bleibt sie stehen', () => {
+  const buf = () => ({ p: [], u: [], c: [], i: [], quad(a, b, c, d) { this.p.push(...a, ...b, ...c, ...d); } }), pt = (n, d, h) => [n.x + Math.cos(n.a) * d, n.y + h, n.z + Math.sin(n.a) * d], T = new Track(13, false, 'stadt:nacht'); let k = 2; while (T.scene(k) !== 'tank') k++; T.ensure(k * 60 + 300);
+  const side = (tank) => { const B = { road: buf(), solid: buf(), city: buf(), haus: buf(), zapf: buf() }; buildCity(T, k * 30, 30, { pt, ...B, tube: () => {} }, false, tank); let l = 0, r = 0, low = 0; for (const n of ['city', 'haus']) for (let v = 0; v < B[n].p.length; v += 3) { const [x, , z] = B[n].p.slice(v, v + 3); let b = null, best = 1e9; for (let i = k * 30; i <= k * 30 + 30; i++) { const q = T.node(i), e = (q.x - x) ** 2 + (q.z - z) ** 2; if (e < best) { best = e; b = q; } } const d = (x - b.x) * Math.cos(b.a) + (z - b.z) * Math.sin(b.a); if (d < 0) { l++; if (d > -33) low++; } else r++; } return { l, r, low, zapf: B.zapf.p.length }; }, a = side(true), b = side(false);
+  assert.ok(a.zapf > 1000 && b.zapf === 0); assert.equal(a.low, 0, 'Haus auf der Tankstelle'); assert.ok(b.low > 100 && a.r > 100 && a.l > 0);
 });

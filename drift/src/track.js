@@ -1,5 +1,5 @@
 import { rng } from './rng.js';
-import { ZONE, SCENE, zones, chosen, timeOf, nameOf, isDay, profile, hill, bay } from './biome.js';
+import { ZONE, SCENE, zones, chosen, timeOf, nameOf, isDay, profile, hill, bay, TANKS } from './biome.js';
 // Endlose Passstrasse. Heading a: 0 = -z, positiv = Rechtskurve.
 // Links (d < 0) liegt das Tal, rechts (d > 0) der Berg.
 export const STEP = 2; // Meter pro Knoten
@@ -30,26 +30,29 @@ export class Track {
   // Landschaft und Geländequerschnitt bei Meter s
   biome(s) { return s >= this.city ? 'stadt' : this.zone(this.zoneAt(Math.floor(s / ZONE))); }
   zoneAt(z) { return z > 0 && this.city - z * ZONE < 120 ? z - 1 : z; } // kein Wechsel mehr kurz vor der Stadt
-  // Szene am Berg im Abschnitt k (60 m), nur mitten im Berg
+  // Szene im Abschnitt k (60 m): Tankstelle oder, nur mitten im Berg, etwas aus HILL
   scene(k) {
-    const s = k * SCENE; if (this.biome(s) === 'vorort') return this.station(Math.floor(s / ZONE)) === k ? 'tank' : null;
-    const b = (m) => this.biome(m) === 'berg'; if (!(k > 1 && b(s) && b(s - 1) && b(s + SCENE))) return null; const e = hill(this.seed, k); if (e && this.tight(k)) return null; if (e !== 'rast') return e;
+    const s = k * SCENE, at = this.pumps(Math.floor(s / ZONE)); if (at === k) return 'tank';
+    const b = (m) => this.biome(m) === 'berg'; if (!(k > 1 && b(s) && b(s - 1) && b(s + SCENE))) return null; const e = hill(this.seed, k); if (e && this.tight(k)) return null; if (at !== null && Math.abs(at - k) === 1 && (e === 'rast' || e === 'hof' || e === 'galerie')) return null; /* neben der Tankstelle bleibt die linke Seite frei */ if (e !== 'rast') return e;
     return this.bend(k) < 0.009 ? e : null; // Rastplatz nur, wo die Strasse fast gerade ist
   }
   tight(k) { const a = k * SCENE - 40, b = a + SCENE + 80; this.ensure(b + 280); return this.corners.some((c) => c.pin && c.end > a && c.s < b); } // bei Haarnadeln keine Häuser
   bend(k) { this.ensure((k + 1) * SCENE + 280); if (this.length < (k + 1) * SCENE) return 9; let m = 0; for (let i = 0; i <= SCENE / STEP; i++) m = Math.max(m, Math.abs(this.nodes[(k * SCENE) / STEP + i].k)); return m; }
-  // Tankstelle: höchstens eine je Vorstadt-Zone von 600 m, im geradesten Abschnitt (nicht am Rand und nicht unter der Fussgängerbrücke)
+  // Abschnitt der Tankstelle in Zone z, sonst null. Die Stadt am Schluss hat keine
+  pumps(z) { if (z < 0 || z * ZONE >= this.city) return null; const k = this.station(z); return k === null || (k + 1) * SCENE > this.city ? null : k; }
+  // Tankstelle: höchstens eine je Zone von 600 m, im geradesten Abschnitt mit genug Platz links (nicht am Rand und nicht unter Brücke oder Tor)
   station(z) {
-    if (z < 0) return null; const M = this.stations ??= new Map(); if (M.has(z)) return M.get(z); if (z > 0 && this.biome(z * ZONE - 1) === 'vorort' && this.station(z - 1) !== null) { M.set(z, null); return null; } // vereinzelt: nicht in zwei Zonen hintereinander
-    let at = null, min = 0.0125; for (let j = 1; j < 9; j++) { if (j === 5) continue; const k = (z * ZONE) / SCENE + j, b = this.biome((k + 1) * SCENE) === 'vorort' && k > 1 ? this.bend(k) : 9; if (b < min) { min = b; at = k; } } M.set(z, at); return at;
+    if (z < 0) return null; const M = this.stations ??= new Map(); if (M.has(z)) return M.get(z); if (z > 0 && this.station(z - 1) !== null) { M.set(z, null); return null; } // vereinzelt: nicht in zwei Zonen hintereinander
+    let at = null, min = 0.0125; for (let j = 1; j < 9; j++) { if (j === 5) continue; const k = (z * ZONE) / SCENE + j, b = k > 1 && TANKS.includes(this.biome(k * SCENE)) && !this.tight(k) ? this.bend(k) : 9; if (b < min && this.roomy(k)) { min = b; at = k; } } M.set(z, at); return at;
   }
+  roomy(k) { for (let i = 0; i <= SCENE / STEP; i += 3) if (this.room((k * SCENE) / STEP + i, -1).d < WIDE) return false; return true; }
   // So viel weiter links steht die Leitplanke bei Meter s (Rastplatz), sonst 0
   bay(s) {
     const k = Math.floor(s / SCENE); if (k < 2) return 0; let q = this.lay; if (q?.k !== k) { const e = this.scene(k); q = { k, on: e === 'rast' || e === 'tank' }; if (this.length >= (k + 1) * SCENE) this.lay = q; } return q.on ? bay(s - k * SCENE) : 0;
   }
   land(s) { return this.biome(s); } // Querschnitt neben der Strasse
   profile(s) {
-    const p = profile((q) => this.land(q), s, this.city, this.scene(Math.floor(s / SCENE))), i = Math.round(s / STEP), R = this.room(i, 1).d, L = this.room(i, -1).d;
+    const z = this.pumps(Math.floor(s / ZONE)), p = profile((q) => this.land(q), s, this.city, this.scene(Math.floor(s / SCENE)), z === null ? null : s - z * SCENE), i = Math.round(s / STEP), R = this.room(i, 1).d, L = this.room(i, -1).d;
     if (R < WIDE) { const f = (R / WIDE) ** 1.3; p.r1 *= f; p.r2 *= f; p.w = Math.max(p.w * soft((R - 15) / 14), Math.min(p.w, .1)); } if (L < WIDE) { const f = (L / WIDE) ** 1.3; p.l1 *= f; p.l2 *= f; } return p; // in der Haarnadel ist innen kaum Platz: flacher, ganz innen Leitplanke statt Mauer
   }
   // Platz neben Knoten i auf Seite g (1 rechts, -1 links): so weit reicht das Gelände, bis die Strasse auf der anderen Seite der Kurve näher ist. dy: so viel höher liegt sie dort

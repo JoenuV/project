@@ -18,6 +18,7 @@ export class Akina extends Track {
     for (let i = 0; i < this.nodes.length;) { const d = Math.sign(this.nodes[i].k); let j = i, turn = 0, peak = 0; while (j < this.nodes.length && Math.sign(this.nodes[j].k) === d && Math.abs(this.nodes[j].k) > .0035) { turn += Math.abs(this.nodes[j].k) * STEP; peak = Math.max(peak, Math.abs(this.nodes[j].k)); j++; } if (turn > .22) this.corners.push({ s: i * STEP, end: j * STEP, dir: d, radius: 1 / peak, turn, ...(peak > 1 / 32 && turn > 1.7 && { pin: true }) }); i = Math.max(i + 1, j); }
     this.path = this.nodes.filter((_, i) => i % 4 === 0); this.heading = 0; this.town(0); this.pass = this.city; this.rooms = this.even = null;
   }
+  station() { return null; } // auf Akina keine Tankstelle
   // Häuser und Rastplätze nur, wo keine andere Strasse in der Nähe ist
   scene(k) { const e = super.scene(k); if (!e) return null; for (let i = 0; i <= SCENE_ROOM; i += 5) for (const g of [-1, 1]) if (this.room(k * SCENE_ROOM + i, g).d < 60) return null; return e; }
   // Die Strecke kommt immer wieder an sich selbst vorbei: Platz bis zur Mitte zwischen zwei Strassen, gesucht in der ganzen Karte

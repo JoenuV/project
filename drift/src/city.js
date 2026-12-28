@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { STEP, HALF_W, rng } from './track.js';
 import { place, size } from './houses.js';
+import { bay } from './biome.js';
+import { buildTank } from './suburb.js';
 
 // Die Stadt am Ziel. Ein gemalter Atlas: oben Fassaden (12 x 40 m), dann Läden (12 x 4.5 m), unten Leuchtschilder.
 const INK = '#06080f', LIT = ['#ffe9a8', '#ffd98a', '#fff6d8', '#ffc877'], NEON = ['#ff3d4a', '#f6e98a', '#58d6ff', '#ff7ac8', '#7dffb0', '#ffb347'];
@@ -43,7 +45,7 @@ export function cityTex() {
 const FRONT = [['zeile1', 8, 3], ['zeile2', 8, 3], ['ziegel', 4, 2.4], ['braun', 4, 2.4], ['gelb', 5, 2], ['creme', 8, .7], ['gruen', 5, 1.4], ['haus', 5, 1.6], ['laden', 3, 2.2], ['apart', 3, 2.4], ['surya', 3, .8], ['makmur', 4, .8], ['binbows', 9, 1.5]];
 export const WALK = HALF_W + 3.6; // hier beginnen die Häuser
 // Ein Abschnitt Stadt. h: Werkzeuge aus der Welt {pt, Buf}
-export function buildCity(T, i0, n, { pt, road, solid, city, haus }, shop = false) {
+export function buildCity(T, i0, n, { pt, road, solid, city, haus, zapf, tube }, shop = false, tank = false) {
   const r = rng(i0 * 613 + 5), W = HALF_W, UV = 1 / 2048, e = 3;
   const cell = (a, b, w, h) => [(a + e) * UV, 1 - (b + h - e) * UV, (a + w - e) * UV, 1 - (b + e) * UV];
   const quad = (a, b, y0, y1, [u0, v0, u1, v1], col) => city.quad([a[0], a[1] + y0, a[2]], [b[0], b[1] + y0, b[2]], [b[0], b[1] + y1, b[2]], [a[0], a[1] + y1, a[2]], [u0, v0, u1, v0, u1, v1, u0, v1], col);
@@ -51,19 +53,19 @@ export function buildCity(T, i0, n, { pt, road, solid, city, haus }, shop = fals
   for (let i = i0; i < i0 + n; i++) {
     const p = T.node(i), q = T.node(i + 1), s = i * STEP, z = s + STEP, m = s + 1, strip = (B, d0, h0, d1, h1, uv, col) => B.quad(pt(p, d0, h0), pt(p, d1, h1), pt(q, d1, h1), pt(q, d0, h0), uv, col);
     strip(road, -W, 0, W, 0, [-W, s, W, s, W, z, -W, z], [1, goal(m) ? 2 : zebra(m) ? 3 : 1, 2]);
-    for (const g of shop ? [-1] : [-1, 1]) { const a = g * W, w = g * WALK, o = g * (W + .12), pave = i % 2 ? [.2, .215, .27] : [.225, .24, .3];
+    for (const g of shop ? [-1] : [-1, 1]) { const k = i - i0; if (tank && g < 0 && k > 1 && k < 29) { if (k < 5 || k > 26) { const d = W + bay(k * 2) + .36, f = W + bay(k * 2 + 2) + .36, c = i % 2 ? [.2, .215, .27] : [.225, .24, .3], y = (d0, h0, d1, h1, e0, e1, c) => solid.quad(pt(p, -d0, h0), pt(p, -d1, h1), pt(q, -e1, h1), pt(q, -e0, h0), undefined, c); y(d, .16, 33, .16, f, 33, c); y(d, 0, d, .16, f, f, [.5, .52, .58]); if (k === 4 || k === 27) { const n = k === 4 ? q : p, D = k === 4 ? f : d; solid.quad(pt(n, -D, 0), pt(n, -33, 0), pt(n, -33, .16), pt(n, -D, .16), undefined, [.5, .52, .58]); } } continue; } const a = g * W, w = g * WALK, o = g * (W + .12), pave = i % 2 ? [.2, .215, .27] : [.225, .24, .3];
       strip(solid, a, 0, a + g * .02, .16, undefined, [.5, .52, .58]); strip(solid, a + g * .02, .16, w, .18, undefined, pave); strip(solid, w, .1, w + g * 26, .1, undefined, [.13, .145, .19]);
       const gate = shop && s - T.home >= 18 && s - T.home < 50; // gegenüber dem Laden offen, dort steht das Auto der Garage
       if (!gate) for (const h of [.5, .8]) strip(solid, o, h, o, h + .11, undefined, h > .6 ? [.8, .82, .86] : [.62, .64, .7]); // Geländer am Trottoir
       if (i % 2 === 0 && !gate) { const c = pt(p, o, .1), f = [Math.sin(p.a) * .09, -Math.cos(p.a) * .09]; solid.quad(c, [c[0] + f[0], c[1], c[2] + f[1]], [c[0] + f[0], c[1] + .82, c[2] + f[1]], [c[0], c[1] + .82, c[2]], undefined, [.6, .62, .68]); }
     }
-    if (((i % 10) + 10) % 10 === 5) for (const g of shop ? [-1] : [-1, 1]) { // Laternen, das Licht auf der Strasse malt der Shader
+    if (((i % 10) + 10) % 10 === 5) for (const g of shop ? [-1] : tank ? [1] : [-1, 1]) { // Laternen, das Licht auf der Strasse malt der Shader
       const x = Math.cos(p.a), y = Math.sin(p.a), b = pt(p, g * (W + .55), 0), k = pt(p, g * (W - 1.1), 6.5), up = (o, d, h) => [o[0] + x * d, o[1] + h, o[2] + y * d], ink = [.05, .06, .1], glow = [6, 5.2, 3.2];
       solid.quad(up(b, -.08, 0), up(b, .08, 0), up(b, .06, 6.6), up(b, -.06, 6.6), undefined, ink); solid.quad(up(b, 0, 6.5), up(b, 0, 6.65), up(k, 0, .12), up(k, 0, 0), undefined, ink);
       solid.quad(up(k, -.5, -.02), up(k, .5, -.02), up(k, .42, .16), up(k, -.42, .16), undefined, ink); solid.quad(up(k, -.42, -.14), up(k, .42, -.14), up(k, .5, -.02), up(k, -.5, -.02), undefined, glow);
     }
   }
-  for (const g of [-1, 1]) for (const far of [0, 1]) { if (shop && g > 0 && !far) continue; // vordere Häuserzeile, dahinter Hochhäuser
+  for (const g of [-1, 1]) for (const far of [0, 1]) { if ((shop && g > 0 && !far) || (tank && g < 0 && !far)) continue; // vordere Häuserzeile, dahinter Hochhäuser
     let i = i0, last = ''; const end = i0 + n;
     while (i < end) {
       if (!far) { // vorne Häuser aus 3D-Dateien, so gewählt, dass der Rest der Zeile aufgeht; nie zweimal dasselbe nebeneinander
@@ -72,7 +74,7 @@ export function buildCity(T, i0, n, { pt, road, solid, city, haus }, shop = fals
         i = j; continue;
       }
       let w = 8 + ((r() * 4) | 0); if (end - i - w < 4) w = end - i;
-      const H = 34 + r() * 34, D = g * (WALK + 17), B = D + g * 16, j = Math.min(end, i + w - 1), a = pt(T.node(i), D, .1), b = pt(T.node(j), D, .1), c = pt(T.node(i), B, .1), col = [.62, .68, .86], side = col.map((q) => q * .62);
+      const H = 34 + r() * 34, D = g * (WALK + (tank && g < 0 ? 27 : 17)), B = D + g * 16, j = Math.min(end, i + w - 1), a = pt(T.node(i), D, .1), b = pt(T.node(j), D, .1), c = pt(T.node(i), B, .1), col = [.62, .68, .86], side = col.map((q) => q * .62);
       const l = g < 0 ? [a, b] : [b, a], f = (r() * 8) | 0, tow = (h) => { const q = cell(f * 256, 0, 256, 1024); q[1] = q[3] - Math.min(1, h / 40) * (q[3] - q[1]); return q; };
       for (let h = 0; h < H; h += 40) quad(...l, h, Math.min(H, h + 40), tow(Math.min(40, H - h)), col);
       const sd = g < 0 ? [c, a] : [a, c]; for (let h = 0; h < H; h += 40) quad(...sd, h, Math.min(H, h + 40), tow(Math.min(40, H - h)), side); // Stirnseite zum Fahrer
@@ -81,4 +83,5 @@ export function buildCity(T, i0, n, { pt, road, solid, city, haus }, shop = fals
       i += w;
     }
   }
+  if (tank) buildTank({ T, i0, n, W, pt, solid, tube, zapf });
 }
