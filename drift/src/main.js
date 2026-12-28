@@ -515,7 +515,8 @@ function boot() {
   function close() { delete document.body.dataset.panel; tip = ''; }
   for (const b of document.querySelectorAll('.set')) b.onclick = () => { tip = ''; options(); document.body.dataset.panel = 'settings'; };
   $('done').onclick = close;
-  document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(true); snd.c?.suspend(); } else if (mode !== 'pause') snd.c?.resume(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(true); snd.sleep(); } else snd.wake(); });
+  for (const t of ['focus', 'pageshow']) addEventListener(t, () => snd.wake()); for (const t of ['pointerdown', 'pointerup', 'keydown']) addEventListener(t, () => snd.wake(true), true); // egal womit es weitergeht, der Ton kommt mit
   // Garage: Auto mit dem Finger drehen, hoch und runter ändert die Blickhöhe
   let ox = 0, oy = 0, ot = 0; const turned = () => $('turn').classList.toggle('on', !store.get('gedreht', false)); turned();
   $('gl').addEventListener('pointerdown', (e) => { if (mode !== 'garage' || photo) return; held = e.pointerId; ox = e.clientX; oy = e.clientY; ot = e.timeStamp; spin = 0; });

@@ -25,9 +25,17 @@ export class Sound {
   constructor() { this.on = true; this.cache = new Map(); }
   // Klangschleife eines Motors, einmal berechnet. Leise Mitfahrer brauchen nur eine
   motor(id, ref) { const key = id + Math.round(ref); let b = this.cache.get(key); if (!b) { const d = loop(engine(id), ref, SR); b = this.c.createBuffer(1, d.length, SR); b.getChannelData(0).set(d); this.cache.set(key, b); } return b; }
+  // Tab im Hintergrund: Ton schläft. wake weckt ihn wieder; hand = der Spieler hat gerade getippt oder eine Taste gedrückt.
+  // Bleibt der Browser trotz Bitte stumm, wird bei der nächsten Berührung alles neu aufgebaut
+  sleep() { this.asleep = true; this.c?.suspend().catch(() => {}); }
+  wake(hand = false) {
+    const c = this.c; if (!c || document.hidden) return; this.asleep = false; if (c.state === 'running') { this.asked = 0; return; }
+    const now = Date.now(); if (hand && this.asked && now - this.asked > 500) { this.asked = 0; this.c = null; c.onstatechange = null; c.close().catch(() => {}); return this.start(); }
+    if (hand) this.asked ||= now; c.resume().catch(() => {});
+  }
   start() {
-    if (this.c) return this.c.resume(); const A = window.AudioContext || window.webkitAudioContext; if (!A) return;
-    const c = this.c = new A(), m = this.m = c.createGain(); m.gain.value = this.on ? .5 : 0; const lim = c.createDynamicsCompressor(); lim.threshold.value = -9; lim.ratio.value = 12; lim.attack.value = .002; lim.release.value = .12; m.connect(lim).connect(c.destination);
+    if (this.c) return this.wake(true); const A = window.AudioContext || window.webkitAudioContext; if (!A) return;
+    const c = this.c = new A(); c.onstatechange = () => { if (!this.asleep && c.state !== 'running') this.wake(); }; const m = this.m = c.createGain(); m.gain.value = this.on ? .5 : 0; const lim = c.createDynamicsCompressor(); lim.threshold.value = -9; lim.ratio.value = 12; lim.attack.value = .002; lim.release.value = .12; m.connect(lim).connect(c.destination);
     const b = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; this.noise = b;
     // Auto = Motor und Reifen zusammen. Ein Teil davon geht in den Hall: Häuserschlucht und Galerie werfen ihn zurück, am Strand verliert er sich
     const bus = this.bus = c.createGain(); bus.gain.value = .6; bus.connect(m); this.echo = c.createGain(); this.echo.gain.value = 0; const n = Math.round(c.sampleRate * .8), ir = c.createBuffer(2, n, c.sampleRate); for (let ch = 0; ch < 2; ch++) { const x = ir.getChannelData(ch); let q = 0; for (let i = 0; i < n; i++) { const u = i / n; q += (Math.random() * 2 - 1 - q) * (.55 - .4 * u); x[i] = i < c.sampleRate * .012 ? 0 : q * Math.exp(-u * 6); } } const cv = c.createConvolver(); cv.buffer = ir; bus.connect(this.echo).connect(cv).connect(m);
