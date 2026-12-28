@@ -23,16 +23,19 @@ uniform vec3 uCar,uF,uR,uCam,uFog; uniform vec2 uBox; uniform float uBrake,uFire
 float h1(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i),h1(i+vec2(1,0)),f.x),mix(h1(i+vec2(0,1)),h1(i+vec2(1,1)),f.x),f.y);}
 float sq(float a){return a*a;}
+// Ring eines Regentropfens im Feld um q: xy Abstand zur Mitte, z Alter 0..1, w Endradius. Ort, Grösse und Pause sind jedes Mal andere, sonst liegen die Ringe in Reihen
+vec4 ring(vec2 q,float k){vec2 i=floor(q);float a=uT*1.4+h1(i+k*17.3)*9.,n=mod(floor(a),97.),R=.14+.26*h1(i+n*1.3+5.);vec2 z=vec2(h1(i+n*1.7+3.1),h1(i.yx+n*2.3+11.7));return vec4(fract(q)-mix(vec2(R),vec2(1.-R),z),h1(i+n*.71+k)<.62?fract(a):1.,R);}
+float ringe(vec2 p){float o=0.;p=mat2(.83,.56,-.56,.83)*p;for(int i=0;i<2;i++){vec4 g=ring(p,float(i));o+=smoothstep(.05,.0,abs(length(g.xy)-g.z*g.w))*(1.-g.z)*(1.-g.z);p=mat2(.62,-.78,.78,.62)*p*1.37+3.1;}return o;}
 float lamp(vec3 p){vec3 L=p-uCar;float z=dot(L,uF),x=dot(L,uR);float s=1.+max(z,0.)*.27;
  float c=exp(-sq((x-.55-z*.05)/s)*2.2)+exp(-sq((x+.55+z*.05)/s)*2.2);
  return uOn*min(1.25,c)*smoothstep(2.4,8.,z)*exp(-max(z-8.,0.)/24.)*smoothstep(7.,1.5,abs(L.y+z*.055));}
 float band(float l){if(uRetro>.5)return l;float s=l*4.,f=fract(s);return (floor(s)+smoothstep(.35,.65,f))/4.;}
 vec3 litN(vec3 c,vec3 p,float n){float l=band(clamp(lamp(p)+(n-.5)*.14,0.,1.25))*(1.-.42*uRetro);
  vec3 L=p-uCar;float z=max(2.-uBox.y-dot(L,uF),0.),x=dot(L,uR);
- float r=uOn*smoothstep(1.9,2.8,z)*exp(-max(z-2.,0.)/(2.6+uBrake*2.5))*exp(-x*x/(2.+z*.8))*smoothstep(3.,.0,abs(L.y));
+ float r=uOn*smoothstep(1.7,4.4,z)*exp(-max(z-2.,0.)/(2.8+uBrake*1.6))*exp(-x*x/(2.+z*.8))*smoothstep(3.,.0,abs(L.y));
  c+=c*vec3(3.4,3.2,1.9)*l+vec3(.34,.32,.15)*l*l;
  if(uBlaze>.01)c+=(c*2.4+.05)*vec3(1.,.5,.14)*(1.-.68*uRetro)*band(min(1.25,uBlaze*exp(-dot(L,L)/48.)));
- return c+vec3(.62,.05,.06)*band(r)*(.6+uBrake*.7)+vec3(1.,.42,.07)*band(r)*uFire*.8;}
+ return c+(vec3(.40,.026,.032)+c*vec3(1.5,.1,.1))*band(r)*(.6+uBrake*.7)+vec3(1.,.42,.07)*band(r)*uFire*.8;}
 // Am Tag: die dunkel gemalten Farben im Sonnenlicht, Grün wärmer, zu Helles wird weiss
 vec3 sunny(vec3 c){if(uRetro>.5)return min(c*vec3(2.2,2.14,2.04),1.)*(1.-.2*uWet);float g=clamp((c.g-max(c.r,c.b)*1.05)/max(c.g,.02)*5.,0.,1.);vec3 x=c*mix(vec3(2.4,2.3,2.15),vec3(2.9,2.65,1.4),g);float m=max(x.r,max(x.g,x.b));x/=max(1.,m);return mix(x,vec3(1.),clamp((m-1.7)*.16,0.,.55))*(1.-.2*uWet);}
 // Schatten des eigenen Autos und Schein von Bremslicht und Feuer am Tag
@@ -87,11 +90,13 @@ export const roadMat = () => mat(`
  float w=.012*distance(vP,uCam)*.12+.01, wear=wr;
  float y=smoothstep(.13+w,.13,abs(d)); c=mix(c,vec3(.66,.42,.12)*wear,y);
  float e=smoothstep(.1+w,.1,abs(abs(d)-5.3)); c=mix(c,vec3(.72,.75,.8)*wear,e);
- if(uWet>.01){vec3 dry=c;float pu=smoothstep(.5,.62,vn(vec2(d*.45+9.,s*.09)));
-  c=mix(c*.72,mix(vec3(.10,.16,.30),vec3(.17,.22,.29),uDay),pu*.75);
-  vec2 g=vec2(d,s)*1.6;vec2 id=floor(g);float t=fract(uT*1.6+h1(id)*7.);float r=length(fract(g)-.5);
-  c+=.16*smoothstep(.05,.0,abs(r-t*.45))*(1.-t);
-  c+=vec3(.5,.45,.22)*lamp(vP)*smoothstep(.55,.8,vn(vec2(d*3.,s*.25)))*.7;c=mix(dry,c,uWet);}
+ vec3 nass=vec3(0.); if(uWet>.01){ // nass: dunkler Asphalt, darauf der Himmel als weicher Glanz, der gegen den Horizont zunimmt, in Senken etwas stärker. Er kommt nach dem Licht dazu
+  vec3 V=uCam-vP;float D=length(V),fr=1.-V.y/D;fr*=fr;fr*=fr;float pu=smoothstep(.36,.78,vn(vec2(d*.42+9.,s*.10))*.7+vn(vec2(d*1.5,s*.5+4.))*.3),la=lamp(vP),kn=vn(vec2(d*9.,s*2.2));
+  nass=mix(uFog*1.15+vec3(.012,.018,.035),vec3(.46,.50,.54),uDay)*(.15+.95*fr)*(.40+.60*pu)*(.86+.28*kn); // Himmel
+  nass+=vec3(.62,.56,.38)*la*(.05+.13*pu)*(.55+.9*kn); // eigenes Licht glitzert fein
+  vec3 Q=vP-uCar;float hz=2.-uBox.y-dot(Q,uF),hx=(abs(dot(Q,uR))-.58)/(.17+max(hz-2.,0.)*.05); nass+=vec3(.95,.07,.05)*max(uOn*.38,uBrake*.72)*exp(-hx*hx)*smoothstep(1.3,2.,hz)*exp(-max(hz-2.,0.)/2.6)*(.30+.35*pu+.55*kn); // Rücklichter spiegeln sich als Streifen
+  nass+=mix(.20,.26,uDay)*ringe(vec2(d,s)*1.9)*smoothstep(24.,7.,D)*(.35+.65*pu);
+  nass*=uWet;c*=1.-uWet*mix(.40,.34,uDay)*(.8+.35*pu);}
  float L=vC.b-1.; if(L>.5){ // Stadt: Zebrastreifen, Zielfeld, Laternenlicht
   if(vC.g>2.5)c=mix(c,vec3(.74,.76,.8)*wear,step(.5,fract(d*.8))*step(abs(d),5.2));
   else if(vC.g>1.5)c=mix(vec3(.03,.035,.05),vec3(.95,.94,.9),mod(floor(d)+floor(s),2.));
@@ -103,7 +108,7 @@ export const roadMat = () => mat(`
  if(vC.r<.99){ // Ödland: Risse, vom Rand her verwehter Sand
   float k=1.-vC.r,cr=abs(vn(vec2(d*1.1,s*.35))*2.-1.),sm=smoothstep(.34,.72,vn(vec2(d*.32+s*.05,s*.11))*.62+smoothstep(1.5,5.8,abs(d))*.62),rp=.86+.14*step(.5,fract(s*1.3+vn(vec2(d,s)*.7)*2.));
   c=mix(c,c*vec3(1.35,1.05,.82),k); c*=1.-.6*k*smoothstep(.07,.03,cr); c=mix(c,vec3(.36,.215,.115)*rp,sm*k*.94);}
- gl_FragColor=vec4(fog(lit(c,vP,n),vP),1.);`, { real: REAL.road });
+ gl_FragColor=vec4(fog(lit(c,vP,n)+nass,vP),1.);`, { real: REAL.road });
 // Wüstensand mit Windrippen; Sonnenseite und Schatten nach der Neigung
 export const sandMat = () => mat(`
  vec3 N=normalize(vN); if(!gl_FrontFacing)N=-N; if(N.y<0.)N=-N; float m=vn(vP.xz*.09),D=distance(vP,uCam),w=vn(vP.xz*.3)*5.,rp=step(.55,fract(dot(vP.xz,vec2(.42,.9))*.55+w*.22)),n=vn(vP.xz*2.3);
