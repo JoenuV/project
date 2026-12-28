@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Track, HALF_W } from './track.js';
 import { CARS, carAt, FLEET, START, newCar, step, head, newRun, score, harm, SMOKE, OVER } from './physics.js';
-import { U, landMat } from './shader.js';
+import { U, landMat, looks, realize } from './shader.js';
 import { buildCar } from './car.js';
 import { BIOMES, WEST, LAND, DAY, GOLD, chosen, timeOf, code, nameOf } from './biome.js';
 import { daySky, Bubbles, Ghosts, Shades } from './day.js';
@@ -10,6 +10,7 @@ import { World, sky, BACK } from './world.js';
 import { Duel, rivalSpec, LANE, clock } from './race.js';
 import { Parking, APPROACH, BAY, DEEP } from './shop.js';
 import { Akina } from './akina.js';
+import { Real } from './real.js';
 import { Puffs, Ribbon, Skids, Rain, Air, Flame, Glow, Flare } from './fx.js';
 import { SKIES, WETTING, DRYING, forecast, dryBeach } from './weather.js';
 import { Times, ERAS, JUMP, HOLE, AFTER, zoneOf } from './time.js';
@@ -42,7 +43,7 @@ function boot() {
   // Was beim Rammen durch die Luft fliegt: alle Autos ausser dem Truck selbst, dazu der Kastenwagen
   const KINDS = [...CARS.keys()].concat(CARS.length), crowd = new Crowd(scene, KINDS.map((i) => models[i])), kindOf = (i) => KINDS.findIndex((k) => (CARS[k] ?? FLEET[k - CARS.length]).id === (CARS[i] ?? FLEET[i - CARS.length]).id);
   let sel = carAt(store.get('auto', 0)), wet = false, mode = 'garage', track, car, run, model, acc = 0, last = 0, cama = 0, roll = 0, shake = 0, count = 0, orb = 5.25, tilt = .19, spin = 0, idle = 9, held = null, burn = 0, launch = 0, fire = 0, blast = 0, flared = false, slow = 0, frames = 0, ratio = Math.min(devicePixelRatio || 1, 2), smokeT = 0, rumble = 0, gear = 1, boosted = false;
-  const pixel = new Pixel(); const ZENIT = new THREE.Color(), BILDER = { pixel: 'Pixel', normal: 'Realistic', retro: '2000s' }; let bild = store.get('bild', 'pixel'), film = null; if (!BILDER[bild]) bild = 'pixel'; let px = bild === 'pixel', fein = false /* Foto in voller Schärfe */; if (bild === 'retro') retro(true); let popK = 0;
+  const pixel = new Pixel(); const ZENIT = new THREE.Color(), BILDER = { pixel: 'Pixel', normal: 'Realistic', retro: '2000s' }; let bild = store.get('bild', 'pixel'), film = null, real = null, echt = false, fluid = 1, cityK = 0; /* echt: «Realistic» läuft, fluid: Auflösung, die das Handy flüssig schafft */ if (!BILDER[bild]) bild = 'pixel'; let px = bild === 'pixel', fein = false /* Foto in voller Schärfe */; if (bild !== 'pixel') retro(true, bild === 'normal'); let popK = 0;
   // Rennen: vs = eingeschaltet, foeSel = gewählter Gegner (-1 zufällig), foe/foeM = sein Auto und Modell, duel = laufendes Rennen
   let akina = store.get('akina', false); // Rennen auf der festen Strecke statt auf einer zufälligen
   let vs = store.get('rennen', false),     free = store.get('endlos', false), // free = ohne Uhr
@@ -78,10 +79,16 @@ function boot() {
       const dpr = devicePixelRatio || 1, cell = Math.max(1, Math.round((Math.min(w, h) * dpr) / 160)) / dpr, lw = Math.round(w / cell), lh = Math.round(h / cell);
       gl.setPixelRatio(1); gl.setSize(lw, lh, false); pixel.rt.setSize(lw, lh); puffs.m.uniforms.uS.value = leaves.u.uS.value = bubbles.u.uS.value = flies.u.uS.value = lh * .8; ink.size(w, h, 1 / cell); return;
     }
-    let q = ratio; if (bild === 'retro') { film ??= new Film(); if (!fein) q = Math.min(q, Math.max(.8, 660 / Math.min(w, h))); film.size(Math.round(w * q), Math.round(h * q)); } // Auflösung wie am Automaten
+    let q = ratio; if (bild === 'retro') { film ??= new Film(); if (!fein) q = Math.min(q, Math.max(.8, 660 / Math.min(w, h))); film.size(Math.round(w * q), Math.round(h * q)); } if (bild === 'normal') { real ??= new Real(gl); q = fein ? Math.min(q, 1900 / Math.max(w, h)) : Math.max(.6, Math.min(q, 1.75) * fluid); real.size(Math.round(w * q), Math.round(h * q)); } // Auflösung wie am Automaten
     gl.setPixelRatio(q); gl.setSize(w, h, false); puffs.m.uniforms.uS.value = leaves.u.uS.value = bubbles.u.uS.value = flies.u.uS.value = h * q * .8; ink.size(w, h, Math.min(ratio, 1.5)); }
-  const draw = () => (dress(), stage(), px ? pixel.render(gl, scene, cam) : bild === 'retro' ? film.render(gl, scene, cam, ink.calm || photo || opening || (mode !== 'drive' && mode !== 'pause') ? 0 : clamp((car.v - 14) / 34, 0, 1) + (car.boost > 0 ? .35 : 0), sun) : gl.render(scene, cam));
-  const paintAs = (v) => { bild = v; px = v === 'pixel'; retro(v === 'retro'); resize(); }
+  const draw = () => (dress(), stage(), px ? pixel.render(gl, scene, cam) : bild === 'retro' ? film.render(gl, scene, cam, ink.calm || photo || opening || (mode !== 'drive' && mode !== 'pause') ? 0 : clamp((car.v - 14) / 34, 0, 1) + (car.boost > 0 ? .35 : 0), sun) : bild === 'normal' && real?.ready && real.ok ? shoot3d() : gl.render(scene, cam));
+  const paintAs = (v) => { bild = v; px = v === 'pixel'; if (echt && v !== 'normal') { echt = false; looks(false, scene); } retro(v !== 'pixel', v === 'normal'); resize(); }
+  // «Realistic»: was gemalt oder gemogelt ist (Himmel, Lichtkegel, runde Schatten, Lichtbahnen), bleibt weg, dafür rechnet real.js alles aus
+  let real0 = 0, teile = 0, takt = 0; function shoot3d() {
+    if (!echt) { echt = true; looks(true, scene); U.uDeep.value = real.ao.texture; } for (const g of world.chunks.values()) if (!g.userData.echt) { g.userData.echt = true; realize(g); } const kids = scene.children.length + (dressed ? 1e4 : 0) + crowd.used.size * 100; if (kids !== teile || !(++takt % 40)) { teile = kids; realize(scene); } /* später gebaute Teile */
+    const b = track.fly ? 'stadt' : track.biome(spot()), t = performance.now(), dt = clamp((t - real0) / 1000, .004, .05), city = b === 'stadt' || b === 'himmel' ? 1 : 0; real0 = t; cityK += (city - cityK) * (photo || mode === 'garage' ? 1 : .03); const boxes = [[car, model], ...(foe ? [[foe, foeM]] : []), ...(flow ? flow.cars.slice(0, 4).map((c) => [c, models[c.model]]) : [])].map(([c, m]) => ({ id: m.root.id, m: m.root.matrixWorld, size: [c.spec.box[1] + .22, 1.35, c.spec.box[0] + .25] }));
+    real.render(gl, scene, cam, { dt, gain: mode === 'garage' ? 1.7 : 1, day: early() ? .5 : sun, wet: rainK, city: cityK, still: !!photo || mode === 'pause' || mode === 'garage' || ink.calm, mirror: rainK > .05 || b === 'reis' || b === 'strand', near: !!city, close: mode === 'garage' || (photo && !photo.free), boxes, chunks: world.chunks.values(), hide: [dome, heaven, times.dusk, shades.o, ghosts.o, ...beams, ...trails.map((q) => q.o)] });
+  }
   const home = {}; // Strecke der Garage, bleibt beim Autowechsel stehen
   function setup(seed) {
     shut();
@@ -350,6 +357,15 @@ function boot() {
     }); if (smokeT <= 0) smokeT = .035;
     if (car.touch && car.v > 8) { const p = track.at(car.s + car.touchAt), sd = car.touch, ed = HALF_W - .1 + (sd < 0 ? track.bay(car.s + car.touchAt) : 0); for (let i = 0; i < (car.hit ? 14 : 1); i++) puffs.emit(p.x + Math.cos(p.a) * sd * ed, p.y + .5, p.z + Math.sin(p.a) * sd * ed, { size: .07 + Math.random() * .07, grow: 0, spark: 1, g: 9, vy: 1 + Math.random() * 3, max: .5, vx: Math.sin(p.a) * car.v * .6 - Math.cos(p.a) * sd * Math.random() * 4, vz: -Math.cos(p.a) * car.v * .6 - Math.sin(p.a) * sd * Math.random() * 4 }); }
   }
+  // «Realistic»: was ein vorbeifahrendes Auto aufwirbelt. Blätter im Fahrtwind, Staub vom Strassenrand, mehr Gischt bei Nässe; ab und zu fällt ein Blatt vom Baum
+  function wirbel(dt) {
+    if (!echt || track.fly || car.air > .1) return; const b = track.biome(car.s), y = track.at(car.s).y, sx = Math.sin(car.phi), sz = -Math.cos(car.phi), r = () => Math.random() - .5, wood = b === 'berg' || b === 'bambus' || b === 'sakura';
+    const leaf = (x, h, z, o) => puffs.emit(x, y + h, z, { size: .07 + Math.random() * .05, grow: 0, spark: 7, g: 1.6, drag: 1.3, max: 2.6, floor: y + .03, rot: Math.random() * 60, ...o });
+    if (wood && !wet && car.v > 9 && Math.random() < dt * car.v * .55) leaf(car.x - sx * 1.6 + r() * 2, .12, car.z - sz * 1.6 + r() * 2, { vx: sx * car.v * .38 + r() * 5, vz: sz * car.v * .38 + r() * 5, vy: 1.2 + Math.random() * 2.4 });
+    if (wood && Math.random() < dt * 2.2) { const p = track.at(car.s + 14 + Math.random() * 30), d = r() * 15; leaf(p.x + Math.cos(p.a) * d, 4 + Math.random() * 4 + p.y - y, p.z + Math.sin(p.a) * d, { vx: r() * 1.4, vz: r() * 1.4, vy: -.5, g: .7, drag: 1, max: 5, floor: p.y + .03 }); }
+    if (!wet && b !== 'stadt' && Math.abs(car.d) > 4.7 && car.v > 8 && Math.random() < dt * 34) puffs.emit(car.x - sx * 1.4 + r() * 1.4, y + .15, car.z - sz * 1.4 + r() * 1.4, { size: .35 + Math.random() * .3, grow: 2, max: .9, spark: .16, vy: .7, g: .4, drag: 1.2, vx: sx * car.v * .35, vz: sz * car.v * .35 });
+    if (wet && car.v > 13 && Math.random() < dt * car.v * 1.1) puffs.emit(car.x - sx * 1.9 + r() * 1.7, y + .2, car.z - sz * 1.9 + r() * 1.7, { size: .3 + Math.random() * .3, grow: 2.6, max: .55, vy: 1.6, g: 3, drag: 1.5, vx: sx * car.v * .55 + r() * 2, vz: sz * car.v * .55 + r() * 2 });
+  }
   // Der Gegner: Rauch, Reifenspuren, Rücklichtbahnen, Funken beim Rempeln
   function foeFx(dt) {
     const c = foe, h = head(c), rx = Math.cos(h), rz = Math.sin(h), slip = c.drift ? Math.abs(c.beta) : 0, lit = clamp((c.v - 14) / 22, 0, 1) * (.45 + slip) + (c.braking ? .3 : 0), skid = !hovers(foeM) && (c.drift || launch > .25 || (c.braking && c.v > 6));
@@ -587,6 +603,7 @@ function boot() {
   function takeoff() { flew = true; trail = 1.7; bang(1.6); snd.boom(1); snd.blip([330, 494, 659, 988], .1); if (!ink.calm) { shake = 1; cam.fov += 22; } navigator.vibrate?.(80); toast('Take-off'); ink.shout(['BU', 'O', 'O'], W() * .5, Hh() * .27, near(.24), -.12, .9); }
   // Der weisse Blitz des Zeitsprungs klingt ab
   function flashed(dt) { nova = Math.max(0, nova - dt * 1.9); $('nova').style.opacity = nova > .02 ? Math.min(1, nova * 1.2).toFixed(2) : 0; }
+  let tempoK = .016, since = 0; // Bildrate glätten: ist das Handy zu langsam, rechnet «Realistic» mit weniger Bildpunkten
   let layK = 0, rested = false, mend = false, rattle = 0; // Rastplatz: schon angekündigt, schon geparkt
   function tick(dt) {
     if (leap) return leaping(dt);
@@ -597,7 +614,7 @@ function boot() {
     if (skyway && !flew && car.air > .02 && !way) takeoff(); if (track.fly && Math.abs(track.lift(car.s) - 72) < 12 && Math.random() < dt * 40) puffs.emit(car.x + (Math.random() - .5) * 9, car.y + (Math.random() - .5) * 3, car.z + (Math.random() - .5) * 9, { size: 1.4 + Math.random(), grow: 3, max: .5, vy: 0, vx: Math.sin(car.phi) * car.v * .5, vz: -Math.cos(car.phi) * car.v * .5 });
     if (!duel && !way) { const k = Math.floor((car.s + 150) / 60); if (k !== layK) { layK = k; const e = track.scene(k); if (e === 'rast') toast('Rest area on the left'); if (e === 'tank') toast('Gas station on the left'); } } const fix = car.rest && track.scene(Math.floor(car.s / 60)) === 'tank'; if (car.rest && !rested) toast(fix && car.harm > 0 ? 'Repairing' : 'Parked'); rested = !!car.rest;
     if (fix && car.harm > 0) { mend = true; if ((rattle -= dt) < 0) { rattle = .09 + Math.random() * .3; snd.hit(1800 + Math.random() * 1600, .035, .22); } } else if (mend) { mend = false; if (!car.harm) { snd.blip([523, 659, 784, 1047], .1); toast('Repaired'); } } if (smoking && car.harm < SMOKE * .6) smoking = false;
-    car.hit = hit; rainy(dt); world.update(car.s); pose(dt); oncoming(dt); effects(dt); if (duel) { foeFx(dt); lead(); } events(ev); if (boom) return explode();
+    car.hit = hit; rainy(dt); world.update(car.s); pose(dt); oncoming(dt); effects(dt); wirbel(dt); if (duel) { foeFx(dt); lead(); } events(ev); if (boom) return explode();
     if (car.v > car.spec.top * .93 && (rumble -= dt) < 0) { rumble = 3.5; ink.shout(['DO', 'DO'], W() * .2, Hh() * .3, near(.17), .3, 1); }
     if (!smoking && car.harm >= SMOKE) { smoking = true; toast('Engine smoking'); }
     if (car.harm >= 1) { // kaputt: Notlauf. Im Drift-Lauf geht es direkt zur Garage, im Rennen mit letzter Kraft ins Ziel in der Stadt
@@ -614,12 +631,12 @@ function boot() {
       if (mode === 'drive') tick(dt); else if (mode === 'garage' || mode === 'count') { rainy(dt); pose(dt); if (opening) overture(dt); } else if (mode === 'end' && blown) burnt(dt); else if (mode === 'end' && duel) { acc = Math.min(acc + dt, .1); while (acc >= 1 / 120) { acc -= 1 / 120; duel.step(1 / 120); } world.update(car.s, 1, BACK); pose(dt); effects(dt); foeFx(dt); } else if (mode === 'end') { park.step(dt); world.update(car.s, 1, BACK); pose(dt); effects(dt); if (park.done) { if (document.body.dataset.mode === 'arrive') finish(); lights(dt); } }
       burnout(dt); exhaust(dt); fires(dt); puffs.update(dt); blaze.update(dt); bursts.update(dt); camera(dt); if (api.kamera) { api.kamera(cam, car, track); settle(); } pyro.u.uNear.value = api.kamera || mode !== 'drive' ? 1 : riding() && view > 1 ? .95 : 2.1; pyro.update(dt, cam); air(dt); flashed(dt); rain.u.uC.value.copy(cam.position); rain.u.uV.value.set(-Math.sin(car.phi) * car.v, 0, Math.cos(car.phi) * car.v); hud();
       const live = mode === 'drive' || mode === 'count' || (mode === 'end' && !blown && (car.v > 2 || (!!park && !park.done))); const ct = Math.ceil(count) - count; engines(dt, live);
-      ink.draw(dt, bild === 'retro' ? 0 : mode === 'drive' ? clamp((car.v - 18) / 28, 0, 1) * .85 + (car.boost > 0 ? .4 : 0) + launch * .9 : mode === 'count' ? Math.max(0, 1 - ct * 2.6) * .9 + (count < 1 ? ct * .5 : 0) : opening ? clamp(car.v / 30, 0, 1) * .5 + (opening.t > NAME ? Math.exp(-(opening.t - NAME) * 5) * .9 : 0) : 0, W() / 2, Hh() * (opening ? .55 : .36));
+      ink.draw(dt, bild !== 'pixel' ? 0 : mode === 'drive' ? clamp((car.v - 18) / 28, 0, 1) * .85 + (car.boost > 0 ? .4 : 0) + launch * .9 : mode === 'count' ? Math.max(0, 1 - ct * 2.6) * .9 + (count < 1 ? ct * .5 : 0) : opening ? clamp(car.v / 30, 0, 1) * .5 + (opening.t > NAME ? Math.exp(-(opening.t - NAME) * 5) * .9 : 0) : 0, W() / 2, Hh() * (opening ? .55 : .36));
       draw();
-      frames++; slow += dt > .024 ? 1 : 0; if (frames === 120) { if (!px && slow > 70 && ratio > 1) { ratio = Math.max(1, ratio - .4); resize(); } frames = slow = 0; }
+      if (echt) { tempoK += (dt - tempoK) * .04; if (++since > 90) { const f = tempoK > .0215 ? Math.max(.55, fluid - .1) : tempoK < .0175 && fluid < 1 ? Math.min(1, fluid + .05) : fluid; if (f !== fluid) { fluid = f; resize(); } since = 0; } } frames++; slow += dt > .024 ? 1 : 0; if (frames === 120) { if (!px && slow > 70 && ratio > 1) { ratio = Math.max(1, ratio - .4); resize(); } frames = slow = 0; }
     } else { engines(0, false); if (photo) frozen(dt); }
   }
-  const api = { bot: null, kamera: null, brennen: () => ignite(), knall: () => explode(), feuer: () => fire, get state() { return { photo, view, inside: !!dressed, era: ERAS[era].year, leap, cool, mode, car, run, foe, duel, track, world, flow, rains, info: gl.info.render }; } }; window.nightpass = api;
+  const api = { bot: null, kamera: null, brennen: () => ignite(), knall: () => explode(), feuer: () => fire, get state() { return { photo, view, inside: !!dressed, real, fluid, era: ERAS[era].year, leap, cool, mode, car, run, foe, duel, track, world, flow, rains, info: gl.info.render }; } }; window.nightpass = api;
   addEventListener('resize', resize); resize(); garage(); open(); for (const t of ['pointerdown', 'touchstart']) $('op').addEventListener(t, (e) => { if (e.cancelable) e.preventDefault(); e.stopPropagation(); skip(); }, { passive: false }); requestAnimationFrame(frame);
 }
 // Lichtkegel des Gegners auf der Strasse

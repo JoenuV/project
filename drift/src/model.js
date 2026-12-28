@@ -20,18 +20,21 @@ const PICS = { hachi, kaze, r32, oni, yuki, miata, kei, king, delo }, Q = 2000, 
 export const X2 = [-1, 1], lerp = (a, b, t) => a + (b - a) * t, ss = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); }, range = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => a + (b - a) * i / n);
 let raw, head, base;
 function open() { if (raw) return; raw = inflateSync(data); const n = new DataView(raw.buffer, raw.byteOffset).getUint32(0, true); head = JSON.parse(new TextDecoder().decode(raw.subarray(4, 4 + n))); base = 4 + n + (4 - n % 4) % 4; }
+// Material je Farbe für «Realistic» (uv.x): 0 Lack, 1 Kunststoff, 3 Metall
+const DULL = new Set('12141c 10131b 0d0f16 12141d 0a0b11 05060a 0c0d13 07080d 12151e 1d202b 0a0c12 0b0d13 10121a 2b2e39 1b1f2a 2b2f3c 2b2f3a d9822b a3141f a8323c'.split(' ')), STEEL = new Set('8d97ad 8d94a6 b4bbcb b9c0cf c9cedb 99a2b6 c8cfdd c4ccda aab3c4 e6eaf2'.split(' '));
+const kindOf = (c, wheel) => (wheel || STEEL.has(c) ? 3 : DULL.has(c) ? 1 : 0);
 // Netz aus der Datei: Zahlen liegen als Differenzen da, zuerst alle unteren, dann alle oberen Bytes
-function net(h) {
+function net(h, wheel) {
   const at = base, n = h.n, m = n * 3, P = new Float32Array(m), N = new Float32Array(m), C = new Float32Array(m), I = new Uint16Array(h.t), pal = h.pal.map((c) => new THREE.Color('#' + c));
   for (let k = 0; k < 3; k++) for (let i = 0, s = 0; i < n; i++) { const j = k * n + i, z = raw[at + h.p + j] | raw[at + h.p + m + j] << 8; s += (z >>> 1) ^ -(z & 1); P[i * 3 + k] = s / Q; }
   for (let i = 0; i < n; i++) { let x = (raw[at + h.o + i] << 24 >> 24) / 31, y = (raw[at + h.o + n + i] << 24 >> 24) / 31, z = 1 - Math.abs(x) - Math.abs(y); if (z < 0) { const a = (1 - Math.abs(y)) * (x < 0 ? -1 : 1); y = (1 - Math.abs(x)) * (y < 0 ? -1 : 1); x = a; } const l = Math.hypot(x, y, z) || 1; N[i * 3] = x / l; N[i * 3 + 1] = y / l; N[i * 3 + 2] = z / l; pal[raw[at + h.k + i]].toArray(C, i * 3); }
   for (let i = 0, hi = 0; i < h.t; i++) { const v = hi - (raw[at + h.i + i] | raw[at + h.i + h.t + i] << 8); I[i] = v; if (v === hi) hi++; }
-  return { P, N, C, I };
+  const kinds = h.pal.map((c) => kindOf(c, wheel)), T = Uint8Array.from({ length: n }, (_, i) => kinds[raw[at + h.k + i]]); return { P, N, C, I, T };
 }
 // Ein Teil als eigene Geometrie. uv: Bild von vorn oder hinten, bei Scheiben längs und in der Höhe
 function piece(s, from, n, uv, move) {
   const p = new Float32Array(n * 9), q = new Float32Array(n * 9), c = new Float32Array(n * 9), u = new Float32Array(n * 6);
-  for (let i = 0; i < n * 3; i++) { const v = s.I[from + i]; for (let k = 0; k < 3; k++) { p[i * 3 + k] = s.P[v * 3 + k]; q[i * 3 + k] = s.N[v * 3 + k]; c[i * 3 + k] = s.C[v * 3 + k]; } if (uv) uv(p[i * 3], p[i * 3 + 1], p[i * 3 + 2], u, i * 2); if (move) for (let k = 0; k < 3; k++) p[i * 3 + k] -= move[k]; }
+  for (let i = 0; i < n * 3; i++) { const v = s.I[from + i]; for (let k = 0; k < 3; k++) { p[i * 3 + k] = s.P[v * 3 + k]; q[i * 3 + k] = s.N[v * 3 + k]; c[i * 3 + k] = s.C[v * 3 + k]; } if (uv) uv(p[i * 3], p[i * 3 + 1], p[i * 3 + 2], u, i * 2); else u[i * 2] = s.T[v]; if (move) for (let k = 0; k < 3; k++) p[i * 3 + k] -= move[k]; }
   const g = new THREE.BufferGeometry(); for (const [k, a, w] of [['position', p, 3], ['normal', q, 3], ['color', c, 3], ['uv', u, 2]]) g.setAttribute(k, new THREE.BufferAttribute(a, w)); return g;
 }
 const join = (l) => { if (l.length < 2) return l[0]; const g = new THREE.BufferGeometry(); for (const k of Object.keys(l[0].attributes)) { const w = l[0].attributes[k].itemSize, a = new Float32Array(l.reduce((s, x) => s + x.attributes[k].array.length, 0)); let o = 0; for (const x of l) { a.set(x.attributes[k].array, o); o += x.attributes[k].array.length; } g.setAttribute(k, new THREE.BufferAttribute(a, w)); } return g; };
@@ -56,7 +59,7 @@ export function buildModel(id, C = {}) {
     if (kind === 'p') coat(groups[pod], g, { t: C.ink ?? .013, lack: C.lack ?? 0, lines: C.lines ?? 34 }); else groups[pod].add(new THREE.Mesh(g, mats[kind]));
   }
   // Räder: alle vier aus einem, links gedreht
-  const rad = net(h.wheel), wg = piece(rad, 0, h.wheel.t / 3), tg = tyre(...h.tyre, h.R), wheels = h.w.map(([x, y, z]) => { const st = new THREE.Group(), sp = new THREE.Group(), q = new THREE.Group(); st.position.set(x, y, z); st.add(sp); sp.add(q); if (x < 0) q.rotation.y = Math.PI; coat(q, wg, { t: .003, lines: 0 }); coat(q, tg, { t: .008, lines: 0, lack: -.6 }); const cap = new THREE.Mesh(inner, basic(0x0a0c12)); cap.scale.setScalar(h.tyre[2] + .01); cap.position.x = lerp(h.tyre[0], h.tyre[1], .25); cap.rotation.y = -Math.PI / 2; q.add(cap); if (Math.abs(y / h.R - 1) > .03) q.scale.setScalar(y / h.R); (C.air ? body : root).add(st); return { st, sp, front: z < 0 }; });
+  const rad = net(h.wheel, true), wg = piece(rad, 0, h.wheel.t / 3), tg = tyre(...h.tyre, h.R), wheels = h.w.map(([x, y, z]) => { const st = new THREE.Group(), sp = new THREE.Group(), q = new THREE.Group(); st.position.set(x, y, z); st.add(sp); sp.add(q); if (x < 0) q.rotation.y = Math.PI; coat(q, wg, { t: .003, lines: 0 }); coat(q, tg, { t: .008, lines: 0, lack: -.6 }); const cap = new THREE.Mesh(inner, basic(0x0a0c12)); cap.scale.setScalar(h.tyre[2] + .01); cap.position.x = lerp(h.tyre[0], h.tyre[1], .25); cap.rotation.y = -Math.PI / 2; q.add(cap); if (Math.abs(y / h.R - 1) > .03) q.scale.setScalar(y / h.R); (C.air ? body : root).add(st); return { st, sp, front: z < 0 }; });
   const m = { root, body, pivot: C.pivot, wheels, tails: [tail], R: h.R, plate, pods, brake(on) { tail.map = on ? pic.hot : pic.dim; } };
   if (C.hang) m.pop = (k) => { for (const g of pods) { g.rotation.x = lerp(C.hang[0], 0, k); g.scale.z = lerp(C.hang[1], 1, k); g.position.y = C.pivot[0] + lerp(C.hang[2], 0, k); } };
   if (C.lift) m.pop = (k) => { for (const g of pods) { g.rotation.x = lerp(0, C.lift, k); g.children.forEach((o) => { if (o.userData.lamp) o.visible = k > .03; }); } };

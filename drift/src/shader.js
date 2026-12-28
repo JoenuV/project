@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { LIGHT, REAL } from './realglsl.js';
 // Ein gemeinsames Licht für die ganze Welt: Mond, Scheinwerferkegel, Rücklichtschein, Nebel.
 export const U = {
   uCar: { value: new THREE.Vector3() }, uF: { value: new THREE.Vector3(0, 0, -1) }, uR: { value: new THREE.Vector3(1, 0, 0) },
@@ -7,6 +8,8 @@ export const U = {
   uFace: { value: 0 }, // 1 im Fotomodus: Bilder von Bäumen und Schildern drehen sich zur Kamera
   uRetro: { value: 0 }, uGrit: { value: new THREE.DataTexture(new Uint8Array([128, 128, 128, 128]), 1, 1) }, // 2000er-Look: retro.js schaltet um und liefert die Kachel mit den Mustern
   uDay: { value: 0 }, // 0 Nacht, 1 Tag, dazwischen Abend
+  // «Realistic» (real.js): HDRI A und B überblendet, Himmelslicht als Kugelfunktionen, Hauptlicht, Schattenkarte. uBeam: Stärke von Scheinwerfer, Rücklicht, Laterne, Leuchtreklame
+  uReal: { value: 0 }, uEnvA: { value: null }, uEnvB: { value: null }, uEnvMix: { value: 0 }, uAir: { value: 1 }, uSH: { value: Array.from({ length: 9 }, () => new THREE.Vector3()) }, uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Vector3() }, uGround: { value: new THREE.Vector3() }, uShadow: { value: null }, uShadowM: { value: new THREE.Matrix4() }, uShadowK: { value: new THREE.Vector4() }, uBeam: { value: new THREE.Vector4(3, .5, 0, 1) }, uScreen: { value: new THREE.Vector2(1, 1) }, uDeep: { value: null },
   uFog: { value: new THREE.Color(0x0c1630) }, uHaze: { value: 1 }, // uHaze: Dichte des Nebels, im Sandsturm höher
 };
 // Was beim Wechsel des Looks ausgetauscht wird (Bilder, Konturen). Spät erzeugte Teile bekommen gleich den aktuellen Stand
@@ -41,8 +44,22 @@ vec3 fog(vec3 c,vec3 p){float d=distance(p,uCam);return mix(c,mix(uFog,vec3(dot(
 const vs = `attribute vec3 color; attribute vec2 side; uniform float uFace; uniform vec3 uCam; varying vec3 vP,vC,vN; varying vec2 vU;
 void main(){vec3 p=position;float l=length(side);if(uFace>.5&&l>.01){vec2 c=p.xz-side,d=c-uCam.xz;float e=max(.01,length(d));d/=e;vec2 r=vec2(-d.y,d.x);p.xz=c+r*l*(dot(r,side)<0.?-1.:1.);if(e<2.4)p.y-=99.;}
  vec4 w=modelMatrix*vec4(p,1.);vP=w.xyz;vC=color;vN=normalize(mat3(modelMatrix)*normal);vU=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`; // nicht über w: weit weg vom Start wäre das zu ungenau, Scheiben und Blech flackern
-const mat = (frag, o = {}) => new THREE.ShaderMaterial({ uniforms: { ...U, ...o.uniforms }, vertexShader: vs, side: o.side ?? THREE.DoubleSide,
-  fragmentShader: `precision highp float;${common} varying vec3 vC,vN; varying vec2 vU; ${o.head || ''} void main(){${frag}}` });
+const mat = (frag, o = {}) => { const m = new THREE.ShaderMaterial({ uniforms: { ...U, ...o.uniforms }, vertexShader: vs, side: o.side ?? THREE.DoubleSide,
+  fragmentShader: `precision highp float;${common} varying vec3 vC,vN; varying vec2 vU; ${o.head || ''}
+#ifdef REAL
+${LIGHT}
+#endif
+void main(){
+#ifdef REAL
+${o.real ?? REAL.plain('vec3 c=vC;')}
+#else
+${frag}
+#endif
+}` }); m.userData.real = true; m.userData.leaf = !!o.cut; return m; };
+// Look umschalten: die Materialien werden mit oder ohne REAL neu übersetzt. Fertige Bilder und Lichter von three.js kommen danach in echte Helligkeit
+THREE.ShaderChunk.colorspace_fragment += '\n#ifdef REAL\n#ifndef ARC\ngl_FragColor.rgb=pow(max(gl_FragColor.rgb,vec3(0.)),vec3(2.2))*1.5;\n#endif\n#endif\n';
+let on = false; export function realize(o) { o.traverse((q) => { for (const m of Array.isArray(q.material) ? q.material : q.material ? [q.material] : []) { if (!!m.defines?.REAL === on) continue; m.defines ??= {}; if (on) m.defines.REAL = 1; else delete m.defines.REAL; if (m.isShaderMaterial && !m.userData.real) { m.userData.real = true; m.fragmentShader = m.fragmentShader.replace(/}\s*$/, '\n#ifdef REAL\ngl_FragColor.rgb=pow(max(gl_FragColor.rgb,vec3(0.)),vec3(2.2))*1.5;\n#endif\n}'); } m.needsUpdate = true; } }); }
+export function looks(real, scene) { if (on !== real) { on = real; U.uReal.value = +real; } realize(scene); }
 
 // uv.x = quer, uv.y = Strecke in Metern
 export const roadMat = () => mat(`
@@ -71,12 +88,12 @@ export const roadMat = () => mat(`
  if(vC.r<.99){ // Ödland: Risse, vom Rand her verwehter Sand
   float k=1.-vC.r,cr=abs(vn(vec2(d*1.1,s*.35))*2.-1.),sm=smoothstep(.34,.72,vn(vec2(d*.32+s*.05,s*.11))*.62+smoothstep(1.5,5.8,abs(d))*.62),rp=.86+.14*step(.5,fract(s*1.3+vn(vec2(d,s)*.7)*2.));
   c=mix(c,c*vec3(1.35,1.05,.82),k); c*=1.-.6*k*smoothstep(.07,.03,cr); c=mix(c,vec3(.36,.215,.115)*rp,sm*k*.94);}
- gl_FragColor=vec4(fog(lit(c,vP,n),vP),1.);`);
+ gl_FragColor=vec4(fog(lit(c,vP,n),vP),1.);`, { real: REAL.road });
 // Wüstensand mit Windrippen; Sonnenseite und Schatten nach der Neigung
 export const sandMat = () => mat(`
  vec3 N=normalize(vN); if(!gl_FrontFacing)N=-N; if(N.y<0.)N=-N; float m=vn(vP.xz*.09),D=distance(vP,uCam),w=vn(vP.xz*.3)*5.,rp=step(.55,fract(dot(vP.xz,vec2(.42,.9))*.55+w*.22)),n=vn(vP.xz*2.3);
  vec3 c=mix(vec3(.33,.185,.1),vec3(.43,.255,.135),m)*vC; c*=mix(1.,.84,rp*smoothstep(70.,20.,D)); c*=mix(.74,1.12,step(.86,dot(N,normalize(vec3(-.3,.93,.2))))); c*=1.-.3*step(.83,n)*smoothstep(40.,10.,D);
- gl_FragColor=vec4(fog(lit(c,vP,n)*.72+c*.34,vP),1.);`);
+ gl_FragColor=vec4(fog(lit(c,vP,n)*.72+c*.34,vP),1.);`, { real: REAL.plain('if(gN.y<0.)gN=-gN;vec3 c=mix(vec3(.62,.42,.26),vec3(.74,.54,.34),vn(vP.xz*.09))*vC*(.72+.35*g.r+.2*g2.a);gR=.95;float rp=sin(dot(vP.xz,vec2(.42,.9))*9.+vn(vP.xz*.3)*8.);bump(rp*.010+g.r*.006+f.r*.002,smoothstep(34.,4.,D));') });
 // Reisfeld: Wasser spiegelt Himmel und Mond, dazwischen Dämme; uv = quer, Strecke in Metern
 export const riceMat = () => mat(`
  float a=abs(vU.x)-7.4,s=vU.y; vec3 V=vP-uCam; float D=length(V),fr=pow(1.-abs(V.y)/D,2.5),n=vn(vec2(vU.x*1.3,s*1.3+uT*.5)),m=vn(vec2(vU.x*.35+uT*.12,s*.35));
@@ -89,71 +106,74 @@ export const riceMat = () => mat(`
  if(uDay>.002){vec3 w=mix(vec3(.24,.52,.60),vec3(.72,.92,1.),fr*(.75+.25*step(.45,m)))+vec3(.22)*step(.74,n)*smoothstep(50.,10.,D)+vec3(1.,.97,.8)*exp(-(1.-q)*500.)*step(.42,vn(vec2(vU.x*2.,s*2.+uT)))*.7;
   w=mix(w,mix(vec3(.36,.66,.16),vec3(.62,.86,.28),n),mix(g,.45,smoothstep(14.,34.,D))*(h1(floor(vec2((a-5.4)/12.,(s+15.)/30.)))<.5?.35:.95)*step(5.4,a)); w=mix(w,mix(vec3(.34,.50,.16),vec3(.55,.68,.24),n),dk); o=mix(o,w*(1.-.18*uWet),uDay);}
  if(uRetro>.5){float y=dot(o,vec3(.3,.59,.11));o=mix(vec3(y),o,.52)*mix(vec3(1.),vec3(.86,.84,.70),uDay)*(.72+.5*texture2D(uGrit,vP.xz*.12).a);}
- gl_FragColor=vec4(fog(o,vP),1.);`);
+ gl_FragColor=vec4(fog(o,vP),1.);`, { real: REAL.water.replace('WAVE', '.35') + `float a=abs(vU.x)-7.4,s=vU.y;vec4 g=texture2D(uGrit,vP.xz*.4),f=texture2D(uGrit,vP.xz*1.7);float row=abs(fract(a/1.15)-.5),col=abs(fract(s*2.5)-.5),k=smoothstep(.24,.12,row)*smoothstep(.42,.2,col),far=smoothstep(14.,38.,D),pl=mix(k,.80,far)*(h1(floor(vec2((a-5.4)/12.,(s+15.)/30.)))<.5?.35:.95)*step(5.4,a),dk=min(abs(mod(s+15.,30.)-15.),abs(mod(a+.6,12.)-.6));dk=smoothstep(.57+D*.004,.5,dk);
+  vec3 c=mix(vec3(.10,.10,.075),mix(vec3(.22,.36,.08),vec3(.38,.52,.15),f.r),pl);c=mix(c,vec3(.34,.40,.18)*(.6+.7*g.r),dk);float land=max(pl,dk);if(land>.3){gN=normalize(mix(gN,vec3((f.r-.5)*.8,1.,(g.r-.5)*.8),land));}gR=mix(gR,.85,land);gT=.6*pl;gl_FragColor=vec4(haze(pbr(lin(c),vP),vP),mix(.05,1.,max(land,smoothstep(60.,95.,D))));` });
 // Bambuszaun: senkrechte Rohre, drei Querstangen; uv = Höhe, Strecke
 export const fenceMat = () => mat(`
  float h=vU.x,s=vU.y,D=distance(vP,uCam),k=floor(s*8.),q=fract(s*8.)-.5,f=smoothstep(34.,9.,D); vec3 c=mix(vec3(.30,.34,.15),vec3(.44,.40,.21),h1(vec2(k,3.)));
  c*=mix(.62,.25+.85*sqrt(max(0.,1.-4.*q*q)),f); float o=fract(h*1.3+h1(vec2(k,9.))); c*=1.-.5*f*smoothstep(.05,.02,abs(o-.5));
  float b=min(min(abs(h-.28),abs(h-.82)),abs(h-1.3)); c=mix(c,vec3(.03,.035,.03),smoothstep(.085,.075,b)); c=mix(c,vec3(.55,.50,.27)*(.8+.3*step(.0,q)),smoothstep(.058,.05,b));
- c*=mix(.3,1.,smoothstep(.0,.03,1.5-h)); if(uRetro>.5){vec4 g=texture2D(uGrit,vec2(s*.5,h*.12));c=mix(vec3(dot(c,vec3(.3,.59,.11))),c,.7)*(.42+.5*g.r+.3*g.a);} gl_FragColor=vec4(fog(lit(c,vP,.5),vP),1.);`);
+ c*=mix(.3,1.,smoothstep(.0,.03,1.5-h)); if(uRetro>.5){vec4 g=texture2D(uGrit,vec2(s*.5,h*.12));c=mix(vec3(dot(c,vec3(.3,.59,.11))),c,.7)*(.42+.5*g.r+.3*g.a);} gl_FragColor=vec4(fog(lit(c,vP,.5),vP),1.);`, { real: `start();float h=vU.x,s=vU.y,D=dist(),k=floor(s*8.),q=fract(s*8.)-.5,f=smoothstep(34.,9.,D);vec4 g=texture2D(uGrit,vec2(s*.5,h*.12));vec3 c=mix(vec3(.50,.50,.24),vec3(.62,.54,.30),h1(vec2(k,3.)))*(.6+.4*g.r+.25*g.a);float o=fract(h*1.3+h1(vec2(k,9.)));c*=1.-.4*f*smoothstep(.05,.02,abs(o-.5));vec3 X=normalize(cross(vec3(0.,1.,0.),gN));gN=normalize(gN+X*q*1.7*f);gA=mix(1.,smoothstep(.5,.30,abs(q)),f*.7);gR=.45+.2*g.a;gT=.15;gl_FragColor=vec4(haze(pbr(lin(c),vP),vP),1.);` });
 // Häuser: helle Farben im Bild leuchten selbst, dunkle bekommen Licht von der Strasse
 export const cityMat = (map, pale = 0) => mat(`
  vec4 t=texture2D(tMap,vU,uRetro*1.1); if(uRetro>.5){vec4 g=texture2D(uGrit,vec2(vP.x+vP.z,vP.y)*.16),g2=texture2D(uGrit,vec2(vP.x-vP.z,vP.y*.4)*.05);t.rgb=min(vec3(1.),t.rgb*(.74+.3*g.r+.22*g2.a)+.012);} float l=max(t.r,max(t.g,t.b)); vec3 c=t.rgb*vC,o=lit(c,vP,.5),e=mix(fog(o,vP),mix(o,fog(c,vP),.45),smoothstep(.62,.8,l));
  if(uDay>.002){float w=step(.93,t.r)*step(.74,t.g)*step(.16,t.g-t.b)*step(.42,t.b),y=step(.5,fract((vP.x+vP.z)*.22+vP.y*.3)); // am Tag spiegeln die Fenster den Himmel
   vec3 d=mix(mix(sunny(c),min(vec3(1.),sunny(c)*1.25+vec3(.17,.165,.15)*smoothstep(.03,.12,l)),uPale),min(c,1.),smoothstep(.62,.8,l)); // die dunkle Stadt wird am Tag heller
   d=mix(d,mix(vec3(.38,.64,.80),vec3(.72,.90,.98),y),w); e=mix(e,fog(d,vP),uDay);}
- gl_FragColor=vec4(e,1.);`, { uniforms: { tMap: { value: map }, uPale: { value: pale } }, head: 'uniform sampler2D tMap;uniform float uPale;' });
+ gl_FragColor=vec4(e,1.);`, { real: REAL.city, uniforms: { tMap: { value: map }, uPale: { value: pale } }, head: 'uniform sampler2D tMap;uniform float uPale;' });
 export const wallMat = () => mat(`
  float s=vU.y,h=vU.x; float n=vn(vec2(s*.5,h*7.)); vec3 c=mix(vec3(.17,.19,.23),vec3(.27,.29,.33),smoothstep(.2,2.6,h));
  c*=mix(1.,.6,smoothstep(.66,.74,n)); c*=mix(1.,.72,smoothstep(.6,.7,vn(vec2(s*3.,h*.6)))*step(1.2,h));
  float j=abs(fract(s/8.)-.5)*8.; c*=mix(.35,1.,smoothstep(.03,.08,abs(j-4.))); c*=mix(.3,1.,smoothstep(.02,.07,abs(h-2.45)));
  if(uRetro>.5){vec4 g=texture2D(uGrit,vec2(s,h)*.21),g2=texture2D(uGrit,vec2(s,h)*.05+.4); c=mix(vec3(.20,.21,.25),vec3(.235,.23,.215),uDay)*(.22+1.25*g.g); c=mix(c,vec3(.085,.105,.05)*(.5+g.r),.65*smoothstep(.52,.8,g2.a+h*.06-.05)); c*=mix(.45,1.,smoothstep(.0,.35,2.62-h)); if(h>2.601)c=vec3(.24)*(.55+.8*texture2D(uGrit,vP.xz*.4).r); n=.5;}
- gl_FragColor=vec4(fog(lit(c,vP,n),vP),1.);`);
+ gl_FragColor=vec4(fog(lit(c,vP,n),vP),1.);`, { real: REAL.wall });
 export const solidMat = () => mat(`
  vec3 N=normalize(vN); if(!gl_FrontFacing)N=-N; float l=dot(N,normalize(vec3(-.45,.8,.3)));
  float b=.5+.28*step(-.05,l)+.27*step(.5,l); float n=vn(vP.xz*2.+vP.y*3.);
  if(uRetro>.5){vec4 g=texture2D(uGrit,(abs(N.y)>.7?vP.xz:vec2(vP.x+vP.z,vP.y))*.32);b=(.50+.46*max(l,0.)+.10*N.y)*(.78+.26*g.r+.2*g.a);n=.5;}
  vec3 k=vC; if(uRetro>.5&&abs(k.g-.025)<.003&&abs(k.b-.05)<.004)k=vec3(.33,.37,.45); // Tuscherand der Leitplanke wird Blech
- gl_FragColor=vec4(fog(lit(k*b,vP,n),vP),1.);`);
+ gl_FragColor=vec4(fog(lit(k*b,vP,n),vP),1.);`, { real: REAL.solid });
 export const groundMat = () => mat(`
  float n=vn(vP.xz*1.7),m=vn(vP.xz*.4); vec3 c=mix(vec3(.02,.05,.055),vec3(.05,.105,.085),m)*vC; c*=mix(1.,.4,step(.6,n));
  if(uRetro>.5){vec3 N=normalize(vN);if(N.y<0.)N=-N;vec4 g=texture2D(uGrit,vP.xz*.36),g2=texture2D(uGrit,vP.xz*.055),r=texture2D(uGrit,vec2(vP.x+vP.z,vP.y*1.5)*.085),q=texture2D(uGrit,vec2(vP.x-vP.z,vP.y*1.3)*.31+.2); // Wiese, an steilen Stellen Fels
   vec3 e=mix(vec3(.21,.245,.085),vec3(.34,.315,.15),smoothstep(.3,.75,g2.a+(g.a-.5)*.5))*(.42+.62*g.r+.5*g.b), f=mix(vec3(.30,.295,.28),vec3(.42,.40,.36),g2.a)*(.22+1.05*r.b+.45*q.b); f=mix(f,vec3(.17,.20,.08),.7*smoothstep(.55,.75,g2.a+N.y*.25)); e=mix(f,e,smoothstep(.66,.84,N.y+(g.a-.5)*.25));
   vec3 a=lit(e*vec3(.24,.30,.42)*vC,vP,.5); gl_FragColor=vec4(fog(uDay<.002?a:mix(a,sunlit(e*mix(vec3(1.),vC,.25)*1.45*(1.-.18*uWet),vP),uDay),vP),1.);return;}
  vec3 o=lit(c,vP,n); if(uDay>.002){vec3 g=mix(vec3(.30,.56,.15),vec3(.54,.78,.24),m);o=mix(o,sunlit(g*mix(1.,.84,step(.6,n))*(1.-.18*uWet),vP),uDay);}
- gl_FragColor=vec4(fog(o,vP),1.);`);
+ gl_FragColor=vec4(fog(o,vP),1.);`, { real: REAL.ground });
 // soft: zweites Bild für den 2000er-Look, wird erst beim ersten Einschalten gemalt
 const pair = (m, map, soft) => { if (soft) skin((on) => { m.uniforms.tMap.value = on ? (m.soft ??= soft()) : map; }); return m; };
 export const spriteMat = (map, soft) => pair(mat(`
  vec4 t=texture2D(tMap,vU); if(t.a<.42)discard; vec3 c=t.rgb*vC; if(uRetro<.5)c*=mix(vec3(1.),vec3(1.5,1.4,.85),uDay*step(t.r,t.g)*step(t.b*.9,t.g)*(1.-smoothstep(.28,.6,t.g))); gl_FragColor=vec4(fog(lit(c,vP,.5),vP),1.);`, // am Tag ist das Laub frischer
 
- { uniforms: { tMap: { value: map } }, head: 'uniform sampler2D tMap;' }), map, soft);
+ { real: REAL.sprite, cut: true, uniforms: { tMap: { value: map } }, head: 'uniform sampler2D tMap;' }), map, soft);
 // Weites Land unter dem Horizont am Tag: Felder, Hecken und Wäldchen, verschwindet im Dunst. Nachts unsichtbar, dort liegen die Lichter der Stadt
 export const landMat = () => Object.assign(mat(`
  vec2 q=vP.xz*mat2(.94,-.34,.34,.94),g=q/vec2(34.,22.); g.x+=h1(vec2(floor(g.y),3.))*.8; vec2 i=floor(g),f=fract(g); float D=distance(vP,uCam),h=h1(i),w=vn(q*.021+7.),e=min(min(f.x,1.-f.x)*34.,min(f.y,1.-f.y)*22.);
  vec3 c=h<.3?vec3(.50,.76,.26):h<.55?vec3(.40,.66,.22):h<.75?vec3(.62,.80,.30):h<.9?vec3(.80,.80,.38):vec3(.45,.74,.70); c*=1.-.1*step(.5,fract(q.x*.35+h*7.))*smoothstep(140.,50.,D); c=mix(c,vec3(.24,.46,.18),smoothstep(1.6,1.1,e)*.8);
- c=mix(c,mix(vec3(.17,.38,.17),vec3(.26,.50,.20),step(.5,vn(q*.22))),smoothstep(.60,.64,w+.05*vn(q*.3))); if(uRetro>.5)c=mix(vec3(dot(c,vec3(.3,.59,.11))),c,.55)*vec3(.72,.70,.60)*(.7+.6*texture2D(uGrit,q*.02).a); gl_FragColor=vec4(fog(c*(1.-.18*uWet)*mix(vec3(1.),vec3(1.1,.8,.68),4.*uDay*(1.-uDay)),vP),smoothstep(.02,.4,uDay));`), { transparent: true, depthWrite: false });
+ c=mix(c,mix(vec3(.17,.38,.17),vec3(.26,.50,.20),step(.5,vn(q*.22))),smoothstep(.60,.64,w+.05*vn(q*.3))); if(uRetro>.5)c=mix(vec3(dot(c,vec3(.3,.59,.11))),c,.55)*vec3(.72,.70,.60)*(.7+.6*texture2D(uGrit,q*.02).a); gl_FragColor=vec4(fog(c*(1.-.18*uWet)*mix(vec3(1.),vec3(1.1,.8,.68),4.*uDay*(1.-uDay)),vP),smoothstep(.02,.4,uDay));`, { real: `start();vec2 q=vP.xz*mat2(.94,-.34,.34,.94),g=q/vec2(34.,22.);g.x+=h1(vec2(floor(g.y),3.))*.8;vec2 i=floor(g),f=fract(g);float D=dist(),h=h1(i),w=vn(q*.021+7.),e=min(min(f.x,1.-f.x)*34.,min(f.y,1.-f.y)*22.);vec3 c=h<.3?vec3(.44,.52,.22):h<.55?vec3(.36,.46,.20):h<.75?vec3(.52,.55,.28):h<.9?vec3(.60,.56,.34):vec3(.30,.36,.30);c*=.75+.5*texture2D(uGrit,q*.02).a;c=mix(c,vec3(.17,.25,.12),smoothstep(1.6,1.1,e)*.8);c=mix(c,vec3(.13,.21,.09)*(.7+.7*texture2D(uGrit,q*.09).r),smoothstep(.58,.66,w+.05*vn(q*.3)));gR=.95;gN=vec3(0.,1.,0.);vec3 o=pbr(lin(c),vP);gl_FragColor=vec4(mix(o,haze(o,vP),mix(.70,.86,uWet)),1.);` }), { transparent: true, depthWrite: false });
 // Strand: Bilder in Tageslichtfarben
 // vC um 2: Haus oder Laterne, das Glas leuchtet nachts warm; um 3: Leuchtreklame und Riesenrad, nachts bunt
 export const aeroMat = (map, soft) => pair(mat(` vec4 t=texture2D(tMap,vU,uRetro*.7); if(t.a<.42)discard; if(uRetro>.5){vec4 g=texture2D(uGrit,vec2(vP.x+vP.z,vP.y)*.2);t.rgb*=.70+.32*g.r+.14*g.a;} float k=step(1.5,vC.r),n=step(2.5,vC.r); vec3 a=t.rgb*(vC-k-n),c=raw(a,vP);
  if(uDay<.998){float w=k*(1.-n)*smoothstep(.72,.82,t.b)*smoothstep(.45,.55,t.g)*smoothstep(.12,.2,t.b-t.r);c=mix(c,mix(mix(vec3(1.,.74,.36),vec3(1.,.93,.70),smoothstep(.3,.8,t.r)),a*.9,n),max(w,n)*.92*(1.-uDay));}
- gl_FragColor=vec4(fog(c,vP),1.);`, { uniforms: { tMap: { value: map } }, head: 'uniform sampler2D tMap;' }), map, soft);
+ gl_FragColor=vec4(fog(c,vP),1.);`, { real: `vec4 t=texture2D(tMap,vU,.3);if(t.a<.42)discard;start();float D=dist(),k=step(1.5,vC.r),n=step(2.5,vC.r);vec4 g=texture2D(uGrit,vec2(vP.x+vP.z,vP.y)*.2),f=texture2D(uGrit,vec2(vP.x+vP.z,vP.y)*1.2);vec3 a=t.rgb*(vC-k-n);float gl=k*(1.-n)*smoothstep(.72,.82,t.b)*smoothstep(.12,.2,t.b-t.r),grn=smoothstep(.0,.08,t.g-max(t.r,t.b));vec3 c=a*(.70+.22*g.r+.14*g.a);gR=mix(.72,.09,gl);gT=.5*grn*(1.-k);if(grn>.4&&k<.5)gN=normalize(normalize(uCam-vP)*.6+vec3(0.,.7,0.));bump(f.r*.0015,smoothstep(18.,3.,D)*(1.-gl));vec3 o=pbr(lin(min(c,vec3(.92)))*(1.-.5*gl),vP);float w=max(gl,n);o+=mix(vec3(1.,.70,.36),lin(a),n)*w*uBeam.z*3.;gl_FragColor=vec4(haze(o,vP),1.);`, cut: true, uniforms: { tMap: { value: map } }, head: 'uniform sampler2D tMap;' }), map, soft);
 // Sand mit Rippen, gegen das Wasser hin nass (vC.r)
 export const beachMat = () => mat(`
  float n=vn(vP.xz*2.6),m=vn(vP.xz*.35),D=distance(vP,uCam),r=step(.62,fract(dot(vP.xz,vec2(.5,.86))*1.1+vn(vP.xz*.5)*2.2)); vec3 c=mix(vec3(.93,.82,.58),vec3(1.,.93,.72),m); c*=1.-.09*r*smoothstep(45.,12.,D); c*=1.-.12*step(.8,n)*smoothstep(30.,8.,D);
- if(uRetro>.5){vec4 g=texture2D(uGrit,vP.xz*.4),g2=texture2D(uGrit,vP.xz*.07);c=vec3(.80,.72,.56)*(.62+.42*g.r+.3*g2.a);} c=mix(c,vec3(.70,.60,.42)*(uRetro>.5?.8:1.),smoothstep(.25,.8,vC.r+(m-.5)*.25)); gl_FragColor=vec4(fog(raw(c,vP),vP),1.);`);
+ if(uRetro>.5){vec4 g=texture2D(uGrit,vP.xz*.4),g2=texture2D(uGrit,vP.xz*.07);c=vec3(.80,.72,.56)*(.62+.42*g.r+.3*g2.a);} c=mix(c,vec3(.70,.60,.42)*(uRetro>.5?.8:1.),smoothstep(.25,.8,vC.r+(m-.5)*.25)); gl_FragColor=vec4(fog(raw(c,vP),vP),1.);`, { real: REAL.plain('if(gN.y<0.)gN=-gN;vec3 c=mix(vec3(.80,.70,.52),vec3(.88,.80,.63),vn(vP.xz*.35))*(.70+.36*g.r+.25*g2.a);float wt=smoothstep(.25,.8,vC.r+(g2.a-.5)*.25);c*=1.-.42*wt;gR=mix(.94,.22,wt);bump(sin(dot(vP.xz,vec2(.5,.86))*7.+vn(vP.xz*.5)*9.)*.006*(1.-wt)+f.r*.003,smoothstep(26.,3.,D));') });
 // Meer: nur nach Ort in der Welt gemalt, so passen überlappende Flächen nahtlos zusammen
 const water = `vec3 sea(vec3 P,float D){vec3 V=P-uCam;float a=vn(P.xz*.16+uT*vec2(.10,.16)),b=vn(P.xz*.55-uT*vec2(.22,.12)),k=abs(vn(P.xz*.42+uT*.13)-.5);
  vec3 d=mix(vec3(.10,.74,.78),vec3(.05,.47,.82),smoothstep(24.,170.,D)); d=mix(d,d*1.14+.03,step(.55,a)); d+=vec3(.20,.22,.18)*smoothstep(.035,.01,k)*smoothstep(75.,18.,D); d+=vec3(.55)*step(.86,b)*smoothstep(130.,50.,D);
  float q=max(dot(normalize(V.xz),vec2(.441,-.897)),0.); d+=vec3(1.,.96,.8)*exp(-(1.-q)*60.)*step(.6,vn(P.xz*vec2(.9)+uT*.7))*.55;
  vec3 e=vec3(.03,.10,.21)+vec3(.05,.09,.14)*step(.6,a)+vec3(.10,.16,.24)*smoothstep(.035,.01,k)*smoothstep(60.,12.,D)+(vec3(.7,.42,.22)*4.*uDay*(1.-uDay)+vec3(.62,.74,.92)*(1.-uDay))*exp(-(1.-q)*70.)*step(.5,b)*.75; return mix(e,d*(1.-.2*uWet),uDay);}`;
-export const seaMat = () => mat(` gl_FragColor=vec4(fog(sea(vP,distance(vP,uCam)),vP),1.);`, { head: water });
+// Wasser in «Realistic»: tief blau, flach türkis, Himmel und Umgebung spiegeln sich
+const SEA = REAL.water.replace('WAVE', '1.6') + 'vec3 c=mix(vec3(.10,.38,.40),vec3(.03,.13,.20),smoothstep(24.,150.,D));gT=.25;';
+export const seaMat = () => mat(` gl_FragColor=vec4(fog(sea(vP,distance(vP,uCam)),vP),1.);`, { head: water, real: SEA + 'gl_FragColor=vec4(haze(pbr(lin(c),vP),vP),.05+.95*smoothstep(80.,140.,D));' });
 // Ufer: uv.x = Meter ab der Wasserlinie, Wellen laufen aus und lassen Schaum zurück
 export const shoreMat = () => mat(`
  float x=vU.x,s=vU.y,D=distance(vP,uCam),j=vn(vec2(s*.11,x*.05))*3.,w=sin(uT*.55+vn(vec2(s*.02,1.))*5.)*1.3; vec3 c=sea(vP,D);
  float f=0.; for(int i=0;i<4;i++){float o=float(i)*4.2+w*(1.-float(i)*.2)+j+1.2,g=vn(vec2(s*.7+float(i)*9.,x*.9-uT*.3));f=max(f,smoothstep(1.,.45,abs(x-o)*(1.6+float(i)*.7)+g*.7));} 
  vec3 p=mix(vec3(.62,.93,.86),vec3(.30,.85,.83),smoothstep(0.,9.,x)); c=mix(mix(p*mix(vec3(.12,.16,.26),vec3(1.),uDay),c,smoothstep(3.,20.,x)),mix(vec3(.3,.34,.42),vec3(1.),uDay),f*smoothstep(24.,12.,x));
- gl_FragColor=vec4(fog(c,vP),1.);`, { head: water });
+ gl_FragColor=vec4(fog(c,vP),1.);`, { head: water, real: SEA + `float x=vU.x,s=vU.y,j=vn(vec2(s*.11,x*.05))*3.,w=sin(uT*.55+vn(vec2(s*.02,1.))*5.)*1.3,fo=0.;for(int i=0;i<4;i++){float o=float(i)*4.2+w*(1.-float(i)*.2)+j+1.2,q=vn(vec2(s*.7+float(i)*9.,x*.9-uT*.3));fo=max(fo,smoothstep(1.,.45,abs(x-o)*(1.6+float(i)*.7)+q*.7));}fo*=smoothstep(24.,12.,x)*(.6+.6*texture2D(uGrit,vP.xz*.8).r);c=mix(mix(vec3(.62,.60,.47),c,smoothstep(0.,11.,x)),vec3(.92),fo);gR=mix(gR,.8,fo);gl_FragColor=vec4(haze(pbr(lin(c),vP),vP),mix(.05,1.,fo));` });
 // lack = 1: glänzender schwarzer Lack, spiegelt Lichterband am Horizont, Himmel und Kanten
 // Innenseite des Blechs ist schwarz: so sieht man durch Spalten nie durch das Auto hindurch
 export const carMat = (lack = 0) => mat(`
@@ -169,7 +189,7 @@ export const carMat = (lack = 0) => mat(`
   vec3 dn=mix(vec3(.20,.20,.19),mix(vec3(.86,.88,.88),vec3(.40,.52,.68),smoothstep(0.,.75,R.y))*(.72+.5*q),e), nn=mix(vec3(.022,.024,.032),mix(vec3(.30,.32,.42),vec3(.05,.07,.14),smoothstep(0.,.45,R.y))*(.5+q),e)+vec3(1.,.82,.55)*.55*smoothstep(.70,.80,q)*smoothstep(.15,.5,R.y);
   float w=clamp(l*.5+.5,0.,1.),s1=pow(max(0.,dot(R,normalize(vec3(-.45,.8,.3)))),70.),s2=pow(max(0.,dot(R,normalize(vec3(-.45,.8,.3)))),9.);
   vec3 d=min(vC,1.)*min(1.,.82/max(sh,.01))*(.30+.80*w*w)*vec3(1.05,1.04,1.)*(1.-F*.5*gl)+dn*F*gl+dn*.16*gl*smoothstep(.45,1.,N.y)+(vec3(1.1)*s1+vec3(.16)*s2)*gl, k=min(vC,1.)*(.30+.62*w*w)*vec3(.86,.92,1.06)+nn*(F*1.35+.05)*gl+(vec3(.75,.8,.9)*s1+vec3(.12,.13,.17)*s2)*gl*(1.+.5*uWet); c=mix(k,d*(1.-.14*uWet),uDay);}
- if(uChar>.01)c=mix(c,vec3(.05,.05,.065)*(.5+b)+vec3(.4,.14,.03)*uBlaze*(1.-b)*.5,uChar*.95*smoothstep(3.1,2.3,distance(vP.xz,uCar.xz))); gl_FragColor=vec4(c,1.);`, { head: 'uniform float uLack;', uniforms: { uLack: { value: lack } } });
+ if(uChar>.01)c=mix(c,vec3(.05,.05,.065)*(.5+b)+vec3(.4,.14,.03)*uBlaze*(1.-b)*.5,uChar*.95*smoothstep(3.1,2.3,distance(vP.xz,uCar.xz))); gl_FragColor=vec4(c,1.);`, { real: REAL.carpaint, head: 'uniform float uLack;', uniforms: { uLack: { value: lack } } });
 // Scheiben, Leuchten und Leisten der Autos sind einfache Flächen. Im 2000er-Look bekommen sie Licht wie in den alten Automatenspielen:
 // glass: dunkel getönt, nur Himmel und Horizont spiegeln sich, nichts Gemaltes mehr. lamp: Bild hinter gewölbtem Glas. trim: Kunststoff mit Licht und Schatten
 const KIND = { glass: 1, lamp: 2, trim: 3 };
@@ -177,12 +197,18 @@ export function arcade(m, kind) {
   const k = KIND[kind]; m.userData.arcade = kind; m.clone = () => arcade(THREE.MeshBasicMaterial.prototype.clone.call(m), kind === 'trim' ? 'lamp' : kind); /* eigene Kopien gibt es nur für Lichter */ m.customProgramCacheKey = () => 'arcade' + (m.blending === THREE.AdditiveBlending ? 0 : k);
   m.onBeforeCompile = (s) => { if (m.blending === THREE.AdditiveBlending) return; // Lichtstrahlen spiegeln nichts
     for (const u of ['uRetro', 'uGrit', 'uDay', 'uCam', 'uWet']) s.uniforms[u] = U[u];
+    for (const u of ['uEnvA', 'uEnvB', 'uEnvMix', 'uSH', 'uSunDir', 'uSunCol', 'uBeam']) s.uniforms[u] = U[u];
     s.vertexShader = s.vertexShader.replace('void main() {', 'varying vec3 vW;void main() {').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=(modelMatrix*vec4(position,1.)).xyz;');
-    s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform float uRetro,uDay,uWet;uniform sampler2D uGrit;uniform vec3 uCam;varying vec3 vW;void main() {').replace('#include <map_fragment>', `#include <map_fragment>
+    s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform float uRetro,uDay,uWet;uniform sampler2D uGrit;uniform vec3 uCam;varying vec3 vW;\n#ifdef REAL\n#define ARC\nuniform highp sampler2D uEnvA,uEnvB;uniform float uEnvMix;uniform vec3 uSH[9],uSunDir,uSunCol;uniform vec4 uBeam;vec3 envA(vec3 d,float l){vec2 u=vec2(atan(d.x,-d.z)*.1591549+.5,acos(clamp(d.y,-1.,1.))*.3183099);return mix(textureLod(uEnvA,u,l).rgb,textureLod(uEnvB,u,l).rgb,uEnvMix);}\n#endif\nvoid main() {').replace('#include <map_fragment>', `#include <map_fragment>
+#ifdef REAL
+      {vec3 V=normalize(uCam-vW),N=normalize(cross(dFdx(vW),dFdy(vW)));if(dot(N,V)<0.)N=-N;vec3 R=reflect(-V,N);float nv=max(dot(N,V),0.),F=.045+.955*pow(1.-nv,5.);vec3 am=uSH[0]+uSH[1]*N.y+uSH[2]*N.z+uSH[3]*N.x,sun=uSunCol*max(dot(N,uSunDir),0.)*.3183,c=diffuseColor.rgb,al=pow(clamp(c,0.,1.),vec3(2.2)),sp=envA(R,.6)*F+uSunCol*F*pow(max(dot(R,uSunDir),0.),900.)*12.;
+      ${k === 1 ? 'diffuseColor.rgb=vec3(.010,.013,.016)*(am+sun)+sp*1.15+envA(R,3.)*.02;' : k === 2 ? 'float gl=smoothstep(1.02,1.5,max(c.r,max(c.g,c.b)))+smoothstep(.25,.7,(c.r-c.g)/max(c.r,.05))*(1.4*uBeam.z+.25);vec3 e=pow(max(c,0.),vec3(2.2));diffuseColor.rgb=al*(am+sun)*.9+(e+vec3(.10,0.,0.)*step(c.g*1.3,c.r))*gl*2.6+sp*.8;' : 'diffuseColor.rgb=al*(am+sun)+sp*.35;'}}
+#else
       if(uRetro>.5){vec3 V=normalize(uCam-vW),N=normalize(cross(dFdx(vW),dFdy(vW)));if(dot(N,V)<0.)N=-N;vec3 R=reflect(-V,N);float nv=max(0.,dot(N,V)),l=dot(N,normalize(vec3(-.45,.8,.3))),w=clamp(l*.5+.5,0.,1.);
         float q=texture2D(uGrit,R.xz/(abs(R.y)+.6)*.10+vW.xz*.010).a,e=smoothstep(-.10,.10,R.y+(q-.5)*.18);
         vec3 day=mix(vec3(.17,.18,.17),mix(vec3(.80,.84,.86),vec3(.42,.53,.68),smoothstep(0.,.8,R.y))*(.70+.55*q),e),night=mix(vec3(.015,.017,.024),mix(vec3(.20,.23,.33),vec3(.04,.06,.12),smoothstep(0.,.5,R.y))*(.5+q),e),env=mix(night,day,uDay);
         ${k === 1 ? 'float F=.15+.62*pow(1.-nv,2.4),h=vMapUv.y,sw=smoothstep(.30,.62,vMapUv.x*.55+h*.75+(q-.5)*.35)*smoothstep(1.25,.85,vMapUv.x*.55+h*.75);diffuseColor.rgb=mix(vec3(.016,.020,.030),vec3(.046,.054,.062),uDay)*(.7+.5*w)+env*F*(.55+.95*h)*mix(1.7,1.,uDay)+mix(vec3(.030,.036,.055),vec3(.115,.135,.155),uDay)*sw;' : k === 2 ? 'float F=.05+.5*pow(1.-nv,3.);diffuseColor.rgb=diffuseColor.rgb*mix(1.,.62+.50*w,uDay)+env*F*.8;' : 'float F=.03+.34*pow(1.-nv,3.);diffuseColor.rgb=diffuseColor.rgb*mix(.62+.40*w,.46+.74*w,uDay)+env*F*.55;'}
-      }`);
+      }
+#endif`);
   }; return m;
 }

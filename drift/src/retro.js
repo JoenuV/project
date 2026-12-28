@@ -20,7 +20,7 @@ export function grit(N = 512) {
   const t = new THREE.DataTexture(D, N, N, THREE.RGBAFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t;
 }
 let made = null;
-export function retro(on) { if (on) U.uGrit.value = made ??= grit(); U.uRetro.value = on ? 1 : 0; skins.on = on; for (const f of skins) f(on); }
+export function retro(on, real = false) { skins.real = real; if (on) U.uGrit.value = made ??= grit(); U.uRetro.value = on ? 1 : 0; skins.on = on; for (const f of skins) f(on); }
 
 const quad = 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}';
 export class Film {

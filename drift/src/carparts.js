@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { toCreasedNormals, mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { carMat, skin, arcade } from './shader.js';
+import { carMat, skin, skins, arcade } from './shader.js';
 
 export const INK = 0x07090f, GLASS = 0x141b2b;
 // Bausteine für die Automodelle: Dreiecksnetz mit Farben, Tuschekontur, Beschriftung
@@ -45,7 +45,7 @@ function hull(g, t) { // Tuschekontur: aufgeblähte Rückseite
 const inkMat = new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide });
 export const lineMat = new THREE.LineBasicMaterial({ color: INK });
 // Im 2000er-Look keine Kontur, die Fugen nur als feine Linien
-export const inkless = (ink, line) => skin((on) => { ink.visible = !on; line.transparent = on; line.opacity = on ? .34 : 1; line.needsUpdate = true; }); inkless(inkMat, lineMat);
+export const inkless = (ink, line) => skin((on) => { ink.visible = !on; line.transparent = on; line.opacity = on ? .34 : 1; line.visible = !(on && skins.real); line.needsUpdate = true; }); inkless(inkMat, lineMat);
 export function add(group, m, t = .022, lines = true, crease = 0, lack = 0) {
   const flat = m.geo(), g = crease ? toCreasedNormals(flat, crease) : flat; group.add(new THREE.Mesh(g, carMat(lack))); if (t) { const h = hull(g, t); if (m.bare.includes(true)) h.setIndex(m.bare.flatMap((v, i) => (v ? [] : [i * 3, i * 3 + 1, i * 3 + 2]))); group.add(new THREE.Mesh(h, inkMat)); }
   if (lines) group.add(new THREE.LineSegments(new THREE.EdgesGeometry(g, 24), lineMat));
@@ -89,7 +89,7 @@ const basics = new Map(); // gleiche Farbe, gleiches Material: spart Zeichenaufr
 export const basic = (color) => { if (!basics.has(color)) basics.set(color, arcade(new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide }), 'trim')); return basics.get(color); };
 
 // Fugen der Karosserie: im 2000er-Look dunkel und halb durchsichtig wie eine Schattenlinie statt ein Tuschestrich
-export const seams = (color) => { const m = new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide }); skin((on) => { m.transparent = on; m.opacity = on ? .5 : 1; m.color.setHex(on ? 0x08090d : color); m.needsUpdate = true; }); return m; };
+export const seams = (color) => { const m = new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide }); skin((on) => { m.transparent = on; m.opacity = on ? (skins.real ? .72 : .5) : 1; m.color.setHex(on ? 0x08090d : color); m.needsUpdate = true; }); return m; };
 export function paint(w, h, f) { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return arcade(new THREE.MeshBasicMaterial({ map: t, side: THREE.DoubleSide }), c.pane ? 'glass' : 'lamp'); }
 export const plainPane = (color) => paint(8, 8, (x, w, h) => { x.canvas.pane = true; x.fillStyle = color; x.fillRect(0, 0, w, h); }); // kleine Scheibe ohne Bild
 export const poly = (x, col, ...p) => { x.fillStyle = col; x.beginPath(); for (const q of p) x.lineTo(...q); x.fill(); };

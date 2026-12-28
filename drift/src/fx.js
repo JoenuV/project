@@ -9,14 +9,17 @@ export class Puffs {
     this.n = n; this.i = 0; this.d = Array.from({ length: n }, () => ({ life: 0 }));
     const g = this.g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-.5, -.5, 0, .5, -.5, 0, .5, .5, 0, -.5, .5, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.instanceCount = n;
     this.P = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3); this.A = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); g.setAttribute('p', this.P); g.setAttribute('a', this.A);
-    this.m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { uS: { value: 500 }, uRetro: U.uRetro, uDay: U.uDay },
-      vertexShader: `uniform float uRetro;attribute vec3 p;attribute vec4 a;varying vec4 v;varying vec2 q;void main(){v=a;q=vec2(position.x,-position.y);vec4 c=modelViewMatrix*vec4(p,1.);if(a.x<=0.||c.z>-.35){gl_Position=vec4(2.,2.,2.,1.);return;}
+    this.m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { uS: { value: 500 }, uRetro: U.uRetro, uDay: U.uDay, uSH: U.uSH, uSunCol: U.uSunCol, uDeep: U.uDeep, uScreen: U.uScreen, uBrake: U.uBrake },
+      vertexShader: `uniform float uRetro;attribute vec3 p;attribute vec4 a;varying vec4 v;varying vec2 q;varying float vD;void main(){v=a;q=vec2(position.x,-position.y);vec4 c=modelViewMatrix*vec4(p,1.);vD=length(c.xyz);if(a.x<=0.||c.z>-.35){gl_Position=vec4(2.,2.,2.,1.);return;}
         gl_Position=projectionMatrix*c;float b=a.w>3.5?a.x*.6+1.:a.w>1.5&&a.w<2.5?a.x*.35:a.w<.5&&uRetro>.5?a.x*.7:0.;if(b>0.){vec4 k=projectionMatrix*vec4(c.xy,min(c.z+b,-.35),1.);gl_Position.z=k.z/k.w*gl_Position.w;} // Feuer und Schein etwas nach vorn, sonst schneidet die Strasse sie gerade ab
         gl_Position.xy+=position.xy*a.x*(a.w<.5&&uRetro>.5?2.5:1.6)*vec2(projectionMatrix[0][0]/projectionMatrix[1][1],1.);}`,
-      fragmentShader: `uniform float uRetro,uDay;varying vec4 v;varying vec2 q;
+      fragmentShader: `uniform float uRetro,uDay;varying vec4 v;varying vec2 q;varying float vD;
+#ifdef REAL
+uniform vec3 uSH[9],uSunCol;uniform highp sampler2D uDeep;uniform vec2 uScreen;uniform float uBrake;
+#endif
         float h(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
         float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
-        void main(){vec2 p=q;float r=length(p),t=v.y;
+        void paint(){vec2 p=q;float r=length(p),t=v.y;
         if(v.w>5.5){float k=v.z+floor(t*7.)*2.1;p=vec2(cos(k)*p.x-sin(k)*p.y,sin(k)*p.x+cos(k)*p.y);float w=(vn(vec2(p.x*11.+k*5.,k))-.5)*.34*(1.-4.*p.x*p.x),b=max(0.,1.-abs(p.y-w)*26.)*step(abs(p.x),.47)+pow(max(0.,1.-r*2.),3.)*.35;gl_FragColor=vec4(mix(vec3(.2,.55,1.),vec3(.92,.98,1.),b)*b*t,0.);return;} // Blitz der Zeitmaschine
         if(v.w>4.5){float d=abs(r*2.-.84);gl_FragColor=vec4(vec3(1.,.72,.42)*smoothstep(.13,0.,d)*t*t*.55,0.);return;}
         if(v.w>3.5){float g=pow(max(0.,1.-r*2.),2.2);gl_FragColor=vec4(mix(vec3(1.,.36,.07),vec3(1.,.86,.56),t*t)*g*t*.95,0.);return;}
@@ -32,15 +35,26 @@ export class Puffs {
         if(uRetro>.5){float k=v.z*3.;vec2 w=vec2(cos(k)*p.x-sin(k)*p.y,sin(k)*p.x+cos(k)*p.y);float n=vn(w*5.+k)*.6+vn(w*12.-k)*.4,b=smoothstep(0.,.62,1.-r*2.+(n-.5)*.75*(1.-r*1.6)),l=(.70+.3*n-p.y*.38)*mix(.56,1.02,uDay)*(1.-v.w*1.9),o=b*min(1.,t*1.15)*smoothstep(.5,.38,r); // weicher Reifenrauch
           gl_FragColor=vec4(vec3(l*.985,l*.99,l)*o,o);return;}
         float a=atan(p.y,p.x)+v.z,e=.36+.085*abs(sin(a*3.5+v.z))+.03*abs(sin(a*6.+v.z*3.));if(r>e)discard;float s=step(.36,length(p+vec2(.1,.16)));
-        vec3 c=mix(vec3(.66,.7,.8),vec3(.40,.44,.56),s)*(1.-v.w*2.);if(r>e-.018)c=vec3(.24,.27,.38)*(1.-v.w*1.8);gl_FragColor=vec4(c*t,t);}` });
+        vec3 c=mix(vec3(.66,.7,.8),vec3(.40,.44,.56),s)*(1.-v.w*2.);if(r>e-.018)c=vec3(.24,.27,.38)*(1.-v.w*1.8);gl_FragColor=vec4(c*t,t);}
+        void main(){
+#ifdef REAL
+        float soft=clamp((texture2D(uDeep,gl_FragCoord.xy*uScreen).g-vD+.05)/(v.w<.5||v.w>1.5&&v.w<2.5?.55:.12),0.,1.); // vor einer Fläche weich auslaufen
+        if(v.w<.5){vec2 p=q;float r=length(p),t=v.y,k=v.z*3.;vec2 w=vec2(cos(k)*p.x-sin(k)*p.y,sin(k)*p.x+cos(k)*p.y);float n=vn(w*4.+k)*.55+vn(w*10.-k)*.30+vn(w*23.+k)*.15,b=smoothstep(0.,.75,1.-r*2.+(n-.5)*.95*(1.-r*1.4)),o=b*min(1.,t*1.5)*smoothstep(.5,.34,r)*soft*(v.w>.2?.75:.46)*smoothstep(.8,4.6,vD);
+          vec3 N=normalize(vec3(p.x*2.,-p.y*2.+.2,.7)),l=(uSH[0]*1.05+uSunCol*.3183*(.42+.5*max(N.y,0.)+.25*n))*mix(.80,.16,clamp(v.w*2.2,0.,1.))*(.62+.55*n);l+=vec3(1.,.05,.03)*uBrake*.05;gl_FragColor=vec4(l*o,o);return;}
+        if(v.w>6.5){float k=v.z+v.y*9.;vec2 p=vec2(cos(k)*q.x-sin(k)*q.y,sin(k)*q.x+cos(k)*q.y);p.x*=1.7+abs(sin(k*1.7))*2.5;float e=length(p*vec2(1.,.8))-.34+.05*abs(p.y);if(e>0.)discard;vec3 c=mix(vec3(.10,.16,.03),vec3(.30,.13,.025),fract(v.z*7.3));gl_FragColor=vec4(c*(uSH[0]+uSunCol*.3183*.7)*soft,soft);return;} // Blatt
+        paint();gl_FragColor.rgb=pow(max(gl_FragColor.rgb,vec3(0.)),vec3(2.2))*(v.w>1.5?3.2:7.)*soft;gl_FragColor.a*=soft;
+#else
+        paint();
+#endif
+        }` }); this.m.userData.real = true;
     const p = new THREE.Mesh(g, this.m); p.frustumCulled = false; p.renderOrder = 5; scene.add(p);
   }
   clear() { for (const p of this.d) p.life = 0; }
   // wait: erst nach so vielen Sekunden sichtbar, drag: Luftwiderstand (schnell auseinander, dann langsam)
-  emit(x, y, z, o) { const p = this.d[this.i++ % this.n]; Object.assign(p, { x, y, z, vx: 0, vy: .6, vz: 0, size: 1, grow: 1.5, max: .8, spark: 0, g: 0, wait: 0, drag: 0, rot: Math.random() * 6 }, o); p.life = p.max; }
+  emit(x, y, z, o) { const p = this.d[this.i++ % this.n]; Object.assign(p, { x, y, z, vx: 0, vy: .6, vz: 0, size: 1, grow: 1.5, max: .8, spark: 0, g: 0, wait: 0, drag: 0, floor: -1e9, rot: Math.random() * 6 }, o); p.life = p.max; }
   update(dt) {
     const { P, A } = this;
-    this.d.forEach((p, i) => { if (p.life > 0 && (p.wait -= dt) <= 0) { p.life -= dt; if (p.drag) { const f = Math.exp(-p.drag * dt); p.vx *= f; p.vy = p.vy * f + (1 - f) * 1.4; p.vz *= f; p.grow *= f; } p.vy -= p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.size += p.grow * dt; const t = Math.max(0, p.life / p.max); P.setXYZ(i, p.x, p.y, p.z); A.setXYZW(i, p.size, p.spark >= 1 ? t : Math.min(.5, t * .7), p.rot, p.spark); } else A.setX(i, 0); });
+    this.d.forEach((p, i) => { if (p.life > 0 && (p.wait -= dt) <= 0) { p.life -= dt; if (p.drag) { const f = Math.exp(-p.drag * dt); p.vx *= f; p.vy = p.vy * f + (p.spark > 6 ? 0 : (1 - f) * 1.4); p.vz *= f; p.grow *= f; } p.vy -= p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; if (p.y < p.floor) { p.y = p.floor; p.vy = p.vx = p.vz = 0; p.drag = 0; } p.size += p.grow * dt; const t = Math.max(0, p.life / p.max); P.setXYZ(i, p.x, p.y, p.z); A.setXYZW(i, p.size, p.spark >= 1 ? t : Math.min(.5, t * .7), p.rot, p.spark); } else A.setX(i, 0); });
     P.needsUpdate = A.needsUpdate = true;
   }
 }
