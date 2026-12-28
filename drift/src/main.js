@@ -5,7 +5,7 @@ import { U, landMat, looks, realize } from './shader.js';
 import { buildCar } from './car.js';
 import { BIOMES, WEST, LAND, DAY, GOLD, chosen, timeOf, code, nameOf } from './biome.js';
 import { daySky, Bubbles, Ghosts, Shades } from './day.js';
-import { SkyTrack, SkyShow, HIMMEL, TAKE } from './sky.js';
+import { SkyTrack, SkyShow, HIMMEL, TAKE, wolkenmeer, CLOUD } from './sky.js';
 import { World, sky, BACK } from './world.js';
 import { Duel, rivalSpec, LANE, clock } from './race.js';
 import { Parking, APPROACH, BAY, DEEP } from './shop.js';
@@ -85,9 +85,10 @@ function boot() {
   const paintAs = (v) => { bild = v; px = v === 'pixel'; if (echt && v !== 'normal') { echt = false; looks(false, scene); } retro(v !== 'pixel', v === 'normal'); resize(); }
   // «Realistic»: was gemalt oder gemogelt ist (Himmel, Lichtkegel, runde Schatten, Lichtbahnen), bleibt weg, dafür rechnet real.js alles aus
   let real0 = 0, teile = 0, takt = 0; function shoot3d() {
+    wolkenmeer(scene, cam, track.fly && track.lift(car.s) > 8 ? track.at(car.s).y - track.lift(car.s) + CLOUD : null);
     if (!echt) { echt = true; looks(true, scene); U.uDeep.value = real.ao.texture; } for (const g of world.chunks.values()) if (!g.userData.echt) { g.userData.echt = true; realize(g); } const kids = scene.children.length + (dressed ? 1e4 : 0) + crowd.used.size * 100; if (kids !== teile || !(++takt % 40)) { teile = kids; realize(scene); } /* später gebaute Teile */
     const b = track.fly ? 'stadt' : track.biome(spot()), t = performance.now(), dt = clamp((t - real0) / 1000, .004, .05), city = b === 'stadt' || b === 'himmel' ? 1 : 0; real0 = t; cityK += (city - cityK) * (photo || mode === 'garage' ? 1 : .03); const boxes = [[car, model], ...(foe ? [[foe, foeM]] : []), ...(flow ? flow.cars.slice(0, 4).map((c) => [c, models[c.model]]) : [])].map(([c, m]) => ({ id: m.root.id, m: m.root.matrixWorld, size: [c.spec.box[1] + .22, 1.35, c.spec.box[0] + .25] }));
-    real.render(gl, scene, cam, { dt, gain: mode === 'garage' ? 2.3 : 1, day: early() ? .5 : sun, wet: rainK, city: cityK, still: !!photo || mode === 'pause' || mode === 'garage' || ink.calm, mirror: rainK > .05 || b === 'reis' || b === 'strand' || b === 'stadt' || b === 'vorort', near: !!city, close: mode === 'garage' || (photo && !photo.free), boxes, chunks: world.chunks.values(), hide: [dome, heaven, times.dusk, shades.o, ghosts.o, ...beams, ...trails.map((q) => q.o)] });
+    real.render(gl, scene, cam, { dt, gain: mode === 'garage' ? 2.3 : 1, day: early() ? .5 : sun, wet: rainK, city: track.fly && track.lift(car.s) > 38 ? cityK * .25 : cityK, still: !!photo || mode === 'pause' || mode === 'garage' || ink.calm, mirror: rainK > .05 || b === 'reis' || b === 'strand' || b === 'stadt' || b === 'vorort', near: !!city, close: mode === 'garage' || (photo && !photo.free), boxes, chunks: world.chunks.values(), hide: [dome, heaven, times.dusk, shades.o, ghosts.o, ...beams, ...trails.map((q) => q.o)] });
   }
   const home = {}; // Strecke der Garage, bleibt beim Autowechsel stehen
   function setup(seed) {

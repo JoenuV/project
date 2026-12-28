@@ -62,7 +62,19 @@ ${frag}
 // Look umschalten: die Materialien werden mit oder ohne REAL neu übersetzt. Fertige Bilder und Lichter von three.js kommen danach in echte Helligkeit
 THREE.ShaderChunk.colorspace_fragment += '\n#ifdef REAL\n#ifndef ARC\ngl_FragColor.rgb=pow(max(gl_FragColor.rgb,vec3(0.)),vec3(2.2))*1.5;\n#endif\n#endif\n';
 let on = false; export function realize(o) { o.traverse((q) => { for (const m of Array.isArray(q.material) ? q.material : q.material ? [q.material] : []) { if (!!m.defines?.REAL === on) continue; m.defines ??= {}; if (on) m.defines.REAL = 1; else delete m.defines.REAL; if (m.isShaderMaterial && !m.userData.real) { m.userData.real = true; m.fragmentShader = m.fragmentShader.replace(/}\s*$/, '\n#ifdef REAL\ngl_FragColor.rgb=pow(max(gl_FragColor.rgb,vec3(0.)),vec3(2.2))*1.5;\n#endif\n}'); } m.needsUpdate = true; } }); }
-export function looks(real, scene) { if (on !== real) { on = real; U.uReal.value = +real; } realize(scene); }
+// Was es nur in «Realistic» gibt: hohes Gras am Strassenrand
+const nur = [], ohne = []; export const gemalt = (m) => { m.visible = !on; ohne.push(m); return m; }; // gemalt: nur in den anderen Looks
+export const wildMat = () => { const m = spriteMat(new THREE.Texture(), null, 3); m.visible = on; nur.push(m); return m; };
+// Wolkenmeer im Geheimlevel, nur «Realistic»: der Blick läuft in 20 Schritten durch eine 24 m dicke Schicht aus aufgetürmten Wolken (uW), der Mond beleuchtet sie von oben, die Stadt schimmert von unten durch
+export const meerMat = (tex) => { const m = mat('discard;', { side: THREE.BackSide, uniforms: { uW: { value: tex }, uB: { value: 0 } }, head: 'uniform sampler2D uW;uniform float uB;uniform mat4 projectionMatrix;uniform highp sampler2D uDeep;uniform vec2 uScreen;', real: `
+ vec3 d=normalize(vP-uCam);float lo=uB-7.,y=uCam.y-lo,ta=-y/d.y,tb=(24.-y)/d.y,t0=max(0.,min(ta,tb)),t1=max(ta,tb);if(t1<=0.||t0>640.)discard;float deep=texture2D(uDeep,gl_FragCoord.xy*uScreen).g;if(deep<1.)deep=1e4;t1=min(min(t1,t0+46.+t0*.55),deep);if(t1<=t0)discard;
+ float st=(t1-t0)/20.,j=h1(gl_FragCoord.xy+fract(uT)*61.),a=0.,hit=t1;vec3 c=vec3(0.);bool in_=y>0.&&y<24.;vec3 A=amb(vec3(0.,1.,0.));vec2 wind=vec2(uT*.9,uT*.35);
+ for(int i=0;i<20;i++){float t=t0+(float(i)+j)*st;vec3 p=uCam+d*t;float h=p.y-lo;vec2 q=p.xz+wind;vec4 n=textureLod(uW,q*.0047,0.),e=textureLod(uW,q*.021+.3,0.);float H=4.+20.*n.r*(.72+.4*e.g),un=5.*e.r,de=smoothstep(0.,4.5,H-h+(e.g-.5)*2.5)*smoothstep(un-2.,un+3.,h);if(in_)de*=smoothstep(4.,34.,t);if(de<.01)continue;
+  float H2=4.+20.*textureLod(uW,(q+uSunDir.xz*13.)*.0047,1.).r*(.72+.4*e.g),li=smoothstep(-6.,7.,h+4.-H2+(h-H)*.5),k=h/24.,x=1.-exp(-de*st*.16);
+  vec3 o=A*(.30+.95*k*k+.25*e.g)*1.1+uSunCol*.3183*li*(1.1+2.6*k)*1.9+vec3(1.,.52,.22)*.075*smoothstep(.45,.75,n.g)*exp(-k*5.)+vec3(.45,.75,1.)*.30*uOn*exp(-distance(p,uCar)*.13);
+  c+=haze(o*vec3(.50,.54,.64),p)*x*(1.-a);if(a<.06)hit=t;a+=x*(1.-a);if(a>.985)break;}
+ a*=smoothstep(640.,420.,t0);if(a<.01)discard;float vz=(viewMatrix*vec4(d,0.)).z*hit;gl_FragDepth=clamp(.5*(projectionMatrix[2][2]*vz+projectionMatrix[3][2])/-vz+.5,0.,1.);gl_FragColor=vec4(c/max(a,.01),a);` }); m.transparent = true; m.depthWrite = false; m.visible = on; nur.push(m); return m; };
+export function looks(real, scene) { if (on !== real) { on = real; U.uReal.value = +real; for (const m of nur) m.visible = real; for (const m of ohne) m.visible = !real; } realize(scene); }
 
 // uv.x = quer, uv.y = Strecke in Metern
 export const roadMat = () => mat(`

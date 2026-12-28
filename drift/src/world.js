@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { STEP, HALF_W, PINS, rng } from './track.js';
-import { roadMat, wallMat, solidMat, groundMat, spriteMat, cityMat, riceMat, fenceMat, sandMat, aeroMat, beachMat, seaMat, shoreMat } from './shader.js';
+import { wildMat, roadMat, wallMat, solidMat, groundMat, spriteMat, cityMat, riceMat, fenceMat, sandMat, aeroMat, beachMat, seaMat, shoreMat } from './shader.js';
 import { cityTex, buildCity } from './city.js';
 import { shopTex, buildShop } from './shop.js';
 import { tofuTex, tofu } from './tofu.js';
@@ -119,12 +119,15 @@ export class World {
     const beam = (i, d0, d1, h0, h1, H, t, col, off = 0) => { const n = T.node(i), f = Math.sin(n.a), g = -Math.cos(n.a), P = (d, h, z) => { const o = pt(n, d, h); return [o[0] + f * (z + off), o[1], o[2] + g * (z + off)]; }, dk = col.map((c) => c * .5), lt = col.map((c) => Math.min(1, c * 1.15)); for (const z of [-t, t]) solid.quad(P(d0, h0, z), P(d1, h1, z), P(d1, h1 + H, z), P(d0, h0 + H, z), undefined, col); solid.quad(P(d0, h0, -t), P(d1, h1, -t), P(d1, h1, t), P(d0, h0, t), undefined, dk); solid.quad(P(d0, h0 + H, -t), P(d1, h1 + H, -t), P(d1, h1 + H, t), P(d0, h0 + H, t), undefined, lt); };
     const first = S0 >= 0 && S0 % ZONE === 0, mid = S0 >= 0 && S0 % ZONE === ZONE / 2;
     if (sun && !T.fly) { if (T.biome(S0 - 1) !== 'strand' && S0 > 0) this.coast(T, i0, -1, pt, ground, SEA); if (T.biome(S0 + SEG * STEP + 1) !== 'strand') this.coast(T, i0 + SEG, 1, pt, ground, SEA); }
+    const wild = new Buf(), q = rng(k * 5003 + 7); // Gras am Rand, eigener Würfel, damit in den anderen Looks alles bleibt, wie es ist
+    if (['berg', 'sakura', 'reis'].includes(bio)) for (let j = 0; j < 84; j++) { const g = j % 2 ? 1 : -1, i = i0 + ((q() * SEG) | 0), z = .55 + q() * .75, w = z * (2.1 + q()), hoch = Math.max(prof[i - i0].w, 0) > .12, d = g * (W + (g > 0 && hoch ? .95 : bio === 'reis' ? .35 : .75) + q() * q() * (bio === 'reis' ? .9 : 4.5)), dry = q() < .62, a = dry ? 160 : q() < .5 ? 360 : 0, b = dry ? 360 : a ? 510 : 160; if (scene && scene !== 'galerie' && i > i0 + 2 && i < i0 + SEG - 2 && (g < 0) === (scene === 'hof' || scene === 'rast')) continue; board(i, d, (bio === 'reis' ? -.3 : Math.abs(d) > W + 1.2 && T.wide ? hy(i, d) : gy(i, d)) - .07, w, z, [.7505, 1 - (b - 2) / 512, .9995, 1 - (b - 2) / 512, .9995, 1 - (a + 2) / 512, .7505, 1 - (a + 2) / 512], g * -.25 + (q() - .5) * .5, Array(3).fill(.72 + q() * .4), wild); }
     const G = new THREE.Group(), ctx = { T, r, i0, W, S0, gy: T.wide ? (i, d) => (Math.abs(d) > W + 1 ? hy(i, d) : gy(i, d)) : gy, board, any, tint, cell, pic, tube, beam, spr, flora, solid, town, haus, pt, first, mid, prof, scene, n: SEG, aero, sand, shore, sea }; if (dry) buildWest(bio, { ...ctx, ground, Buf }, G); else this[bio](ctx);
     for (const c of T.corners) if (c.radius < 82 && c.end > S0 && c.s < S0 + SEG * STEP) for (let s = c.s + 12; s < c.end - 4; s += 11) {
       const i = Math.round(s / STEP); if (i < i0 || i >= i0 + SEG) continue; if (scene === 'rast' && c.dir > 0) continue; const u = c.dir > 0 ? [.8755, .9995] : [.7505, .8745], fen = bio === 'bambus' ? .55 : 0;
       board(i, c.dir > 0 ? -W - .5 : W - .12, (c.dir > 0 ? .95 : 1) + fen, .85, 1.35, u, c.dir * .6, [1.05, 1.05, 1.05]);
     }
     for (const [b, m] of [[road, 'road'], [wall, 'wall'], [ground, dry ? 'sand' : 'ground'], [solid, 'solid'], [rice, 'rice'], [fence, 'fence'], [spr, 'sprite'], [sand, 'beach'], [shore, 'shore'], [sea, 'sea'], [aero, 'aero']]) if (b.i.length) G.add(b.mesh(this.m[m]));
+    if (wild.i.length) G.add(wild.mesh(this.m.wild ??= wildMat()));
     if (haus.i.length) G.add(haus.mesh(this.houses));
     if (town.i.length) G.add(town.mesh(this.m.town ??= cityMat(suburbTex())));
     if (flora.i.length) G.add(flora.mesh(this.m.flora ??= spriteMat(floraTex(), () => floraTex(true), 2)));

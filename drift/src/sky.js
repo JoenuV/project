@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Track, STEP, rng } from './track.js';
+import { gemalt, solidMat, meerMat } from './shader.js';
 
 // Geheimes Level nur für den DeLorean: 500 m durch die Stadt, dann hebt er ab und fliegt über den Wolken.
 // Die Knoten der Strecke bleiben am Boden (danach baut sich die Stadt), at(s) liefert die Höhe der Flugbahn
@@ -43,14 +44,26 @@ function signTex([a, b, c]) {
 }
 function shieldTex() { const C = document.createElement('canvas'); C.width = C.height = 128; const x = C.getContext('2d'); x.fillStyle = '#eafcff'; x.beginPath(); for (const p of [[14, 10], [114, 10], [122, 66], [64, 122], [6, 66]]) x.lineTo(...p); x.fill(); x.fillStyle = '#2a62b8'; x.font = '900 60px Impact,sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('88', 64, 62); return new THREE.CanvasTexture(C); }
 
+// Kachel mit Wolkenhaufen: r grosse Türme, g kleine Ballen (umgedrehte Zellabstände, nahtlos)
+function haufen(N = 256) {
+  const lay = (c, seed) => { const r = rng(seed), P = Array.from({ length: c * c }, () => [r(), r()]), o = new Float32Array(N * N); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const u = x / N * c, v = y / N * c, i = Math.floor(u), j = Math.floor(v); let m = 9; for (let b = -1; b < 2; b++) for (let a = -1; a < 2; a++) { const p = P[((j + b + c) % c) * c + (i + a + c) % c], k = (i + a + p[0] - u) ** 2 + (j + b + p[1] - v) ** 2; if (k < m) m = k; } o[y * N + x] = Math.max(0, 1 - m * 1.15); } return o; };
+  const A = lay(4, 5), B = lay(9, 9), C = lay(19, 12), E = lay(38, 21), D = new Uint8Array(N * N * 4); for (let i = 0; i < N * N; i++) { D[i * 4] = 255 * Math.min(1, (A[i] * .52 + B[i] * .30 + C[i] * .18)) ** 1.35; D[i * 4 + 1] = 255 * (B[i] * .40 + C[i] * .35 + E[i] * .25); D[i * 4 + 3] = 255; }
+  const t = new THREE.DataTexture(D, N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;
+}
+// Wolkenmeer für «Realistic»: ein Kasten um die Kamera, der Rest passiert im Shader. base: Höhe der Wolkendecke
+let meer; export function wolkenmeer(scene, cam, base) {
+  if (base === null) { if (meer) meer.visible = false; return; }
+  if (!meer) { meer = new THREE.Mesh(new THREE.BoxGeometry(1280, 24, 1280), meerMat(haufen())); meer.frustumCulled = false; meer.renderOrder = -1; } if (!meer.parent) scene.add(meer);
+  meer.visible = true; meer.position.set(cam.position.x, base + 5, cam.position.z); meer.material.uniforms.uB.value = base;
+}
 let shared;
-export const skyMats = (sprite) => (shared ??= { cloud: sprite(cloudTex()), signs: LINES.map((l) => new THREE.MeshBasicMaterial({ map: signTex(l), side: THREE.DoubleSide })), shield: new THREE.MeshBasicMaterial({ map: shieldTex(), side: THREE.DoubleSide, alphaTest: .5, transparent: false }) });
+export const skyMats = (sprite) => (shared ??= { cloud: gemalt(sprite(cloudTex())), deck: gemalt(solidMat()), signs: LINES.map((l) => new THREE.MeshBasicMaterial({ map: signTex(l), side: THREE.DoubleSide })), shield: new THREE.MeshBasicMaterial({ map: shieldTex(), side: THREE.DoubleSide, alphaTest: .5, transparent: false }) });
 
 // Ein Abschnitt Himmel. Buf: Netzbauer der Welt, M: Materialien {solid, city, ...}
 export function buildSky(T, i0, n, G, Buf, M, mats) {
-  const r = rng(i0 * 911 + 3), solid = new Buf(), cloud = new Buf(), city = new Buf(), S0 = i0 * STEP, up = (i) => T.lift(i * STEP), high = up(i0) > 50 || up(i0 + n) > 50; if (!high) return;
+  const r = rng(i0 * 911 + 3), deck = new Buf(), solid = new Buf(), cloud = new Buf(), city = new Buf(), S0 = i0 * STEP, up = (i) => T.lift(i * STEP), high = up(i0) > 50 || up(i0 + n) > 50; if (!high) return;
   const at = (i, d, y) => { const p = T.node(i); return [p.x + Math.cos(p.a) * d, p.y + y, p.z + Math.sin(p.a) * d]; }, P = (i, d, h) => at(i, d, up(i) + h);
-  for (let i = i0; i < i0 + n; i++) solid.quad(at(i, -260, CLOUD), at(i, 260, CLOUD), at(i + 1, 260, CLOUD), at(i + 1, -260, CLOUD), undefined, [.3, .29, .62]); // Wolkendecke
+  for (let i = i0; i < i0 + n; i++) deck.quad(at(i, -260, CLOUD), at(i, 260, CLOUD), at(i + 1, 260, CLOUD), at(i + 1, -260, CLOUD), undefined, [.3, .29, .62]); // Wolkendecke
   for (let j = 0; j < 34; j++) { const i = i0 + ((r() * n) | 0), g = r() < .5 ? -1 : 1, d = g * (j < 12 ? r() * 40 : 30 + r() * 170), w = 26 + r() * 34, h = w * (.3 + r() * .16), y = CLOUD - 5 + r() * 3, k = (r() * 4) | 0, u0 = k / 4 + .004, u1 = (k + 1) / 4 - .004, f = r() < .5, v = .8 + r() * .35, p = T.node(i), a = p.a + (r() - .5) * .5, o = at(i, d, y), cx = Math.cos(a) * w / 2, cz = Math.sin(a) * w / 2;
     cloud.quad([o[0] - cx, o[1], o[2] - cz], [o[0] + cx, o[1], o[2] + cz], [o[0] + cx, o[1] + h, o[2] + cz], [o[0] - cx, o[1] + h, o[2] - cz], [f ? u0 : u1, .05, f ? u1 : u0, .05, f ? u1 : u0, 1, f ? u0 : u1, 1], [v, v, v]); }
   // Hochhäuser ragen durch die Wolken
@@ -70,7 +83,7 @@ export function buildSky(T, i0, n, G, Buf, M, mats) {
       for (const g of [-1, 1]) { box(g * 14 - .9, g * 14 + .9, 8, 17.6, [.14, .15, .27], .05); box(g * 14 - .7, g * 14 + .7, 7.7, 8, [3, 7, 8], .02); box(g * 14 - .5, g * 14 + .5, 5.2, 7.7, [.5, .9, 1.5], .2); box(g * 14 - .2, g * 14 + .2, 17.6, 18, [7, 1, 1], 0); }
       const Q = new Buf(); Q.quad(P(i, -10.8, 9.4), P(i, 10.8, 9.4), P(i, 10.8, 14.9), P(i, -10.8, 14.9)); G.add(Q.mesh(mats.signs[m % 3])); const Z = new Buf(); Z.quad(P(i, 11.4, 5.9), P(i, 14.2, 5.9), P(i, 14.2, 8.8), P(i, 11.4, 8.8)); G.add(Z.mesh(mats.shield)); }
   }
-  G.add(solid.mesh(M.solid), cloud.mesh(mats.cloud), city.mesh(M.city));
+  G.add(solid.mesh(M.solid), deck.mesh(mats.deck), cloud.mesh(mats.cloud), city.mesh(M.city));
 }
 
 // Alles, was sich im Himmel bewegt: Ringe zum Durchfliegen, Autos auf den Nebenbahnen, Lichterketten

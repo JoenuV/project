@@ -49,6 +49,16 @@ B[:,1024:1536]=decke(dichte(b2.copy()))
 g=np.zeros((160*3,512*3,7),np.float32); r=np.random.RandomState(8)
 for x in sorted(r.uniform(-20,1556,46),key=lambda v:r.rand()): kopie(g,full['g1'],x,480+r.uniform(60,110),int(r.uniform(300,520)),bool(r.randint(2)))
 g[...,:3]=np.clip(g[...,:3]*np.array([1.5,1.75,1.0])+.02,0,1); B[0:160,1536:]=decke(klein(np.concatenate([g[...,:3],g[...,6:]],2),g[...,3:6],160,512))
+# Strassenrand: trockenes hohes Gras, Halme und Löwenzahn (schwarze Ecken sind fehlende Deckung)
+wild={}
+for n in ('dg1','dg2','dg3','dg4','dg5','lw1','lw2'):
+    c,m=lade(n); c=c.copy(); c[...,3]*=c[...,:3].max(-1)>.075; wild[n]=klein(c,m,900)
+def streifen(h,arten,n,g0,g1,seed,farbe):
+    r=np.random.RandomState(seed); g=np.zeros((h*3,512*3,7),np.float32)
+    for q in sorted(range(n),key=lambda v:r.rand()):
+        a=arten[r.randint(len(arten))]; q=(full['g1'] if a=='g1' else wild[a]).copy(); f=np.array(farbe)*(.75+.5*r.rand()); q[...,:3]=np.clip(q[...,:3]*(f if a[0]!='l' else 1.1),0,1); kopie(g,q,r.uniform(-20,1556),h*3+r.uniform(6,34),int(r.uniform(g0,g1)*h*3),bool(r.randint(2)),.45)
+    return decke(klein(np.concatenate([g[...,:3],g[...,6:]],2),g[...,3:6],h,512),2.0)
+B[160:360,1536:]=streifen(200,['dg1','dg2','dg3','dg4','dg5','dg5'],95,.55,1.02,4,(1.15,1.05,.85)); B[360:510,1536:]=streifen(150,['g1','g1','dg3','dg4','lw1','lw2'],80,.45,.95,6,(1.2,1.3,.85))
 Image.fromarray(F(B[...,[0,1,2,6]])).save('bluete.webp',quality=78,method=6,alpha_quality=80)
 # Oberflächen: Farbe und (Normale x, y, Rauheit)
 for z,a,s in (('strasse','asphalt_02',768),('gras','leafy_grass',640),('fels','rock_face_03',640),('mauer','japanese_stone_wall',640)):

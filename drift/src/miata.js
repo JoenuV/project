@@ -17,7 +17,7 @@ export function buildMiata() {
     const s = []; for (let j = 1; j < 9; j++) { const p = (w, b) => { const q = (b / 10) * Math.PI - .55; return [H[0] + w * .026, H[1] + Math.cos(q) * .132, H[2] + Math.sin(q) * .142]; }; s.push([p(-1, j), p(1, j), p(1, j + 1), p(-1, j + 1)]); } crew.add(patch(s, basic(RED)));
     for (const k of X2) { const a = [x + k * .19, .8, .47], e = [x + k * .235, .68, .24], g = [x + k * .14, .8, -.0], arm = (p, q, r0, r1) => { const N = 8, f = (c, t, r) => [c[0] + Math.cos(t) * r, c[1] + Math.sin(t) * r, c[2]]; for (let j = 0; j < N; j++) { const t = (j / N) * 6.2832, u = ((j + 1) / N) * 6.2832; fig.quad(f(p, t, r0), f(p, u, r0), f(q, u, r1), f(q, t, r1), SUIT, [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2]); } }; arm(a, e, .062, .05); arm(e, g, .05, .04); fig.box(.07, .07, .07, ...g, 0x14161e); } }
   add(crew, fig, .009, false, .6); merge(crew);
-  crew.position.set(.03, -.06, .1);
+  crew.position.set(-.69, -.06, .1); // links, dort ist im 3D-Modell das Lenkrad
   // Verdeck als Daumenkino: Bild 0 = offen, letztes Bild = am Scheibenrahmen eingerastet, die Seitenscheiben fahren am Schluss hoch
   const C = [[1.12, .87, .67], [.98, .98, .645], [.84, 1.085, .62], [.68, 1.155, .6], [.46, 1.195, .588], [.2, 1.205, .58], [.0, 1.195, .575]], N = 26, US = range(-1, 1, 12), dark = paint(256, 128, (x, w, h) => { x.canvas.pane = true; x.fillStyle = '#1c2844'; x.fillRect(0, 0, w, h); poly(x, 'rgba(160,188,240,.34)', [40, 0], [92, 0], [40, 128], [0, 128], [0, 90]); poly(x, 'rgba(160,188,240,.2)', [112, 0], [124, 0], [72, 128], [58, 128]); }), side = dark, tops = [];
   const front3 = (u, off) => { const p = roof(3, u, off); return [p[0], p[1], p[2] - .012]; };

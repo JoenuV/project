@@ -39,7 +39,7 @@ uniform vec3 uSH[9],uSunCol;uniform highp sampler2D uDeep;uniform vec2 uScreen;u
         void main(){
 #ifdef REAL
         float soft=clamp((texture2D(uDeep,gl_FragCoord.xy*uScreen).g-vD+.05)/(v.w<.5||v.w>1.5&&v.w<2.5?.55:.12),0.,1.); // vor einer Fläche weich auslaufen
-        if(v.w<.5){vec2 p=q;float r=length(p),t=v.y,k=v.z*3.;vec2 w=vec2(cos(k)*p.x-sin(k)*p.y,sin(k)*p.x+cos(k)*p.y);float n=vn(w*4.+k)*.55+vn(w*10.-k)*.30+vn(w*23.+k)*.15,b=smoothstep(0.,.75,1.-r*2.+(n-.5)*.95*(1.-r*1.4)),o=b*min(1.,t*1.5)*smoothstep(.5,.34,r)*soft*(v.w>.2?.75:.36)*smoothstep(.8,4.6,vD);
+        if(v.w<.5){vec2 p=q;float r=length(p),t=v.y,k=v.z*3.;vec2 w=vec2(cos(k)*p.x-sin(k)*p.y,sin(k)*p.x+cos(k)*p.y);float n=vn(w*3.+k+t)*.50+vn(w*8.-k-t*2.)*.31+vn(w*19.+k)*.19,b=smoothstep(.06,1.05,1.-r*2.+(n-.5)*1.75*(1.-r*1.2)),o=b*min(1.,t*1.5)*smoothstep(.5,.34,r)*soft*(v.w>.2?.75:.36)*smoothstep(.8,4.6,vD);
           vec3 N=normalize(vec3(p.x*2.,-p.y*2.+.2,.7)),l=(uSH[0]*1.05+uSunCol*.3183*(.42+.5*max(N.y,0.)+.25*n))*mix(.80,.16,clamp(v.w*2.2,0.,1.))*(.54+.50*n);l+=vec3(1.,.05,.03)*uBrake*.05;gl_FragColor=vec4(l*o,o);return;}
         if(v.w>6.5){float k=v.z+v.y*9.;vec2 p=vec2(cos(k)*q.x-sin(k)*q.y,sin(k)*q.x+cos(k)*q.y);p.x*=1.7+abs(sin(k*1.7))*2.5;float e=length(p*vec2(1.,.8))-.34+.05*abs(p.y);if(e>0.)discard;vec3 c=mix(vec3(.10,.16,.03),vec3(.30,.13,.025),fract(v.z*7.3));gl_FragColor=vec4(c*(uSH[0]+uSunCol*.3183*.7)*soft,soft);return;} // Blatt
         paint();gl_FragColor.rgb=pow(max(gl_FragColor.rgb,vec3(0.)),vec3(2.2))*(v.w>1.5?3.2:7.)*soft;gl_FragColor.a*=soft;
