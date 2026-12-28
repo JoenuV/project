@@ -10,24 +10,27 @@ def klein(c,m,z,w=None): # verkleinern mit richtiger Deckung
 def voll(q): # Farbe und Normale über den Rand hinaus fortsetzen, sonst gibt es helle Säume
     i=nd.distance_transform_edt(q[...,6]<.25,return_distances=False,return_indices=True); r=q.copy(); r[...,:6]=q[i[0],i[1],:6]; return r
 def decke(q,b=1.7): r=voll(q); r[...,6]=np.clip(q[...,6]*b,0,1); return r
-def kopie(ziel,q,x,y,z,spiegel=False): # Bild q in Grösse z an (x, y unten Mitte) darüberlegen
+def kopie(ziel,q,x,y,z,spiegel=False,tief=0): # Bild q in Grösse z an (x, y unten Mitte) darüberlegen
     c=np.concatenate([q[...,:3],q[...,6:]],2); m=q[...,3:6]; k=klein(c,m,z)
     if spiegel: k=k[:,::-1].copy(); k[...,3]=1-k[...,3]
+    if tief: v=np.linspace(1,0,z)[:,None,None]; g=1-tief+tief*np.clip(v*1.5-.12,0,1.15); k=k.copy(); k[...,:3]*=g; k[...,5:6]=np.clip(k[...,5:6]*0+g,0,1) # jeder Zweig unten dunkel, oben hell
     H,W=ziel.shape[:2]; x0,y0=int(x-z/2),int(y-z)
     for (a0,a1,b0,b1) in [(max(0,y0),min(H,y0+z),max(0,x0),min(W,x0+z))]:
         if a1<=a0 or b1<=b0: return
         s=k[a0-y0:a1-y0,b0-x0:b1-x0]; t=ziel[a0:a1,b0:b1]; A=s[...,6:]; o=A+t[...,6:]*(1-A); t[...,:6]=np.where(o>1e-3,(s[...,:6]*A+t[...,:6]*t[...,6:]*(1-A))/np.maximum(o,1e-3),t[...,:6]); t[...,6:]=o
 def dichte(q): # Verdeckung in der Krone: innen und unten dunkler
     a=q[...,6]; d=nd.gaussian_filter((a>.4).astype(np.float32),26); h=np.linspace(1,0,a.shape[0])[:,None]; q[...,5]=np.clip(1.12-.62*d*(1.15-.5*h)-.35*(q[...,5]-.35),.22,1); return q
-Z=512; full={n:np.concatenate([c[...,:3],m,c[...,3:]],2) for n in ('tanne1','tanne2','tanne3','fir1','laub1','laub2','schirm2','strauch2','laub4','gras1') for c,m in [lade(n)]}
+Z=512; full={n:np.concatenate([c[...,:3],m,c[...,3:]],2) for n in ('tanne1','tanne2','tanne3','fir1','laub1','laub2','schirm2','strauch2','laub3','laub4','gras1') for c,m in [lade(n)]}
 full['s2']=klein(np.concatenate([full['strauch2'][...,:3],full['strauch2'][...,6:]],2),full['strauch2'][...,3:6],512); full['g1']=klein(np.concatenate([full['gras1'][...,:3],full['gras1'][...,6:]],2),full['gras1'][...,3:6],1024)
 def zelle(n,z=Z): q=full[n]; return klein(np.concatenate([q[...,:3],q[...,6:]],2),q[...,3:6],z)
-def busch(art,n,g0,g1,seed):
-    r=np.random.RandomState(seed); t=np.zeros((Z*2,Z*2,7),np.float32); L=[(r.uniform(.12,.88),r.uniform(0,1),r.uniform(g0,g1),r.randint(2)) for _ in range(n)]; L.sort(key=lambda e:-e[1])
-    for x,h,g,s in L: top=.74*(1-(2*abs(x-.5))**2.2)*(.72+.28*np.sin(x*19+seed)**2); kopie(t,full[art],x*Z*2,Z*2-h*top*Z*2*.86+34,int(g*Z*2),bool(s))
+for n in ('laub3','laub4','laub1'): # nur die Kronen, der Stamm fällt weg
+    q=full[n]; H=q.shape[0]; ys,xs=np.where(q[...,6]>.5); y0,y1=ys.min(),ys.max(); m=int(y0+(y1-y0)*(.62 if n!='laub1' else .58)); w=max(m-y0,1); cx=int(np.median(xs[(ys<m)])); s=max(w,int((xs[ys<m].max()-xs[ys<m].min())/1.05)); f=np.zeros((s,s,7),np.float32); a0=max(0,cx-s//2); a1=min(H,a0+s); sub=q[y0:m,a0:a1]; f[s-w:s,:a1-a0]=sub; f[...,6]*=np.clip((s-np.arange(s))/ (s*.10),0,1)[:,None]>np.random.RandomState(1).rand(s,s)**1.5; full['k'+n]=klein(np.concatenate([f[...,:3],f[...,6:]],2),f[...,3:6],640)
+def busch(arten,n,g0,g1,seed,hoch):
+    r=np.random.RandomState(seed); t=np.zeros((Z*2,Z*2,7),np.float32); L=[(r.uniform(.16,.84),r.uniform(0,1)**.8,r.uniform(g0,g1),r.randint(2),arten[r.randint(len(arten))]) for _ in range(n)]; L.sort(key=lambda e:-e[1])
+    for x,h,g,s,a in L: top=hoch*(1-(2*abs(x-.5))**2.4)*(.75+.25*np.sin(x*17+seed)**2); q=full[a].copy(); q[...,:3]=np.clip(q[...,:3]*(.80+.30*(1-h)+.14*r.rand())*(np.array([1.75,1.95,1.9]) if a[0]=='k' else np.array([.80,.88,.72])),0,1); kopie(t,q,x*Z*2,Z*2-h*top*Z*2*.80+30,int(g*Z*2),bool(s),.62)
     return klein(np.concatenate([t[...,:3],t[...,6:]],2),t[...,3:6],Z)
-b1=busch('s2',150,.16,.27,1); b2=busch('s2',210,.11,.20,5)
-b1[...,:3]*=np.array([.72,.84,.60]); b2[...,:3]*=np.array([.62,.80,.52])
+b1=busch(['klaub3','klaub4'],46,.26,.42,1,.72); b2=busch(['klaub1','klaub4','s2'],64,.18,.32,5,.60)
+b1[...,:3]*=np.array([.92,1.04,.86]); b2[...,:3]*=np.array([.84,1.0,.84])
 T=[zelle('tanne1'),zelle('tanne2'),zelle('fir1'),b1,zelle('laub1'),zelle('laub2'),zelle('schirm2'),b2]
 for k in (4,5): g=np.clip((T[k][...,1:2]-T[k][...,2:3])/np.maximum(T[k][...,:3].max(-1,keepdims=True),.02)*3.2-.75,0,1); T[k][...,:3]*=1-g+g*np.array([.86,1.02,.88])
 for k in (0,1): # die hohen Tannen sind fast einfarbig: Zweige aus der Richtung der Nadeln schattieren

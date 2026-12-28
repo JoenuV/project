@@ -34,7 +34,7 @@ vec2 brdf(float r,float nv){vec4 a=r*vec4(-1.,-.0275,-.572,.022)+vec4(1.,.0425,1
 float ggx(vec3 N,vec3 V,vec3 L,float r){vec3 H=normalize(V+L);float nh=max(dot(N,H),0.),a=max(r*r,.002),q=nh*nh*(a*a-1.)+1.,D=a*a/(3.14159*q*q),vh=max(dot(V,H),.05);return D/(4.*vh*vh*(r+.5));}
 vec3 head(vec3 p,out vec3 L){vec3 o=uCar+uF*1.7+vec3(0.,.68,0.);L=o-p;L/=max(length(L),.01);return vec3(1.,.93,.80)*lamp(p)*uBeam.x;}
 vec3 pbr(vec3 alb,vec3 p){
- vec3 V=normalize(uCam-p),N=gN;float nv=max(dot(N,V),.02),nl=dot(N,uSunDir),r=clamp(gR,.03,1.),sh=nl>-.2||gT>0.?shadow(p,gN):0.;vec3 f0=mix(vec3(.04),alb,gM),dif=alb*(1.-gM);
+ vec3 V=normalize(uCam-p),N=gN;float nv=max(dot(N,V),.02),nl=dot(N,uSunDir),r=clamp(gR,.03,1.),sh=nl>-.2||gT>0.?shadow(p,gN):0.;if(gT>.35)sh=mix(sh,1.,.30);vec3 f0=mix(vec3(.04),alb,gM),dif=alb*(1.-gM);
  float w=gT*.6,wr=max(0.,(nl+w)/(1.+w));vec3 sun=uSunCol*.3183;
  vec3 c=dif*(amb(N)*gA+sun*wr*sh+gE);
  if(gT>0.)c+=dif*vec3(1.25,1.2,.7)*gT*(sun*sh*(pow(max(dot(-V,uSunDir),0.),4.)*1.6+.35*max(-nl,0.))+amb(-N)*.3);
@@ -77,7 +77,7 @@ export const REAL = {
 #if ART==2
      n=vec2(hf-.5,texture2D(uGrit,vU*9.+.3).r-.5)*1.3;nr.b=.55+.45*smoothstep(.1,.7,m);
 #endif
-     gN=normalize(X*(n.x*.8+q.x*1.1)+up*(n.y*.6+.45+q.y*.35)+V*.6);gT=max(.12,.75*grn);gR=mix(.88,.55,grn);gA=nr.b;c*=mix(vec3(1.),mix(vec3(1.32,1.34,1.10),vec3(1.06),pink),grn);if(pink>.4)gT=1.;}
+     gN=normalize(X*(n.x*.8+q.x*1.1)+up*(n.y*.6+.45+q.y*.35)+V*.6);gT=max(.12,.55*grn);gR=mix(.88,.55,grn);gA=nr.b;c*=mix(vec3(1.),mix(vec3(1.12,1.10,.98),vec3(1.06),pink),grn);if(pink>.4)gT=1.;}
    else if(grn>.3){gN=normalize(V*.55+vec3(0.,.55+q.y*.5,0.)+X*q.x*1.3+(hf-.5)*.7);gT=.75;gR=.62+.2*hf;gA=.55+.45*smoothstep(.02,.35,m);c=mix(vec3(dot(c,vec3(.3,.59,.11))),c,.88)*vec3(1.18,1.08,.82)*1.5;}else{gR=.55;c*=1.1;}if(uWet>.01)gR=mix(gR,.32,uWet*.7);gl_FragColor=vec4(haze(pbr(lin(min(c,vec3(.95))),vP),vP),1.);`,
   // Häuser: Wände rau, Scheiben glatt und spiegelnd, Leuchtreklame leuchtet
   city: `start();vec4 t=texture2D(tMap,vU,.3);float D=dist();vec4 g=texture2D(uGrit,vec2(vP.x+vP.z,vP.y)*.16),f=texture2D(uGrit,vec2(vP.x+vP.z,vP.y)*1.1),g2=texture2D(uGrit,vec2(vP.x-vP.z,vP.y*.4)*.05);float l=max(t.r,max(t.g,t.b)),sat=l-min(t.r,min(t.g,t.b)),glow=smoothstep(.62,.82,l)*mix(.55,1.,smoothstep(.1,.35,sat)),pane=smoothstep(.05,.09,t.b-t.r)*smoothstep(.62,.45,l);
