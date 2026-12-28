@@ -35,7 +35,7 @@ Zurück in die Garage geht es immer: in der Pause mit «Return to garage» in je
 
 R32 (`src/r32.js`): schwarzes Allrad-Coupé mit vier runden Rückleuchten. Damit Schwarz bei Nacht lesbar bleibt, sind seine Fugen heller als der Lack (`seam`), und der Lack spiegelt (`lack` in `src/shell.js`, `carMat` in `src/shader.js`). Er fährt wie der dritte Stern vom Pass: knapp hinter AE86 und RX7, im Regen stark, dafür mit kleinem Driftwinkel.
 
-Reihenfolge in der Garage: wie in `CARS` (`src/physics.js`), zuerst die Strassenautos bis zum Peel P50, dann der Twingo, zuletzt die drei mit Special. Gespeichert wird die `id` des Autos, `carAt` übersetzt ältere Speicherstände mit Nummern.
+Reihenfolge in der Garage: wie in `CARS` (`src/physics.js`), zuerst die Strassenautos, dann der Twingo, zuletzt die drei mit Special. Gespeichert wird die `id` des Autos, `carAt` übersetzt ältere Speicherstände mit Nummern.
 
 Special: DeLorean, MadTruck und MadDemon haben in der Garage neben «Start run» einen zweiten Knopf «Special» mit einem eigenen Level.
 
@@ -63,11 +63,9 @@ An der Tankstelle bremst das Auto des Spielers von selbst (`valet`, `arrive` und
 
 Wetter (`src/weather.js`): klar, Regen oder «Random». Im Wechsel kommt und geht der Regen entlang der Strecke, Tropfen, nasse Strasse, Geräusch und Grip ändern sich weich.
 
-Haarnadeln wie am Pass von Akina (`Track.pins`): ab 720 m, nur am Berg, im Kirschwald und im Bambus, einzeln oder bis zu fünf hintereinander, Radius 14 bis 21 m. `room(i, g)` sagt, wie weit das Gelände neben der Strasse reichen darf, bis die andere Seite der Kurve näher ist. Je Haarnadel gibt es beim nächsten Tor mehr Zeit. Im FuryRumble keine (`track.curl = false`).
+Haarnadeln wie am Pass von Akina (`Track.pins`): ab 720 m, nur am Berg, im Kirschwald und im Bambus, einzeln oder in Ketten, jede mit eigenem Radius (14 bis 33 m), Winkel und eigener Form (`shape`: macht auf, macht zu, doppelter Scheitel). `mood` wechselt zwischen ruhigen und verwinkelten Abschnitten. Auch die übrigen Kurven sind gemischt: Knicke, Schlangenlinien, lange Bögen. `room(i, g)` sagt, wie weit das Gelände neben der Strasse reichen darf, bis die andere Seite der Kurve näher ist. Je Haarnadel gibt es beim nächsten Tor mehr Zeit. Im FuryRumble keine (`track.curl = false`).
 
-Drei Looks (`localStorage['nightpass.bild']`): `pixel` (`src/pixel.js`), `normal` (Manga) und `retro` (`src/retro.js`), der 2000er-Look wie bei den Rennspielen im Automaten. `uRetro` schaltet in `shader.js` auf Fototexturen, weiches Licht und spiegelnden Lack um, die Muster liegen in einer Kachel (`grit`, `uGrit`). `skin(f)` meldet alles an, was beim Wechsel getauscht wird (Bäume ohne Tusche, Konturen aus, Reifenabdruck). `Film` macht danach Leuchten, Bewegungsunschärfe und matte Farben.
-
-Peel P50 (`src/peel.js`): drei Räder, ein Scheinwerfer (`solo`), eigene Kameraabstände (`near`), neigt sich stärker (`lean`). `uBox` und `uTwin` im Shader passen Schatten und Lichtkegel an.
+Drei Looks (`localStorage['nightpass.bild']`): `pixel` (`src/pixel.js`), `normal` (Manga) und `retro` (`src/retro.js`), der 2000er-Look wie bei den Rennspielen im Automaten. `uRetro` schaltet in `shader.js` auf Fototexturen, weiches Licht und spiegelnden Lack um, die Muster liegen in einer Kachel (`grit`, `uGrit`). `skin(f)` meldet alles an, was beim Wechsel getauscht wird (Bäume ohne Tusche, Konturen aus, Reifenabdruck). `arcade` gibt Scheiben, Leuchten und Leisten der Autos dort Licht: getönte Scheiben ohne gemalten Innenraum, spiegelndes Lampenglas. `Film` macht danach Leuchten, Bewegungsunschärfe und matte Farben.
 
 Feuer und Explosion (`src/blast.js`): ein eigenes Teilchensystem (`Fire`) mit Flammenzungen, Feuerbällen, die zu Rauch abkühlen, Funken, Schein und Staubring. `bang` ist die Kettenexplosion (Motor, dann Tank mit Feuersäule), im FuryRumble mit weniger Teilchen (`lite`). `burn` ist das Feuer am Auto: Fahrend brennt nur der Motor, `BAYS` sagt je Auto, wo er sitzt (DeLorean hinten, Kei Truck unter der Ladefläche), und der Wind zieht die Flammen als Schweif nach hinten. Das Wrack brennt ganz.
 
@@ -86,3 +84,5 @@ Verkehr (`src/traffic.js`, Modelle in `src/truck.js`, Plakate auf dem Kastenwage
 Schaden: Aufpralle summieren sich (`harm` in `src/physics.js`). Ab 40 % raucht der Motor, bei 100 % fährt das Auto im Notlauf zur Garage, im Rennen ins Ziel. Gefahren wird links, das Lenkrad ist rechts. Der Miata schliesst bei Regen das Verdeck.
 
 Autowerte stehen in `src/physics.js` (`CARS`), Aussehen in `src/car.js` (jedes Auto in eigener Datei, z. B. `src/miata.js`, gemeinsamer Karosserie-Baukasten in `src/shell.js`, Schrift in `src/font/`), Streckenaufbau in `src/track.js`, Gegner und Rennablauf in `src/race.js`, die Stadt in `src/city.js`. `node test/duel.mjs` zeigt, wie ausgeglichen die Duelle sind.
+
+Der Zeitsprung des DeLorean geht nur auf Rädern (`flux` in `main.js`), nicht in der Luft und nicht im Skyway. `thrust(k)` in `src/delo.js` lässt Licht aus den Düsen schiessen.

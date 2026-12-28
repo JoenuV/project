@@ -90,23 +90,44 @@ export class Track {
   straight(len) { for (let i = 0; i < len / STEP; i++) this.push(0); }
   corner() {
     const hard = Math.min(1, this.length / 5000), r = this.r;
-    if (this.curl && this.length > GRACE && PINS[this.biome(this.length)] && this.h() < .2 && this.pins(hard)) return;
-    const radius = 95 - 24 * hard - r() * (30 + 5 * hard) + (r() < 0.25 ? 35 : 0);
-    let turn = 0.6 + r() * (1 + 0.8 * hard);
-    const left = this.heading + MAX_A, right = MAX_A - this.heading; // Platz je Seite
-    let dir = r() < 0.5 ? -1 : 1;
-    if ((dir < 0 ? left : right) < 0.6 || (r() < 0.6 && (dir < 0 ? left < right : right < left))) dir = -dir;
-    this.arc(radius, Math.min(turn, dir < 0 ? left : right), dir);
+    if (this.curl && this.length > GRACE && PINS[this.biome(this.length)] && this.h() < this.mood() && this.pins(hard)) return;
+    const free = (d) => (d < 0 ? this.heading + MAX_A : MAX_A - this.heading), side = (min = .6) => { let d = r() < .5 ? -1 : 1; if (free(d) < min || (r() < .6 && free(d) < free(-d))) d = -d; return d; }; // Platz je Seite
+    const radius = () => 95 - 24 * hard - r() * (30 + 5 * hard) + (r() < .25 ? 35 : 0), kind = r();
+    if (kind < .10) { const d = side(.3); this.bow(70 + r() * 90, .16 + r() * .34, d, 14 + r() * 12, 14 + r() * 12); } // Knick
+    else if (kind < .24) { let d = side(); for (let n = 2 + (r() * 3 | 0); n > 0; n--) { this.bow(50 - 8 * hard + r() * 40, Math.min(free(d), .4 + r() * .75), d, 16 + r() * 8, 16 + r() * 8); if (r() < .4) this.straight(4 + r() * 16); d = -d; } } // Schlangenlinie
+    else if (kind < .34) { const d = side(); this.bow(115 + r() * 85, Math.min(free(d), .6 + r() * .9), d, 24 + r() * 20, 24 + r() * 20); } // langer schneller Bogen
+    else if (kind < .56) { const d = side(); this.bow(radius(), Math.min(free(d), .7 + r() * (1 + .8 * hard)), d, 14 + r() * 24, 14 + r() * 24, (r() < .5 ? -1 : 1) * (.2 + r() * .35)); } // macht zu oder macht auf
+    else { const d = side(); this.arc(radius(), Math.min(.6 + r() * (1 + .8 * hard), free(d)), d); }
   }
-  // Haarnadeln wie am Pass von Akina: zuerst quer zum Hang, dann eng herum, manchmal mehrere hintereinander. Nur, wenn sie ganz in diese Landschaft passen
+  // Stück zwischen zwei Kurven: meist kurz bis mittel, ab und zu eine lange Gerade
+  gap() { const u = this.r(); this.straight(u < .35 ? 6 + this.r() * 12 : u < .92 ? 20 + this.r() * 80 : 110 + this.r() * 90); }
+  // Wie kurvig es gerade ist: ruhige und verwinkelte Abschnitte wechseln sich unregelmässig ab
+  mood() { if (!(this.length < this.until)) { const h = this.h; this.until = this.length + 250 + h() * 900; this.twist = [0, .08, .22, .4, .65][h() * 5 | 0]; } return this.twist; }
+  // Krümmung je Knoten. a, b: Länge von Ein- und Auslauf, skew über 0 macht auf, unter 0 macht zu
+  static shape(R, turn, a, b, skew = 0) {
+    for (let n = 5; ; n++) { const L = n * STEP, f = Array.from({ length: n }, (_, i) => { const d = (i + .5) * STEP; return Math.min(1, d / a, (L - d) / b) * (1 - Math.abs(skew) * (skew > 0 ? d / L : 1 - d / L)); }), sum = f.reduce((s, v) => s + v, 0) * STEP / R; if (sum >= turn || n > 400) return f.map((v) => v * turn / sum / R); }
+  }
+  pave(K, dir, pin = false) {
+    const s = this.length; let peak = 0, turn = 0; for (const k of K) { this.push(dir * k); peak = Math.max(peak, k); turn += k * STEP; }
+    this.heading = this.nodes[this.nodes.length - 1].a; this.corners.push({ s, end: this.length, dir, radius: 1 / peak, turn, ...(pin && { pin }) });
+  }
+  bow(R, turn, dir, a, b, skew) { if (turn > .08) this.pave(Track.shape(R, turn, a, b, skew), dir); }
+  // Haarnadeln wie am Pass von Akina, jede anders: eng oder weiter, spitz oder halb herum, aufmachend, zumachend oder mit doppeltem Scheitel, allein oder in unregelmässigen Ketten.
+  // Zuerst wird alles geplant und nur gebaut, was ganz in diese Landschaft passt
   pins(hard) {
     const r = this.h, from = this.length, me = this.biome(from), end = (this.pass ?? Infinity) - 40, fits = (m) => from + m < end && this.biome(from + m) === me && this.biome(from + m + 40) === me && Math.floor((from + m + 40) / ZONE) - Math.floor(from / ZONE) < 2;
-    let n = r() < .16 ? 5 : r() < .45 ? 2 + (r() * 2 | 0) : 1; while (n && !fits(150 + n * 95)) n--; if (!n) return false;
-    let g = Math.abs(this.heading) > .5 ? Math.sign(this.heading) : r() < .5 ? -1 : 1; const need = 1.24 * g - this.heading; if (Math.abs(need) > .25) this.arc(48 + r() * 14, Math.abs(need), Math.sign(need)); this.straight(n > 3 ? 40 : 46 + r() * 24);
-    for (let i = 0; i < n; i++) { const R = n > 3 ? 17 : 21 - 3 * hard - r() * 3.5; this.arc(R, Math.min(2.62, (g > 0 ? this.heading + MAX_A : MAX_A - this.heading) - r() * .12), -g, true); g = -g; this.straight(n > 3 ? 24 + r() * 8 : 32 + r() * 34); }
-    return true;
+    const plan = []; let head = this.heading, len = 0, good = 0; const add = (R, turn, dir, a, b, skew, pin) => { const K = Track.shape(R, turn, a, b, skew); plan.push([K, dir, pin]); head += dir * turn; len += K.length * STEP; }, line = (m) => { const n = Math.max(1, Math.round(m / STEP)); plan.push([n]); len += n * STEP; }, ramp = () => 9 + r() * r() * 22;
+    let g = Math.abs(head) > .5 ? Math.sign(head) : r() < .5 ? -1 : 1; const n = r() < .13 ? 4 + (r() * 3 | 0) : r() < .5 ? 1 : 2 + (r() * 2 | 0);
+    const need = (.62 + r() * .65) * g - head; if (Math.abs(need) > .2) add(40 + r() * 70, Math.abs(need), Math.sign(need), 12 + r() * 20, 12 + r() * 20, (r() - .5) * .7); line(34 + r() * r() * 90);
+    for (let i = 0; i < n; i++) {
+      const room = (g > 0 ? head + MAX_A : MAX_A - head) - .02; if (room < 1.45) break; const turn = Math.min(room, 1.5 + Math.sqrt(r()) * 1.1), size = () => { const u = r(); return u < .28 ? 14 + r() * 2.5 : u < .7 ? 16.5 + r() * 6.5 : 23 + r() * 10; }, skew = () => (r() < .55 ? (r() < .5 ? -1 : 1) * (.15 + r() * .4) : 0);
+      if (turn > 1.9 && r() < .22) { const f = .34 + r() * .32; add(size(), turn * f, -g, ramp(), ramp(), 0, true); line(6 + r() * 20); add(size(), turn * (1 - f), -g, ramp(), ramp(), skew(), true); } else add(size(), turn, -g, ramp(), ramp(), skew(), true);
+      if (!fits(len + 20)) break; good = plan.length; g = -g; const u = r(), m = u < .3 ? 5 + r() * 14 : u < .75 ? 20 + r() * 34 : 55 + r() * 80;
+      if (m > 60 && r() < .6) { const d = r() < .5 ? -1 : 1, q = .14 + r() * .24; line(m * .4); if (Math.abs(head + d * q) < MAX_A) add(60 + r() * 60, q, d, 12, 12); line(m * .4); } else line(m);
+    }
+    if (!good) return false; for (const [K, dir, pin] of plan.slice(0, good)) if (dir) this.pave(K, dir, pin); else this.straight(K * STEP); return true;
   }
-  arc(radius, turn, dir, pin = false) {
+  arc(radius, turn, dir) {
     const kMax = 1 / radius, ramp = 18;
     const hold = turn / kMax - ramp;
     const len = Math.max(ramp * 2, hold + ramp * 2);
@@ -117,12 +138,12 @@ export class Track {
       this.push(dir * peak * u);
     }
     this.heading = this.nodes[this.nodes.length - 1].a;
-    this.corners.push({ s: s0, end: this.length, dir, radius: 1 / peak, turn, ...(pin && { pin }) });
+    this.corners.push({ s: s0, end: this.length, dir, radius: 1 / peak, turn });
   }
   // Rennstrecke mit Ende: Pass, dann Stadt mit weiten Bögen, Zielgerade und Auslauf
   town(pass = PASS) {
     this.pass = pass;
-    while (this.length < pass) { this.corner(); this.straight(this.r() < 0.35 ? 10 : 25 + this.r() * 75); }
+    while (this.length < pass) { this.corner(); this.gap(); }
     this.straight(60 + (60 - (this.length % 60)) % 60); // Stadtgrenze auf einer Abschnittsgrenze
     while (this.length % 60) this.straight(STEP);
     this.city = this.level = this.length; this.straight(80);
@@ -144,7 +165,7 @@ export class Track {
     if (this.finish || this.home) return;
     while (this.length < s) {
       this.corner();
-      this.straight(this.r() < 0.35 ? 10 : 25 + this.r() * 75);
+      this.gap();
     }
   }
   // Knoten i, auch hinter dem Start: dort kommt die Strasse in einem weiten Bogen vom Berg herunter (nur zum Anschauen)

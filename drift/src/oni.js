@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Mesh, add, label, lerp, smooth, patch, basic, paint, poly, base, wheel, merge } from './carparts.js';
+import { Mesh, add, label, lerp, smooth, patch, basic, paint, plainPane, poly, base, wheel, merge } from './carparts.js';
 import { shell, range, ss, X2 } from './shell.js';
 // RX7 FC im Detail (id oni): kantiges 80er-Turbo-Coupé in Weiss mit Haubenhutze
 const WHITE = 0xeef0f6, TRIM = 0x10121a, INNER = 0x0a0c12;
@@ -20,9 +20,14 @@ const door = (wheel) => paint(384, 192, (x, w, h) => { base(x, w, h, '#26355a', 
   if (wheel) { x.strokeStyle = '#05070c'; x.lineWidth = 8; x.beginPath(); x.ellipse(138, 140, 11, 36, .25, 0, 7); x.stroke(); } // Rechtslenker: Lenkrad nur auf der rechten Seite
   x.strokeStyle = '#05070c'; x.lineWidth = 8; x.beginPath(); x.ellipse(136, 144, 11, 36, .25, 0, 7); x.stroke(); poly(x, 'rgba(160,188,240,.28)', [240, 0], [294, 0], [186, 192], [112, 192]); });
 // Rückleuchte: Rippenglas in Rot, aussen Orange, unten das Rückfahrlicht
-const lampTex = (on) => paint(256, 128, (x, w, h) => { x.fillStyle = '#16060a'; x.fillRect(0, 0, w, h); const r = on ? '#ff2b2b' : '#b01c24', d = on ? '#c21a22' : '#7a121b';
-  x.fillStyle = d; x.fillRect(4, 6, 186, 116); x.fillStyle = r; x.fillRect(4, 6, 186, 52); x.fillStyle = on ? '#fff0b0' : '#ff9a4a'; x.fillRect(22, 18, 64, 26); x.fillRect(104, 18, 64, 26); x.fillStyle = '#c9d2e4'; x.fillRect(22, 74, 58, 34); x.fillStyle = r; x.fillRect(100, 74, 80, 34);
-  x.fillStyle = '#e2701c'; x.fillRect(196, 6, 56, 116); x.fillStyle = '#f39a3c'; x.fillRect(204, 18, 40, 26); x.fillStyle = 'rgba(12,5,9,.62)'; for (const y of [30, 60, 90]) x.fillRect(0, y, w, 5); x.fillRect(190, 0, 6, h); x.fillRect(92, 0, 5, h); poly(x, 'rgba(255,220,220,.2)', [0, 6], [256, 6], [256, 14], [0, 16]); });
+const lampTex = (on) => paint(384, 128, (x, w, h) => { // nach dem Original (FC3S): dunkelrotes Glas mit feinen Querlinien, innen hochkant das Rückfahrlicht, aussen der Blinker über die ganze Höhe, unten der Rückstrahler
+  x.fillStyle = '#0b0a0f'; x.fillRect(0, 0, w, h); const g = x.createLinearGradient(0, 6, 0, 104); g.addColorStop(0, on ? '#d81c24' : '#8a121d'); g.addColorStop(1, on ? '#a5121a' : '#5e0c15'); x.fillStyle = g; x.fillRect(6, 6, 272, 98);
+  const glow = (cx, cy, r, a, b) => { const q = x.createRadialGradient(cx, cy, 2, cx, cy, r); q.addColorStop(0, a); q.addColorStop(1, b); x.fillStyle = q; x.fillRect(cx - r, cy - r, 2 * r, 2 * r); };
+  x.save(); x.beginPath(); x.rect(6, 6, 272, 98); x.clip(); for (const cx of [146, 226]) glow(cx, 56, 46, on ? '#ffe0c8' : '#ff5a50', on ? 'rgba(255,40,36,0)' : 'rgba(190,20,30,0)'); x.restore(); x.fillStyle = '#0f0709'; x.fillRect(60, 14, 38, 82); x.fillStyle = '#c4c8c0'; x.fillRect(64, 18, 30, 74); x.fillStyle = 'rgba(80,84,84,.35)'; for (let y = 22; y < 90; y += 7) x.fillRect(64, y, 30, 2);
+  x.fillStyle = '#b1521a'; x.fillRect(286, 6, 92, 116); x.save(); x.beginPath(); x.rect(286, 6, 92, 116); x.clip(); glow(330, 62, 52, '#ffb060', 'rgba(190,84,24,0)'); x.restore(); x.fillStyle = 'rgba(60,20,6,.3)'; for (let y = 12; y < 120; y += 8) x.fillRect(286, y, 92, 2); x.fillStyle = 'rgba(255,205,205,.3)'; for (const y of [32, 56, 80]) x.fillRect(6, y, 272, 2); x.fillStyle = on ? '#ff3a34' : '#d02530'; x.fillRect(112, 109, 160, 12); });
+// Leuchte über der Stossstange: getöntes Riffelglas in einem dunklen Schacht
+const slotTex = () => paint(256, 64, (x, w, h) => { x.fillStyle = '#0c0e14'; x.fillRect(0, 0, w, h); const g = x.createLinearGradient(0, 6, 0, 58); g.addColorStop(0, '#2a2f3b'); g.addColorStop(.6, '#59616f'); g.addColorStop(1, '#8c94a2'); x.fillStyle = g; x.fillRect(7, 7, w - 14, h - 14); x.fillStyle = 'rgba(12,14,20,.5)'; for (let y = 14; y < h - 8; y += 9) x.fillRect(7, y, w - 14, 3); x.fillStyle = 'rgba(12,14,20,.55)'; x.fillRect(122, 7, 4, h - 14); });
+const lowTex = () => paint(256, 80, (x, w, h) => { x.fillStyle = '#4c4a44'; x.fillRect(0, 0, w, h); const g = x.createLinearGradient(0, 0, w, 0); g.addColorStop(0, '#b9b19a'); g.addColorStop(.6, '#c9ad78'); g.addColorStop(1, '#b98d50'); x.fillStyle = g; x.fillRect(7, 7, w - 14, h - 14); x.fillStyle = 'rgba(90,76,50,.28)'; for (let i = 14; i < w - 8; i += 11) x.fillRect(i, 7, 3, h - 14); });
 
 export function buildOni() {
   const S = shell(SHAPE), { root, body, lines, LEN, skin, flank, dz, roof, side, pane, strip, seam, curveOf, glass, grow, slab, mirror, pipe, put, back, front, finish, rub } = S;
@@ -31,7 +36,7 @@ export function buildOni() {
   pane(3.98, 5.95, .97, .1, rub, .005, true); pane(4.08, 5.87, .93, .11, hatch(), .009, true);
   const DOOR = [[-.47, .885], [-.3, .968], [-.1, 1.07], [.06, 1.13], [.16, 1.15], [.52, 1.158], [.57, 1.14], [.665, .905], [.65, .885]], dc = [.16, 1.0], db = [-.47, .885, 1.14, .275];
   const REAR = [[.985, 1.12], [1.2, 1.045], [1.42, .965], [1.58, .922], [1.4, .918], [1.24, .922], [1.12, .955]], rc = [1.2, .98];
-  for (const x of X2) { glass(grow(DOOR, dc, .032, .024), dc, x, .005, rub, db); glass(DOOR, dc, x, .009, door(x > 0), db); glass(grow(REAR, rc, .03, .016), rc, x, .005, rub, db); glass(REAR, rc, x, .009, basic(0x18213a), db); }
+  for (const x of X2) { glass(grow(DOOR, dc, .032, .024), dc, x, .005, rub, db); glass(DOOR, dc, x, .009, door(x > 0), db); glass(grow(REAR, rc, .03, .016), rc, x, .005, rub, db); glass(REAR, rc, x, .009, plainPane('#18213a'), db); }
 
   const box = (back_, x, a, b, y0, y1, off, mat, uv) => strip(back_, x * a, x * b, typeof y0 === 'function' ? y0 : () => y0, typeof y1 === 'function' ? y1 : () => y1, off, mat, 10, uv);
   // Heck: Leuchten, schwarzes Mittelfeld mit Kennzeichen, Rillen der Stossstange
@@ -42,8 +47,8 @@ export function buildOni() {
   strip(true, -.075, .075, () => .826, () => .843, .008, deep, 4); // drittes Bremslicht
   // Front: Leuchten, Blinker, Nebellampen, Einlass
   for (const x of X2) {
-    box(false, x, .39, .69, (s) => .488, (s) => .545 - .008 * Math.abs(s), .006, gloss); box(false, x, .405, .545, .496, .534, .01, smoke); box(false, x, .552, .675, .496, .533, .01, clear);
-    box(false, x, .43, .69, .404, .444, .007, amber); box(false, x, .44, .7, (s) => .265 + .03 * ss(.6, .7, Math.abs(s)), (s) => .335, .006, inner); box(false, x, .52, .67, .282, .326, .01, clear);
+    box(false, x, .39, .69, (s) => .488, (s) => .545 - .008 * Math.abs(s), .006, gloss); box(false, x, .4, .68, .494, .537, .01, slotTex(), (s, f) => [(Math.abs(s) - .4) / .28, f]);
+    box(false, x, .46, .69, .402, .446, .007, lowTex(), (s, f) => [(Math.abs(s) - .46) / .23, f]); box(false, x, .44, .7, (s) => .265 + .03 * ss(.6, .7, Math.abs(s)), (s) => .335, .006, inner); box(false, x, .52, .67, .282, .326, .01, clear);
   }
   strip(false, -.37, .37, (s) => .238 + .05 * ss(.25, .37, Math.abs(s)), () => .33, .006, inner, 16); for (const y of [.262, .288, .312]) strip(false, -.31, .31, () => y, () => y + .006, .009, basic(0x39405a), 10);
 

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 // Ein gemeinsames Licht für die ganze Welt: Mond, Scheinwerferkegel, Rücklichtschein, Nebel.
 export const U = {
   uCar: { value: new THREE.Vector3() }, uF: { value: new THREE.Vector3(0, 0, -1) }, uR: { value: new THREE.Vector3(1, 0, 0) },
-  uBox: { value: new THREE.Vector2(.92, 2) }, uTwin: { value: 1 }, // eigenes Auto: halbe Breite und Länge für Schatten und Rücklicht; uTwin 0: ein einziger Scheinwerfer in der Mitte
+  uBox: { value: new THREE.Vector2(.92, 2) }, // eigenes Auto: halbe Breite und Länge für Schatten und Rücklicht
   uCam: { value: new THREE.Vector3() }, uBrake: { value: 0 }, uFire: { value: 0 }, uOn: { value: 1 }, uWet: { value: 0 }, uT: { value: 0 }, uBlaze: { value: 0 }, uChar: { value: 0 }, // uBlaze: Feuerschein um das Auto, uChar: verkohlt
   uFace: { value: 0 }, // 1 im Fotomodus: Bilder von Bäumen und Schildern drehen sich zur Kamera
   uRetro: { value: 0 }, uGrit: { value: new THREE.DataTexture(new Uint8Array([128, 128, 128, 128]), 1, 1) }, // 2000er-Look: retro.js schaltet um und liefert die Kachel mit den Mustern
@@ -13,12 +13,12 @@ export const U = {
 export const skins = []; export const skin = (f) => { skins.push(f); if (skins.on) f(true); };
 const common = `
 uniform float uRetro; uniform sampler2D uGrit;
-uniform vec3 uCar,uF,uR,uCam,uFog; uniform vec2 uBox; uniform float uTwin,uBrake,uFire,uOn,uWet,uT,uBlaze,uChar,uHaze,uDay; varying vec3 vP;
+uniform vec3 uCar,uF,uR,uCam,uFog; uniform vec2 uBox; uniform float uBrake,uFire,uOn,uWet,uT,uBlaze,uChar,uHaze,uDay; varying vec3 vP;
 float h1(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i),h1(i+vec2(1,0)),f.x),mix(h1(i+vec2(0,1)),h1(i+vec2(1,1)),f.x),f.y);}
 float sq(float a){return a*a;}
 float lamp(vec3 p){vec3 L=p-uCar;float z=dot(L,uF),x=dot(L,uR);float s=1.+max(z,0.)*.27;
- float c=exp(-sq((x-(.55+z*.05)*uTwin)/s)*2.2)+exp(-sq((x+(.55+z*.05)*uTwin)/s)*2.2);
+ float c=exp(-sq((x-.55-z*.05)/s)*2.2)+exp(-sq((x+.55+z*.05)/s)*2.2);
  return uOn*min(1.25,c)*smoothstep(2.4,8.,z)*exp(-max(z-8.,0.)/24.)*smoothstep(7.,1.5,abs(L.y+z*.055));}
 float band(float l){if(uRetro>.5)return l;float s=l*4.,f=fract(s);return (floor(s)+smoothstep(.35,.65,f))/4.;}
 vec3 litN(vec3 c,vec3 p,float n){float l=band(clamp(lamp(p)+(n-.5)*.14,0.,1.25))*(1.-.42*uRetro);
@@ -174,12 +174,28 @@ export const carMat = (lack = 0) => mat(`
  c+=vec3(.34,.38,.5)*step(.42,sp)*mix(.42,.75,uWet)*(.4+sh*.6);
  if(uLack>.5){vec3 R=reflect(-V,N); float w=.02*sin(vP.x*3.+vP.z*2.2); c+=vec3(.03,.034,.05)*step(.5,R.y)+vec3(.25,.27,.33)*step(.05+w,R.y)*step(R.y,.17+w)+vec3(.15,.16,.2)*step(.215+w,R.y)*step(R.y,.245+w)+vec3(.09,.1,.13)*step(.8,1.-max(0.,dot(N,V)));}
  if(uDay>.002){float k=.64+.27*step(-.1,l)+.25*step(.45,l),f=1.-max(0.,dot(N,V));vec3 d=min(vC,1.)*k*vec3(1.13,1.1,1.05)+vec3(.95,.98,1.)*step(.5,sp)*.5*(.35+sh*.65)+vec3(.10,.17,.22)*step(.62,f)*step(0.,N.y+.2);if(uLack>.5)d+=c*.9;c=mix(c,d*(1.-.14*uWet),uDay);}
- if(uRetro>.5){vec3 R=reflect(-V,N);float nv=max(0.,dot(N,V)),F=.05+.62*pow(1.-nv,3.5),gl=.30+.70*smoothstep(.04,.30,sh); if(uLack>.5){gl=1.;F+=.10;} if(uLack<-.5)gl=.06; /* innen matt */ // Lack mit Klarlack: Himmel, Horizont und vorbeiziehende Umgebung spiegeln sich
+ if(uRetro>.5){vec3 R=reflect(-V,N);float nv=max(0.,dot(N,V)),F=.10+.60*pow(1.-nv,2.8),gl=.30+.70*smoothstep(.04,.30,sh); if(uLack>.5){gl=1.;F+=.10;} if(uLack<-.5)gl=.06; /* innen matt */ // Lack mit Klarlack: Himmel, Horizont und vorbeiziehende Umgebung spiegeln sich
   float q=texture2D(uGrit,R.xz/(abs(R.y)+.45)*.13+vP.xz*.012).a,e=smoothstep(-.06,.05,R.y+(q-.5)*.22);
   vec3 dn=mix(vec3(.20,.20,.19),mix(vec3(.86,.88,.88),vec3(.40,.52,.68),smoothstep(0.,.75,R.y))*(.72+.5*q),e), nn=mix(vec3(.022,.024,.032),mix(vec3(.30,.32,.42),vec3(.05,.07,.14),smoothstep(0.,.45,R.y))*(.5+q),e)+vec3(1.,.82,.55)*.55*smoothstep(.70,.80,q)*smoothstep(.15,.5,R.y);
   float w=clamp(l*.5+.5,0.,1.),s1=pow(max(0.,dot(R,normalize(vec3(-.45,.8,.3)))),70.),s2=pow(max(0.,dot(R,normalize(vec3(-.45,.8,.3)))),9.);
-  vec3 d=min(vC,1.)*(.34+.78*w*w)*vec3(1.05,1.04,1.)+dn*F*gl+(vec3(1.1)*s1+vec3(.16)*s2)*gl, k=min(vC,1.)*(.30+.62*w*w)*vec3(.86,.92,1.06)+nn*(F*1.35+.05)*gl+(vec3(.75,.8,.9)*s1+vec3(.12,.13,.17)*s2)*gl*(1.+.5*uWet); c=mix(k,d*(1.-.14*uWet),uDay);}
+  vec3 d=min(vC,vec3(.80,.80,.79))*(.30+.80*w*w)*vec3(1.05,1.04,1.)*(1.-F*.5*gl)+dn*F*gl+dn*.16*gl*smoothstep(.45,1.,N.y)+(vec3(1.1)*s1+vec3(.16)*s2)*gl, k=min(vC,1.)*(.30+.62*w*w)*vec3(.86,.92,1.06)+nn*(F*1.35+.05)*gl+(vec3(.75,.8,.9)*s1+vec3(.12,.13,.17)*s2)*gl*(1.+.5*uWet); c=mix(k,d*(1.-.14*uWet),uDay);}
  if(uChar>.01)c=mix(c,vec3(.05,.05,.065)*(.5+b)+vec3(.4,.14,.03)*uBlaze*(1.-b)*.5,uChar*.95*smoothstep(3.1,2.3,distance(vP.xz,uCar.xz))); gl_FragColor=vec4(c,1.);`, { head: 'uniform float uLack;', uniforms: { uLack: { value: lack } } });
+// Scheiben, Leuchten und Leisten der Autos sind einfache Flächen. Im 2000er-Look bekommen sie Licht wie in den alten Automatenspielen:
+// glass: dunkel getönt, nur Himmel und Horizont spiegeln sich, nichts Gemaltes mehr. lamp: Bild hinter gewölbtem Glas. trim: Kunststoff mit Licht und Schatten
+const KIND = { glass: 1, lamp: 2, trim: 3 };
+export function arcade(m, kind) {
+  const k = KIND[kind]; m.userData.arcade = kind; m.clone = () => arcade(THREE.MeshBasicMaterial.prototype.clone.call(m), kind === 'trim' ? 'lamp' : kind); /* eigene Kopien gibt es nur für Lichter */ m.customProgramCacheKey = () => 'arcade' + (m.blending === THREE.AdditiveBlending ? 0 : k);
+  m.onBeforeCompile = (s) => { if (m.blending === THREE.AdditiveBlending) return; // Lichtstrahlen spiegeln nichts
+    for (const u of ['uRetro', 'uGrit', 'uDay', 'uCam', 'uWet']) s.uniforms[u] = U[u];
+    s.vertexShader = s.vertexShader.replace('void main() {', 'varying vec3 vW;void main() {').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=(modelMatrix*vec4(position,1.)).xyz;');
+    s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform float uRetro,uDay,uWet;uniform sampler2D uGrit;uniform vec3 uCam;varying vec3 vW;void main() {').replace('#include <map_fragment>', `#include <map_fragment>
+      if(uRetro>.5){vec3 V=normalize(uCam-vW),N=normalize(cross(dFdx(vW),dFdy(vW)));if(dot(N,V)<0.)N=-N;vec3 R=reflect(-V,N);float nv=max(0.,dot(N,V)),l=dot(N,normalize(vec3(-.45,.8,.3))),w=clamp(l*.5+.5,0.,1.);
+        float q=texture2D(uGrit,R.xz/(abs(R.y)+.6)*.10+vW.xz*.010).a,e=smoothstep(-.10,.10,R.y+(q-.5)*.18);
+        vec3 day=mix(vec3(.17,.18,.17),mix(vec3(.80,.84,.86),vec3(.42,.53,.68),smoothstep(0.,.8,R.y))*(.70+.55*q),e),night=mix(vec3(.015,.017,.024),mix(vec3(.20,.23,.33),vec3(.04,.06,.12),smoothstep(0.,.5,R.y))*(.5+q),e),env=mix(night,day,uDay);
+        ${k === 1 ? 'float F=.15+.62*pow(1.-nv,2.4),h=vMapUv.y,sw=smoothstep(.30,.62,vMapUv.x*.55+h*.75+(q-.5)*.35)*smoothstep(1.25,.85,vMapUv.x*.55+h*.75);diffuseColor.rgb=mix(vec3(.016,.020,.030),vec3(.046,.054,.062),uDay)*(.7+.5*w)+env*F*(.55+.95*h)*mix(1.7,1.,uDay)+mix(vec3(.030,.036,.055),vec3(.115,.135,.155),uDay)*sw;' : k === 2 ? 'float F=.05+.5*pow(1.-nv,3.);diffuseColor.rgb=diffuseColor.rgb*mix(1.,.62+.50*w,uDay)+env*F*.8;' : 'float F=.03+.34*pow(1.-nv,3.);diffuseColor.rgb=diffuseColor.rgb*mix(.62+.40*w,.46+.74*w,uDay)+env*F*.55;'}
+      }`);
+  }; return m;
+}
 // Ausgebrannt: schwarz mit etwas Glut, die Form bleibt lesbar
 export const wreckMat = () => mat(`
  vec3 N=normalize(vN); float l=dot(N,normalize(vec3(-.45,.8,.3))); float b=.5+.3*step(-.1,l)+.45*step(.45,l);

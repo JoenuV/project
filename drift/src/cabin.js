@@ -4,7 +4,7 @@ import { Mesh, add, paint, basic } from './carparts.js';
 
 export const VIEWS = ['Chase', 'Fixed', 'Hood', 'Driver'];
 // Masse je Auto (vorn ist -z): cut Unterkante der Frontscheibe [y, z], roof Oberkante [y, z], w halbe Breite innen, eye Augen (rechts, Japan), dash Höhe des Armaturenbretts,
-// hood Kamera auf der Haube [y, z], back feste Kamera hinten [y, z], solo: ein einziger Sitz in der Mitte, darum keine Mittelkonsole und keine Aussenspiegel, red Farbe der Zeiger und der Marke am Lenkrad
+// hood Kamera auf der Haube [y, z], back feste Kamera hinten [y, z], red Farbe der Zeiger und der Marke am Lenkrad
 export const SEATS = {
   hachi: { cut: [.88, -.68], roof: [1.25, 0], w: .72, eye: [.36, 1.1, .42], hood: [1.13, -.62] },
   kaze: { cut: [.77, -.95], roof: [1.13, -.1], w: .74, eye: [.36, 1.0, .4], hood: [1.02, -.88] },
@@ -14,7 +14,6 @@ export const SEATS = {
   miata: { cut: [.87, -.66], roof: [1.17, -.16], w: .7, eye: [.33, 1.06, .42], hood: [1.12, -.6], open: true },
   kei: { cut: [.95, -1.56], roof: [1.66, -1.06], w: .7, eye: [.32, 1.4, -.42], dash: 1.14, hood: [1.12, -1.74] },
   king: { cut: [1.0, -1.02], roof: [1.37, -.35], w: .74, eye: [.36, 1.22, .22], hood: [1.19, -.72] },
-  peel: { cut: [.78, -.67], roof: [1.2, -.5], w: .42, eye: [0, 1.05, .3], dash: .85, hood: [1.0, -.72], back: [2.95, 2.9], solo: true },
   delo: { cut: [.77, -1.2], roof: [1.19, -.32], w: .78, eye: [.36, 1.04, .26], hood: [1.06, -1.1] },
   demon: { cut: [1.1, -.98], roof: [1.5, -.12], w: .78, eye: [.4, 1.38, .34], hood: [1.95, -.3] },
   mad: { cut: [1.72, -1.06], roof: [2.23, -.98], w: .82, eye: [.42, 2.08, -.2], dash: 1.84, hood: [2.5, -1.0], back: [5.2, 9.4] },
@@ -50,18 +49,18 @@ export class Cabin {
     const S = SEATS[id], [yb, zb] = S.cut, [yr, zr] = S.roof, [ex, ey, ez] = S.eye, w = S.w, G = this.g = new THREE.Group(), red = 0xd8242f, zd = Math.max(zb + .3, ez - .62), yd = S.dash ?? Math.min(yb + .03, ey - .16); this.model = model; this.on = false; G.visible = false;
     // Armaturenbrett: Ablage bis zur Scheibe, Kante, Front, Mittelkonsole
     const m = new Mesh(), o = [0, yd - .3, zd]; const mx = Math.min(.5, w * .7), X = [-w - .04, -mx, -.12, .12, mx, w + .04]; for (let i = 0; i < 5; i++) { const a = X[i], b = X[i + 1], q = (x, y, z) => [x, y, z]; m.quad(q(a, yb - .03, zb + .02), q(b, yb - .03, zb + .02), q(b, yd, zd), q(a, yd, zd), DARK, o); m.quad(q(a, yd, zd), q(b, yd, zd), q(b, yd - .05, zd + .05), q(a, yd - .05, zd + .05), SOFT, o); m.quad(q(a, yd - .05, zd + .05), q(b, yd - .05, zd + .05), q(b, yd - .45, zd + .02), q(a, yd - .45, zd + .02), DARK, o); }
-    if (!S.solo) { m.box(.3, .34, .16, 0, yd - .24, zd + .06, SOFT, .94); for (const x of [-.07, .07]) m.box(.11, .055, .02, x, yd - .125, zd + .15, BLACK); m.box(.24, .06, .02, 0, yd - .21, zd + .15, 0x11242c); for (const x of [-.08, 0, .08]) m.box(.035, .035, .03, x, yd - .29, zd + .15, TRIM); m.box(.13, .055, .02, -w + .1, yd - .1, zd + .06, BLACK); } // Lüftung, Radio, Regler
+    { m.box(.3, .34, .16, 0, yd - .24, zd + .06, SOFT, .94); for (const x of [-.07, .07]) m.box(.11, .055, .02, x, yd - .125, zd + .15, BLACK); m.box(.24, .06, .02, 0, yd - .21, zd + .15, 0x11242c); for (const x of [-.08, 0, .08]) m.box(.035, .035, .03, x, yd - .29, zd + .15, TRIM); m.box(.13, .055, .02, -w + .1, yd - .1, zd + .06, BLACK); } // Lüftung, Radio, Regler
     m.box(.44, .05, .2, ex, yd + .025, zd + .0, SOFT, .84); for (const s of [-1, 1]) m.box(.03, .14, .16, ex + s * .205, yd - .045, zd + .02, SOFT); // Haube über den Instrumenten
     // Boden, Spritzwand, Türen bis unten und Beifahrersitz: nach unten sieht man nie die Strasse
     const fl = Math.max(.2, yd - .74), W2 = w + .1, up = [0, yd, zd + .7]; m.quad([-W2, fl, zd - .5], [W2, fl, zd - .5], [W2, fl, zd + 1.7], [-W2, fl, zd + 1.7], 0x12151f, up); m.quad([-W2, fl, zd - .3], [W2, fl, zd - .3], [W2, yd - .1, zd - .1], [-W2, yd - .1, zd - .1], BLACK, up);
     for (const s of [-1, 1]) { m.quad([s * W2, fl, zd - .5], [s * W2, fl, zd + 1.7], [s * (w - .01), yd - .4, zd + 1.7], [s * (w - .01), yd - .4, zd - .5], DARK, up); m.quad([s * W2, fl, zb - .1], [s * W2, fl, zd + .1], [s * W2, yb - .02, zd + .1], [s * W2, yb - .02, zb - .1], BLACK, up); }
-    if (!S.solo) { m.box(.5, .15, .52, -ex, yd - .5, zd + .72, SOFT, .92); m.box(.32, .02, .4, -ex, yd - .418, zd + .72, DARK); m.box(.13, .2, 1.1, 0, fl + .1, zd + .6, DARK, .85); m.box(.035, .16, .035, 0, fl + .28, zd + .36, TRIM); m.box(.05, .05, .05, 0, fl + .37, zd + .36, BLACK, .8); } // Sitz, Mitteltunnel, Schalthebel
+    { m.box(.5, .15, .52, -ex, yd - .5, zd + .72, SOFT, .92); m.box(.32, .02, .4, -ex, yd - .418, zd + .72, DARK); m.box(.13, .2, 1.1, 0, fl + .1, zd + .6, DARK, .85); m.box(.035, .16, .035, 0, fl + .28, zd + .36, TRIM); m.box(.05, .05, .05, 0, fl + .37, zd + .36, BLACK, .8); } // Sitz, Mitteltunnel, Schalthebel
     // Türen, Säulen, Dach
     for (const s of [-1, 1]) { m.box(.1, .5, 1.5, s * (w + .04), yd - .27, zd + .72, DARK); m.box(.13, .03, 1.5, s * (w + .03), yd - .005, zd + .72, SOFT); m.box(.05, .035, .3, s * (w - .04), yd - .12, zd + .55, TRIM); bar(m, [s * (w + .03), yb - .03, zb + .03], [s * (w - .13), yr + .02, zr], .06, .05, DARK); }
     m.box(.05, .1, .02, 0, yr - .0, zr + .03, BLACK); m.box(2 * w - .2, .05, .06, 0, yr + .035, zr, DARK); m.box(.25, .07, .03, 0, yr - .055, zr + .05, BLACK); add(G, m, .006, true, 0, -1);
     const glass = (w, h, x, y, z) => { const q = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mirror()); q.position.set(x, y, z); G.add(q); }; glass(.23, .052, 0, yr - .055, zr + .067); // Spiegel innen und aussen
-    const T = this.roof = new THREE.Group(), r = new Mesh(); r.box(2 * w - .22, .04, 1.3, 0, yr + .05, zr + .66, DARK); for (const s of [-1, 1]) { r.box(.07, .07, 1.3, s * (w - .13), yr + .02, zr + .66, SOFT); bar(r, [s * (w + .02), yd, zd + 1.25], [s * (w - .13), yr + .02, zd + 1.2], .1, .1, DARK); if (!S.open && !S.solo) r.box(.2, .012, .13, s * .36, yr + .016, zr + .13, SOFT); } add(T, r, .006, true, 0, -1); G.add(T);
-    const out = new Mesh(); if (!S.solo) for (const s of [-1, 1]) { out.box(.17, .11, .08, s * (w + .19), yb + .09, zb + .42, BLACK, .88); glass(.14, .08, s * (w + .19), yb + .09, zb + .463); } if (!S.solo) add(G, out, .008, true, 0, -1);
+    const T = this.roof = new THREE.Group(), r = new Mesh(); r.box(2 * w - .22, .04, 1.3, 0, yr + .05, zr + .66, DARK); for (const s of [-1, 1]) { r.box(.07, .07, 1.3, s * (w - .13), yr + .02, zr + .66, SOFT); bar(r, [s * (w + .02), yd, zd + 1.25], [s * (w - .13), yr + .02, zd + 1.2], .1, .1, DARK); if (!S.open) r.box(.2, .012, .13, s * .36, yr + .016, zr + .13, SOFT); } add(T, r, .006, true, 0, -1); G.add(T);
+    const out = new Mesh(); for (const s of [-1, 1]) { out.box(.17, .11, .08, s * (w + .19), yb + .09, zb + .42, BLACK, .88); glass(.14, .08, s * (w + .19), yb + .09, zb + .463); } add(G, out, .008, true, 0, -1);
     // Instrumente mit Zeigern
     const D = this.dials = new THREE.Group(); D.position.set(ex, yd - .07, zd + .08); D.rotation.x = -.2; D.scale.setScalar(.88); G.add(D); const plate = (mph) => new THREE.Mesh(new THREE.PlaneGeometry(.36, .18), paint(512, 256, face(mph))); this.plates = [plate(false), plate(true)]; D.add(...this.plates);
     this.needles = [-.09, .09].map((x) => { const n = new THREE.Group(), q = new THREE.Mesh(new THREE.PlaneGeometry(.075, .007), basic(0xff3b30)), hub = new THREE.Mesh(new THREE.CircleGeometry(.011, 12), basic(0x0c0e15)); q.position.x = .028; hub.position.z = .002; n.add(q, hub); n.position.set(x, 0, .004); D.add(n); return n; });

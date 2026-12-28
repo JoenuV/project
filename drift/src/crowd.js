@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { carMat, wreckMat, rustMat } from './shader.js';
+import { carMat, wreckMat, rustMat, arcade } from './shader.js';
 import { INK, inkless } from './carparts.js';
 // Viele Autos auf einmal: jedes Modell wird zu wenigen Netzen verschmolzen und dann geteilt
 const ink = new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide }), line = new THREE.LineBasicMaterial({ color: INK }), plain = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }), coal = new THREE.MeshBasicMaterial({ color: 0x0b0c12, side: THREE.DoubleSide });
@@ -12,7 +12,7 @@ function bake(m) {
     if (o.isLineSegments) sets.line.push(keep('position')); else if (mat.isShaderMaterial) sets.car.push(keep('position', 'normal', 'color')); else if (mat.map) { if (!tex.has(mat)) tex.set(mat, []); tex.get(mat).push(keep('position', 'uv')); } else if (mat.side === THREE.BackSide) sets.ink.push(keep('position'));
     else if (!mat.transparent || mat.opacity > .5) { const n = g.attributes.position.count, c = new Float32Array(n * 3), own = mat.vertexColors && g.attributes.color; for (let i = 0; i < n; i++) c.set(own ? [own.getX(i), own.getY(i), own.getZ(i)] : [mat.color.r, mat.color.g, mat.color.b], i * 3); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); sets.plain.push(keep('position', 'color')); }
   } for (const c of o.children) walk(c); }; walk(m.root);
-  const parts = [], put = (l, mat, k) => { if (l.length) parts.push({ g: mergeGeometries(l), mat, k }); }; put(sets.car, paint, 'car'); put(sets.plain, plain, 'flat'); put(sets.ink, ink, 'ink'); put(sets.line, line, 'line'); for (const [mat, l] of tex) { const own = mat.clone(); own.map = mat.map; put(l, own, 'flat'); } for (const p of parts) p.g.computeBoundingSphere(); return parts;
+  const parts = [], put = (l, mat, k) => { if (l.length) parts.push({ g: mergeGeometries(l), mat, k }); }; put(sets.car, paint, 'car'); put(sets.plain, plain, 'flat'); put(sets.ink, ink, 'ink'); put(sets.line, line, 'line'); for (const [mat, l] of tex) { const own = mat.clone(); own.map = mat.map; if (mat.userData.arcade) arcade(own, mat.userData.arcade); put(l, own, 'flat'); } for (const p of parts) p.g.computeBoundingSphere(); return parts;
 }
 const MID = .62, e = new THREE.Euler(), q = new THREE.Quaternion(), v = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), A = new THREE.Matrix4();
 export class Crowd {

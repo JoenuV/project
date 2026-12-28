@@ -23,9 +23,6 @@ export const CARS = [
     top: 48.5, acc: 10.6, grip: 9.8, slide: 19.4, angle: 0.64, wet: 0.83, stats: [7, 7, 7, 7] },
   { id: 'kei', box: [1.7, .79], name: 'Kei Truck', kind: 'Mid-engine mini truck', note: 'Slow on the straights, slides like a toy.',
     top: 43.5, acc: 9.6, grip: 9.6, slide: 19.8, angle: 0.72, wet: 0.78, stats: [4, 4, 7, 9] },
-  // das kleinste Auto der Welt: drei Räder, ein Sitz. Das langsamste im Spiel, dafür winzig und sehr wendig. Aus Kunststoff, Mauern schaden ihm mehr (tough)
-  { id: 'peel', box: [.81, .58], tough: 1.15, name: 'Peel P50', kind: 'Tiny three-wheeler', note: 'Smallest car ever. 4 horsepower.',
-    top: 37, acc: 8.4, grip: 9.4, slide: 20.5, angle: 0.78, wet: 0.8, stats: [2, 2, 7, 9] },
   // absichtlich viel zu stark. calm = Lenkung bleibt unter diesem Tempo sanft, line = bremst vor Kurven selbst auf fahrbares Tempo
   { id: 'king', box: [1.72, .86], name: 'Twingo', kind: 'Pocket rocket', note: 'Overpowered. Long live the king.',
     top: 78, acc: 26, grip: 24, slide: 34, angle: 0.62, wet: 1, brake: 32, calm: 26, line: 0.75, stats: [10, 10, 10, 10] },

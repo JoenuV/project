@@ -19,11 +19,14 @@ const screen = () => paint(512, 256, (x, w, h) => { base(x, w, h, '#33456d', '#1
 const window_ = (wheel) => paint(384, 192, (x, w, h) => { base(x, w, h, '#26355a', '#0d1322'); x.fillStyle = '#070a12'; x.beginPath(); x.roundRect(226, 54, 66, 150, 24); x.fill();
   if (wheel) { x.strokeStyle = '#05070c'; x.lineWidth = 8; x.beginPath(); x.ellipse(104, 146, 11, 36, .25, 0, 7); x.stroke(); } // Rechtslenker: Lenkrad nur auf der rechten Seite
   x.strokeStyle = '#05070c'; x.lineWidth = 8; x.beginPath(); x.ellipse(104, 152, 10, 32, .25, 0, 7); x.stroke(); poly(x, 'rgba(160,188,240,.28)', [214, 0], [262, 0], [150, 192], [84, 192]); x.fillStyle = '#080a10'; x.fillRect(292, 0, 13, h); });
-const lampTex = (on) => paint(384, 108, (x, w, h) => { // Rauchglas: innen zwei leuchtende Rundlampen, aussen eine dunklere
-  x.fillStyle = '#100c12'; x.fillRect(0, 0, w, h); const disc = (cx, r, c) => { x.fillStyle = c; x.beginPath(); x.arc(cx, 52, r, 0, 7); x.fill(); };
-  disc(300, 41, '#2c1014'); disc(300, 34, on ? '#8a2a18' : '#5a1c14'); disc(300, 18, on ? '#b8431f' : '#7a2a18');
-  for (const cx of [66, 176]) { disc(cx, 48, on ? '#8a1018' : '#4a0d14'); disc(cx, 42, on ? '#ff3a22' : '#d3241f'); disc(cx, 30, on ? '#ff9a3c' : '#f0522c'); disc(cx, 17, on ? '#fff3c4' : '#ffb060'); x.strokeStyle = on ? 'rgba(160,20,20,.55)' : 'rgba(110,10,16,.55)'; x.lineWidth = 3; for (const o of [-20, 0, 20]) { const q = Math.sqrt(40 * 40 - o * o); x.beginPath(); x.moveTo(cx - q, 52 + o); x.lineTo(cx + q, 52 + o); x.moveTo(cx + o, 52 - q); x.lineTo(cx + o, 52 + q); x.stroke(); } }
-  poly(x, 'rgba(190,205,245,.16)', [0, 0], [w, 0], [w, 12], [0, 22]); });
+const lampTex = (on) => paint(384, 108, (x, w, h) => { // Rauchglas nach dem Original: innen zwei rote Rundlampen, aussen der dunkle gelbe Blinker
+  const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#241019'); g.addColorStop(1, '#0f070b'); x.fillStyle = g; x.fillRect(0, 0, w, h); const disc = (cx, r, c) => { x.fillStyle = c; x.beginPath(); x.arc(cx, 53, r, 0, 7); x.fill(); };
+  disc(306, 47, '#1a0c0c'); disc(306, 42, '#7a3512'); disc(306, 30, '#b85a1a'); disc(306, 13, '#e2924a');
+  for (const cx of [68, 186]) { disc(cx, 50, '#17060a'); disc(cx, 46, on ? '#f0201f' : '#a3121b'); disc(cx, 31, on ? '#b30f16' : '#6d0b13'); disc(cx, 26, on ? '#ff4a38' : '#c41a22'); disc(cx, 11, on ? '#ffe2cc' : '#e4413f'); x.strokeStyle = 'rgba(255,190,190,.28)'; x.lineWidth = 5; x.beginPath(); x.arc(cx, 53, 39, 3.5, 4.6); x.stroke(); }
+  poly(x, 'rgba(205,215,245,.17)', [0, 0], [w, 0], [w, 14], [0, 26]); });
+// Leuchte in der Stossstange: klares Glas, innen das Standlicht, aussen der Blinker
+const noseTex = () => paint(384, 128, (x, w, h) => { const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#7f8aa3'); g.addColorStop(.5, '#c3ccdd'); g.addColorStop(1, '#5a6379'); x.fillStyle = g; x.fillRect(0, 0, w, h); const c = (cx, cy, r, f) => { x.fillStyle = f; x.beginPath(); x.arc(cx, cy, r, 0, 7); x.fill(); };
+  c(168, 72, 42, '#3a4256'); c(168, 72, 36, '#dfe6f4'); c(168, 72, 18, '#8b95ad'); c(168, 72, 9, '#ffffff'); c(272, 62, 46, '#3a4256'); c(272, 62, 40, '#b9c2d6'); c(272, 62, 26, '#d8641c'); c(272, 62, 12, '#ffb066'); x.fillStyle = 'rgba(255,255,255,.35)'; x.beginPath(); x.ellipse(210, 22, 120, 9, -.06, 0, 7); x.fill(); });
 
 export function buildKaze() {
   const S = shell(SHAPE), { root, body, lines, LEN, skin, flank, dz, roof, side, pane, strip, pill, seam, curveOf, oval, glass, grow, slab, mirror, pipe, put, back, finish, rub } = S;
@@ -50,8 +53,8 @@ export function buildKaze() {
   for (const x of X2) {
     const disc = (s0, y0, a, b, off, m) => { const q = [], P = (t, r) => skin(Math.abs(s0 + Math.cos(t) * a * r), y0 + Math.sin(t) * b * r, x, off); for (let i = 0; i < 24; i++) q.push([P((i / 24) * 6.2832, 1), P(((i + 1) / 24) * 6.2832, 1), P(0, 0), P(0, 0)]); body.add(patch(q, m)); };
     // Schmale Leuchte in der Stossstange, aussen der Blinker; darunter Bremsluft, im Einlass gelbe Nebellampen
-    pill(false, x, .44, .74, .432, .5, .012, gloss, .22); pill(false, x, .455, .725, .441, .491, .016, basic(0x4a5063), .2); pill(false, x, .465, .6, .447, .485, .02, clear, .25);
-    for (let i = 0; i < 5; i++) strip(false, x * (.615 + i * .021), x * (.622 + i * .021), () => .447, () => .485, .02, basic(0x232734), 1); pill(false, x, .775, .85, .448, .484, .012, amber, .3);
+    { const n0 = .395, n1 = .8, mid = (s) => { const t = (Math.abs(s) - n0) / (n1 - n0); return .452 + .042 * t; }, half = (s, e) => { const t = Math.min(1, Math.max(0, (Math.abs(s) - n0) / (n1 - n0))); return (.047 + e) * Math.pow(Math.sin(Math.PI * Math.pow(t, .72)), .62) * Math.pow(t, .16); }, mat = noseTex(); // Mandelform: innen spitz, aussen rund und hoch
+      strip(false, x * n0, x * n1, (s) => mid(s) - half(s, .006), (s) => mid(s) + half(s, .006), .012, gloss, 26); strip(false, x * (n0 + .012), x * (n1 - .008), (s) => mid(s) - half(s, 0), (s) => mid(s) + half(s, 0), .017, mat, 26, (s, f, lo, hi) => [(Math.abs(s) - n0) / (n1 - n0), .5 + (lerp(lo, hi, f) - mid(s)) / .1]); }
     strip(false, x * .5, x * .72, (s) => .262, (s) => .318 - .012 * ss(.6, .72, Math.abs(s)), .006, basic(INNER), 14);
     disc(.3, .262, .05, .046, .02, gloss); disc(.3, .262, .042, .039, .024, basic(0xd9b23a)); disc(.3, .266, .03, .028, .027, basic(0xffe98a));
   }

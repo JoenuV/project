@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Mesh, add, label, lerp, patch, basic, paint, poly, base, wheel, merge } from './carparts.js';
+import { Mesh, add, label, lerp, patch, basic, paint, plainPane, poly, base, wheel, merge } from './carparts.js';
 import { shell, range, ss, X2 } from './shell.js';
 // R32 im Detail: schwarzes Allrad-Coupé mit breiten Backen, Ladeluftkühler und vier runden Rückleuchten.
 // Auf dem dunklen Lack wären Tuschefugen unsichtbar, darum sind sie hier heller als die Karosserie
@@ -42,7 +42,7 @@ export function buildR32() {
   pane(4.02, 5.93, .95, .1, rub, .005, true); pane(4.12, 5.84, .91, .11, rearGlass(), .009, true);
   const DOOR = [[-.52, .912], [-.36, .995], [-.18, 1.09], [-.02, 1.168], [.1, 1.2], [.22, 1.212], [.56, 1.216], [.6, 1.2], [.63, .93]], dc = [.12, 1.03], db = [-.52, .912, 1.15, .31];
   const REAR = [[.69, .94], [.665, 1.2], [.74, 1.206], [.86, 1.17], [.98, 1.075], [1.09, .99], [1.07, .962]], rc = [.83, 1.06];
-  for (const x of X2) { glass(grow(DOOR, dc, .032, .024), dc, x, .005, rub, db); glass(DOOR, dc, x, .009, door(x > 0), db); glass(grow(REAR, rc, .03, .022), rc, x, .005, rub, db); glass(REAR, rc, x, .009, basic(0x1a2540), db); }
+  for (const x of X2) { glass(grow(DOOR, dc, .032, .024), dc, x, .005, rub, db); glass(DOOR, dc, x, .009, door(x > 0), db); glass(grow(REAR, rc, .03, .022), rc, x, .005, rub, db); glass(REAR, rc, x, .009, plainPane('#1a2540'), db); }
 
   const box = (bk, x, a, b, y0, y1, off, mat, uv, n = 10) => strip(bk, x * a, x * b, typeof y0 === 'function' ? y0 : () => y0, typeof y1 === 'function' ? y1 : () => y1, off, mat, n, uv);
   // Front: schmale Leuchten, Grill mit zwei Stäben, riesiger Einlass mit Ladeluftkühler, Blinker in der Stossstange

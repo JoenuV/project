@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Mesh, add, INK, lerp, smooth, patch, basic } from './carparts.js';
+import { Mesh, add, INK, lerp, smooth, patch, basic, seams } from './carparts.js';
 // Karosserie-Baukasten: Der Umriss von oben läuft einmal ums Auto, die Flanke entsteht daraus mit einem
 // Höhenprofil (inset), die Kabine sitzt als weiche Schale darauf. Vorn ist -z, Masse in Metern.
 export const range = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => lerp(a, b, i / n));
@@ -74,6 +74,6 @@ const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
   const fl = (x) => (z, y) => flank(z, y, x, .005), hd = (x) => (z, u) => { const p = dz(z, x * u); return [p[0], p[1] + .005, p[2]]; };
   const put = (q, x, y, z, ry, rx = 0) => { q.rotation.order = 'YXZ'; q.rotation.set(rx, ry, 0); q.position.set(x, y, z); body.add(q); return q; };
   const back = (s, y, off) => skin(LEN - Math.abs(s), y, Math.sign(s) || 1, off), front = (s, y, off) => skin(Math.abs(s), y, Math.sign(s) || 1, off);
-  const finish = () => { body.add(patch(lines, ink), patch(dark, basic(0x05070c))); };
+  const finish = () => { body.add(patch(lines, seams(C.seam ?? INK)), patch(dark, basic(0x05070c))); };
   return { root, body, dark, lines, ink, rub, LEN, sh, skin, flank, deck, dz, roof, side, pane, strip, pill, seam, curveOf, oval, glass, grow, slab, mirror, pipe, fl, hd, put, back, front, finish };
 }

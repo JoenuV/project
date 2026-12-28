@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Mesh, add, label, INK, lerp, curve, wrap, cuts, band, patch, lens, basic, paint, poly, base, wheel, merge } from './carparts.js';
+import { Mesh, add, label, INK, lerp, curve, wrap, cuts, band, patch, lens, basic, seams, paint, poly, base, wheel, merge } from './carparts.js';
 // Hachi im Detail: leichtes 80er-Fliessheck in Weiss/Schwarz. Masse in Metern, vorn ist -z.
 const WHITE = 0xeceef4, STRIP = 0xd3d7e2, LOW = 0x12151e, TRIM = 0x0c0e15, RUBBER = 0x080a10;
 const ZF = -1.24, ZR = 1.16, RY = .3, ARCH = .365, SILL = .2;
@@ -139,7 +139,7 @@ export function buildHachi() {
   // Heckwischer: Arm und Blatt auf der Scheibe
   const gl = (off) => (u, v) => cabP(v, u, off); { const f = gl(.016), a = [.02, 5.93], b = [-.5, 5.2], c = [-.74, 4.85]; for (const [p, q, w] of [[a, b, .02], [[-.3, 5.62], c, .034]]) lines.push([f(p[0] - w, p[1]), f(q[0] - w * .6, q[1]), f(q[0] + w * .6, q[1]), f(p[0] + w, p[1])]); }
   { for (let i = 0; i < 10; i++) { const a = (i / 10) * 6.28319, b = ((i + 1) / 10) * 6.28319, q = topP(1.875, 0), P = (t, r) => [q[0] + Math.cos(t) * r, q[1] + .006 + Math.sin(t) * r * .5, q[2] - Math.sin(t) * r * .85]; lines.push([P(a, .019), P(b, .019), [q[0], q[1] + .006, q[2]], [q[0], q[1] + .006, q[2]]]); chr.push([P(a, .011), P(b, .011), [q[0], q[1] + .01, q[2]], [q[0], q[1] + .01, q[2]]]); } }
-  body.add(patch(lines, ink), patch(chr, chrome));
+  body.add(patch(lines, seams(INK)), patch(chr, chrome));
 
   // Schriften
   const deck = (txt, w, h, u, font, box) => { const q = label(txt, w, h, '#151925', box, font), a = topP(1.83, u), b = topP(1.93, u); q.position.set((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + .006, 1.88 + .004); q.rotation.x = -Math.atan2(.1, a[1] - b[1]); body.add(q); };

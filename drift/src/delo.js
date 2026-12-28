@@ -21,10 +21,11 @@ const screen = () => paint(512, 256, (x, w, h) => { base(x, w, h, '#33456d', '#1
 const doorGlass = (wheel) => paint(420, 150, (x, w, h) => { base(x, w, h, '#2a3a60', '#0d1322'); seat(x, 286, 50, .8);
   if (wheel) { x.strokeStyle = '#05070c'; x.lineWidth = 8; x.beginPath(); x.ellipse(150, 118, 10, 32, .25, 0, 7); x.stroke(); } // Rechtslenker: Lenkrad nur auf der rechten Seite
   poly(x, 'rgba(160,188,240,.3)', [250, 0], [306, 0], [206, 150], [130, 150]); x.strokeStyle = '#080a10'; x.lineWidth = 5; x.beginPath(); x.moveTo(170, 150); x.lineTo(196, 66); x.lineTo(388, 66); x.stroke(); }); // kleines Fenster in der Scheibe
-// Rückleuchten im Raster: aussen gelb, dann rot, eine dunkle Lücke, rot, innen das weisse Rückfahrlicht
-const lampTex = (on) => paint(420, 128, (x, w, h) => { x.fillStyle = '#080a10'; x.fillRect(0, 0, w, h); const C = [['#fff', '#e9ecf4', 1], [on ? '#ff3a30' : '#c71f28', on ? '#ff9a80' : '#e8483f', 1], ['#14171f', '#1b1f2a', 1], [on ? '#ff3a30' : '#c71f28', on ? '#ff9a80' : '#e8483f', 2], ['#e8952a', '#f8c25a', 2]]; let i = 0;
-  for (const [a, b, n] of C) for (let k = 0; k < n; k++, i++) for (let j = 0; j < 3; j++) { x.fillStyle = a; x.fillRect(i * 60 + 5, j * 42 + 5, 50, 34); x.fillStyle = b; x.fillRect(i * 60 + 11, j * 42 + 9, 34, 12); } });
-const headTex = () => paint(256, 100, (x, w, h) => { x.fillStyle = '#11141c'; x.fillRect(0, 0, w, h); for (const a of [6, 132]) { x.fillStyle = '#cfd8ea'; x.fillRect(a, 8, 118, 84); x.fillStyle = '#fff6c8'; x.fillRect(a + 8, 16, 102, 68); x.fillStyle = '#ffffff'; x.fillRect(a + 26, 28, 66, 42); x.fillStyle = 'rgba(90,104,140,.35)'; for (let i = 14; i < 112; i += 16) x.fillRect(a + i, 8, 3, 84); } });
+// Rückleuchten im Raster nach dem Original: innen eine Spalte weisses Rückfahrlicht, dann vier rote, aussen zwei gelbe, vier Reihen, dünne schwarze Stege
+const lampTex = (on) => paint(420, 160, (x, w, h) => { x.fillStyle = '#08090d'; x.fillRect(0, 0, w, h); const C = [['#c9cdd6', '#eef0f5'], ...Array(4).fill(on ? ['#f0201f', '#ff7a62'] : ['#a8141d', '#cf2a30']), ...Array(2).fill(['#c07a18', '#e8a63c'])];
+  C.forEach(([a, b], i) => { for (let j = 0; j < 4; j++) { const X = i * 60 + 3, Y = j * 40 + 3, g = x.createLinearGradient(0, Y, 0, Y + 34); g.addColorStop(0, b); g.addColorStop(.55, a); g.addColorStop(1, a); x.fillStyle = g; x.fillRect(X, Y, 54, 34); x.fillStyle = 'rgba(0,0,0,.16)'; for (let k = 8; k < 54; k += 9) x.fillRect(X + k, Y, 2, 34); } }); });
+// Zwei einzelne Rechteckscheinwerfer mit Chromrand und Riffelglas
+const headTex = () => paint(256, 100, (x, w, h) => { x.fillStyle = '#0b0d13'; x.fillRect(0, 0, w, h); for (const a of [4, 134]) { x.fillStyle = '#8f98aa'; x.fillRect(a, 5, 118, 90); x.fillStyle = '#e9edf5'; x.fillRect(a + 3, 8, 112, 84); x.fillStyle = '#4c5468'; x.fillRect(a + 7, 12, 104, 76); const g = x.createRadialGradient(a + 59, 52, 6, a + 59, 50, 62); g.addColorStop(0, '#ffffff'); g.addColorStop(.35, '#fff4cc'); g.addColorStop(1, '#c2cbdc'); x.fillStyle = g; x.fillRect(a + 10, 15, 98, 70); x.fillStyle = 'rgba(96,106,132,.26)'; for (let i = 16; i < 106; i += 9) x.fillRect(a + i, 15, 2, 70); x.fillRect(a + 10, 38, 98, 2); x.fillRect(a + 10, 62, 98, 2); } });
 // Lüfterkasten von hinten: zwei mal vier tiefe Fächer mit hellen Kanten
 const ventTex = () => paint(200, 260, (x, w, h) => { x.fillStyle = '#2c3140'; x.fillRect(0, 0, w, h); for (let i = 0; i < 2; i++) for (let j = 0; j < 4; j++) { const a = 10 + i * 94, b = 10 + j * 62; x.fillStyle = '#05060b'; x.fillRect(a, b, 86, 54); poly(x, '#171b26', [a, b + 54], [a + 86, b + 54], [a + 70, b + 36], [a + 14, b + 36]); poly(x, '#0d1018', [a, b], [a + 14, b + 12], [a + 14, b + 36], [a, b + 54]); x.fillStyle = '#59627a'; x.fillRect(a, b + 52, 86, 4); } });
 const code = () => paint(256, 128, (x, w, h) => { x.fillStyle = '#e8823a'; x.fillRect(0, 0, w, h); x.fillStyle = '#f4a45e'; x.fillRect(0, 0, w, 24); x.strokeStyle = '#0a0c12'; x.lineWidth = 8; x.strokeRect(0, 0, w, h); x.fillStyle = '#14161f'; [[26, 7], [40, 14], [62, 6], [76, 20], [104, 7], [118, 12], [138, 24], [170, 7], [184, 16], [208, 6], [220, 10]].forEach(([a, b], i) => x.fillRect(a, 30, b, i % 3 ? 70 : 84)); });
@@ -53,13 +54,12 @@ export function buildDelo() {
   const bar = (bk, a, b, y0, y1, off, mat, n = 14) => strip(bk, a, b, () => y0, () => y1, off, mat, n), end = 1.02;
   bar(false, -.94, .94, .43, .562, .006, gloss, 40); for (const y of [.462, .487, .512, .537]) bar(false, -.36, .36, y, y + .006, .01, rib, 12); bar(false, -.94, .94, .555, .566, .012, steel2, 40);
   const lampT = headTex(); lampT.userData.head = true; for (const x of X2) strip(false, x * .4, x * .8, () => .442, () => .55, .014, lampT, 14, (s, f) => [(Math.abs(s) - .4) / .4, f]);
-  for (const x of X2) bar(false, x * .83, x * .92, .448, .545, .014, basic(0xe2701c), 5);
   bar(false, -1.32, 1.32, .27, .415, .02, gloss, 60); bar(false, -1.27, 1.27, .335, .392, .03, neon, 60); bar(false, -1.25, 1.25, .352, .375, .034, core, 60);
   bar(false, -.5, .5, .25, .315, .026, inner, 20);
 
   // Heck: schwarze Blende mit den Rasterleuchten, dunkle Stossstange, Lüftungsschlitze
   const dim = lampTex(false), hot = lampTex(true), tail = dim.clone();
-  bar(true, -.98, .98, .625, .84, .007, gloss, 50); for (const x of X2) strip(true, x * .3, x * .92, () => .645, () => .82, .013, tail, 20, (s, f) => [(Math.abs(s) - .3) / .62, f]);
+  bar(true, -.98, .98, .625, .84, .007, gloss, 50); for (const x of X2) strip(true, x * .42, x * .92, () => .642, () => .824, .013, tail, 20, (s, f) => [(Math.abs(s) - .42) / .5, f]);
   bar(true, -1.3, 1.3, .36, .575, .018, gloss, 60); bar(true, -1.3, 1.3, .565, .58, .024, rib, 60); for (let i = 0; i < 11; i++) bar(true, .06 + i * .068, .11 + i * .068, .4, .416, .023, inner, 2);
   bar(true, -.5, .5, .28, .35, .012, inner, 20);
 
@@ -114,5 +114,9 @@ export function buildDelo() {
   const lamps = X2.map((x) => new THREE.Vector3(x * .74, .73, 2.08));
   const pop = (k) => { const e = ss(0, 1, k); body.position.y = LIFT * e; light.visible = k > .02; soft.opacity = jet.opacity = e; for (const a of arms) { a.arm.rotation.z = -a.x * 1.5708 * ss(0, .75, k); a.arm.position.set(-a.x * .07 * e, -.13 * e, 0); a.hub.visible = a.cone.visible = k > .3; } root.userData.air = k; }; pop(0);
   const fly = (h) => { light.visible = light.visible && h < 4.5; light.position.y = -h; light.scale.set(1 + h * .22, 1, 1 + h * .22);  for (const a of arms) a.cone.scale.y = 1 + 2.2 * Math.min(1, h); }; // die Lichtkreise bleiben am Boden, ganz hoch oben gibt es keine mehr, dafür längere Strahlen
-  return { root, body, wheels, tails: [tail], R: RY, flux: true, pipes: [[-.62, .335, 2.2, 1.2], [.62, .335, 2.2, 1.2]], lamps, brake(on) { tail.map = on ? hot.map : dim.map; }, pop, fly };
+  // Düsen hinten: innen glüht es, nach hinten schiesst ein Lichtstrahl. k: 0 aus, 1 voll
+  const beam = jetTex(), halo = softTex(), jets = new THREE.Group(), rays = []; body.add(jets); for (const x of X2) { const g = new THREE.Group(), tubeOf = (r0, r1, l) => patch(range(0, 9, 10).slice(0, 10).map((_, i) => { const P = (k, r, z) => [Math.cos(k * .62832) * r, Math.sin(k * .62832) * r, z]; return [P(i, r1, l), P(i + 1, r1, l), P(i + 1, r0, 0), P(i, r0, 0)]; }), beam); g.position.set(x * .62, .335, 2.13);
+    g.add(tubeOf(.066, .15, 1.5), tubeOf(.04, .06, 1.05), patch([[[-.26, -.26, .09], [.26, -.26, .09], [.26, .26, .09], [-.26, .26, .09]]], halo), patch(range(0, 1, 12).slice(1).map((_, i) => { const P = (k) => [Math.cos(k * .5236) * .064, Math.sin(k * .5236) * .064, -.03]; return [P(i), P(i + 1), [0, 0, -.03], [0, 0, -.03]]; }), core)); jets.add(g); rays.push(g); }
+  const thrust = (k) => { jets.visible = k > .02; beam.opacity = halo.opacity = Math.min(1, .25 + k); for (const g of rays) { g.children[0].scale.z = .25 + k * 1.15; g.children[1].scale.z = .2 + k; g.children[2].scale.setScalar(.5 + k * .7); } }; thrust(0);
+  return { root, body, thrust, wheels, tails: [tail], R: RY, flux: true, pipes: [[-.62, .335, 2.2, 1.2], [.62, .335, 2.2, 1.2]], lamps, brake(on) { tail.map = on ? hot.map : dim.map; }, pop, fly };
 }

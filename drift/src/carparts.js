@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { toCreasedNormals, mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { carMat, skin } from './shader.js';
+import { carMat, skin, arcade } from './shader.js';
 
 export const INK = 0x07090f, GLASS = 0x141b2b;
 // Bausteine für die Automodelle: Dreiecksnetz mit Farben, Tuschekontur, Beschriftung
@@ -81,11 +81,15 @@ export function patch(quads, mat, uvs) {
 }
 export const lens = (w, a, b, y0, y1, off, mat) => { const C = cuts(w.S, a, b); return patch(C.slice(1).map((c, i) => [w.P(C[i], y0, off), w.P(c, y0, off), w.P(c, y1, off), w.P(C[i], y1, off)]), mat); };
 const basics = new Map(); // gleiche Farbe, gleiches Material: spart Zeichenaufrufe
-export const basic = (color) => { if (!basics.has(color)) basics.set(color, new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide })); return basics.get(color); };
+export const basic = (color) => { if (!basics.has(color)) basics.set(color, arcade(new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide }), 'trim')); return basics.get(color); };
 
-export function paint(w, h, f) { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return new THREE.MeshBasicMaterial({ map: t, side: THREE.DoubleSide }); }
+// Fugen der Karosserie: im 2000er-Look dunkel und halb durchsichtig wie eine Schattenlinie statt ein Tuschestrich
+export const seams = (color) => { const m = new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide }); skin((on) => { m.transparent = on; m.opacity = on ? .5 : 1; m.color.setHex(on ? 0x08090d : color); m.needsUpdate = true; }); return m; };
+export function paint(w, h, f) { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return arcade(new THREE.MeshBasicMaterial({ map: t, side: THREE.DoubleSide }), c.pane ? 'glass' : 'lamp'); }
+export const plainPane = (color) => paint(8, 8, (x, w, h) => { x.canvas.pane = true; x.fillStyle = color; x.fillRect(0, 0, w, h); }); // kleine Scheibe ohne Bild
 export const poly = (x, col, ...p) => { x.fillStyle = col; x.beginPath(); for (const q of p) x.lineTo(...q); x.fill(); };
-export const base = (x, w, h, a, b) => { const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, a); g.addColorStop(1, b); x.fillStyle = g; x.fillRect(0, 0, w, h); };
+// Grund mit Verlauf. Dunkelblau unten heisst: das ist eine Scheibe (pane), im 2000er-Look wird sie zu getöntem Glas
+export const base = (x, w, h, a, b) => { const n = parseInt(b.slice(1), 16); if ((n >> 16) < 24 && ((n >> 8) & 255) < 32) x.canvas.pane = true; const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, a); g.addColorStop(1, b); x.fillStyle = g; x.fillRect(0, 0, w, h); };
 // Rad mit tiefem Bett: side = Aussenseite, n Speichen der halben Breite b
 export function wheel(side, { R = .3, W = .098, n = 8, b = .017, face = 0x7a8194, edge = 0x343947, lip = 0x8d94a6, hub = 0xc3202b } = {}) {
   const m = new Mesh(), N = 28, K = R / .3, ring = (list, o) => { for (let i = 0; i < N; i++) { const a = (i / N) * 6.28319, b = ((i + 1) / N) * 6.28319, P = ([x, r], t) => [side * x, Math.sin(t) * r * K, Math.cos(t) * r * K]; for (let k = 0; k < list.length - 1; k++) m.quad(P(list[k], a), P(list[k + 1], a), P(list[k + 1], b), P(list[k], b), list[k][2], o(list[k], list[k + 1], a)); } };

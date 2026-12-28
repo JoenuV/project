@@ -133,7 +133,7 @@ function boot() {
     if (flow) beams.forEach((b, i) => { const c = flow.cars[i]; b.visible = !!c && !c.crashed && others(); if (c) { stellen(c, models[c.model], dt); throwBeam(i, models[c.model]); } });
     if (mob || flow?.jam.length || crowd.used.size) crowd.update([...(mob?.cars ?? []), ...(flow?.jam ?? [])], track, cam.position); if (track.fly) crowd.update(show.update(dt, car, way), track, cam.position); else show.o.visible = false;
     const p = track.at(car.s), g = (track.at(car.s + 2).y - p.y) / 2, h = head(car);
-    U.uBox.value.set(car.spec.box[1] + .04, car.spec.box[0] - .1); U.uTwin.value = model.solo ? 0 : 1; U.uCar.value.set(car.x, p.y + car.alt, car.z); U.uF.value.set(Math.sin(h), g, -Math.cos(h)); U.uR.value.set(Math.cos(h), 0, Math.sin(h)); U.uBrake.value += ((car.braking && lit === 1 ? 1 : 0) - U.uBrake.value) * .3;
+    U.uBox.value.set(car.spec.box[1] + .04, car.spec.box[0] - .1); U.uCar.value.set(car.x, p.y + car.alt, car.z); U.uF.value.set(Math.sin(h), g, -Math.cos(h)); U.uR.value.set(Math.cos(h), 0, Math.sin(h)); U.uBrake.value += ((car.braking && lit === 1 ? 1 : 0) - U.uBrake.value) * .3;
   }
   // Licht einschalten im Countdown: zuerst dunkel, die Klappen gehen auf, dann springt das Licht an, blendet kurz und beruhigt sich
   const ON = .5, glimmer = (t) => (t < ON ? 0 : Math.min(1, (t - ON) / .07) * (1 + .75 * Math.exp(-(t - ON) * 6.5)));
@@ -151,9 +151,9 @@ function boot() {
   function stellen(c, m, dt) { // ein Auto auf die Strasse stellen
     const p = track.at(c.s), g = (track.at(c.s + 2).y - p.y) / 2, h = head(c), r = m.root;
     r.rotation.order = 'YXZ'; r.position.set(c.x, p.y + c.alt, c.z); r.rotation.set(Math.atan(g * Math.cos(h - p.a)) + (c.air ? c.climb / Math.max(15, c.v) * .8 : 0), -h, 0);
-    { const k = m.lean ?? 1; m.body.rotation.z = clamp((c.beta * .09 + c.steer * c.v * .0012) * k + (c.spin ? c.whirl * .02 : 0), -.1 * k, .1 * k); } // lean: der Peel legt sich stark in die Kurve m.nose = (m.nose ?? 0) + ((c.braking ? -.025 : .008) - (m.nose ?? 0)) * (1 - Math.exp(-dt * 9)); m.body.rotation.x = m.nose + launch * .035; /* nickt weich ein */ if (c.air) { m.body.rotation.z -= c.air * (c.steer * .34 + clamp(c.k * c.v, -1, 1) * .16); m.body.rotation.z += Math.sin(U.uT.value * 1.7) * .018 * c.air; } if (burn) m.body.rotation.z += (Math.random() - .5) * .014 * burn;
+    m.body.rotation.z = clamp(c.beta * .09 + c.steer * c.v * .0012 + (c.spin ? c.whirl * .02 : 0), -.1, .1); m.nose = (m.nose ?? 0) + ((c.braking ? -.025 : .008) - (m.nose ?? 0)) * (1 - Math.exp(-dt * 9)); m.body.rotation.x = m.nose + launch * .035; /* nickt weich ein */ if (c.air) { m.body.rotation.z -= c.air * (c.steer * .34 + clamp(c.k * c.v, -1, 1) * .16); m.body.rotation.z += Math.sin(U.uT.value * 1.7) * .018 * c.air; } if (burn) m.body.rotation.z += (Math.random() - .5) * .014 * burn;
     if (m.rig && c.tow) { m.rig.rotation.y = h - c.tow.psi; m.rig.rotation.z = clamp((c.tow.out ?? 0) * .16 + (c.tow.whip ?? 0) * .03, -.13, .13); } for (const w of m.wheels) { w.sp.rotation.x -= ((c.v / (m.R ?? .31)) * (w.front ? 1 : c.drift ? 1.5 : 1) + (w.front ? 0 : burn * 60)) * dt; if (w.front) w.st.rotation.y = -(c.drift ? -c.beta * .75 + c.steer * .1 : c.steer * .4); }
-    m.pop?.(m.fly && !track.fly ? clamp((c.alt ?? 0) / .9, 0, 1) : Math.max(0, c === car || mode === 'count' ? popK : popO)); m.fly?.(track.fly ? track.lift(c.s) + c.alt : c.alt ?? 0); if (c === car && leap) r.visible = false; cover(m, dt); m.seat?.(c !== car || !blown); m.brake((c.braking || (mode === 'garage' && lamp !== false)) && (c !== car || lit === 1));
+    m.pop?.(m.fly && !track.fly ? clamp((c.alt ?? 0) / .9, 0, 1) : Math.max(0, c === car || mode === 'count' ? popK : popO)); m.fly?.(track.fly ? track.lift(c.s) + c.alt : c.alt ?? 0); if (m.thrust) { const t = c === car ? Math.max(.95 * clamp((c.air ?? 0) * 1.2, 0, 1), surge, trail > 0 ? 1 : 0, lamp === false ? 0 : .1 + .3 * clamp(c.v / 40, 0, 1)) : .2; m.power = (m.power ?? 0) + (t - (m.power ?? 0)) * (1 - Math.exp(-dt * 7)); m.thrust(m.power * (.92 + .08 * Math.sin(U.uT.value * 41))); } /* Licht aus den Düsen: wenig beim Fahren, voll in der Luft und vor dem Zeitsprung */ if (c === car && leap) r.visible = false; cover(m, dt); m.seat?.(c !== car || !blown); m.brake((c.braking || (mode === 'garage' && lamp !== false)) && (c !== car || lit === 1));
     if (c === car && blown) { const t = blown.t, u = clamp(t / .62, 0, 1); r.position.y += 3.4 * u * (1 - u); r.rotation.x += Math.sin(u * 3.14) * .2; m.body.rotation.z += Math.sin(u * 3.14) * blown.side * .3 + blown.side * .035 * u; } // hochgeschleudert
     m.lights((c === car ? own : c.crashed || !others() ? 0 : 1) * (c === car || c === foe ? Math.min(1, glim) : 1), sun, !!photo && sun > .5); r.updateMatrixWorld();
   }
@@ -166,7 +166,7 @@ function boot() {
   // Fotomodus: die Welt steht still, die Kamera kreist frei um das Auto. Aus der Pause und aus der Garage
   function shoot(on) {
     if (on === !!photo) return; const inn = mode === 'garage';
-    if (on) { if (!inn && (mode !== 'pause' || pause.was !== 'drive')) return; close(); snd.start(); const big = model.cam ? 1.9 : model.near ? .55 : 1, port = cam.aspect < 1; photo = new Eye(inn ? orb : car.d - car.beta > 0 ? -.72 : .72, inn ? Math.max(.08, tilt) : .13, port, big); photo.bild = bild; photo.sun = null; photo.old = [cam.position.clone(), cam.quaternion.clone(), cam.up.clone(), cam.fov]; held = null; fingers.clear(); keys.clear(); $('camt').classList.toggle('off', store.get('fotos', 0) > 2); }
+    if (on) { if (!inn && (mode !== 'pause' || pause.was !== 'drive')) return; close(); snd.start(); const big = model.cam ? 1.9 : 1, port = cam.aspect < 1; photo = new Eye(inn ? orb : car.d - car.beta > 0 ? -.72 : .72, inn ? Math.max(.08, tilt) : .13, port, big); photo.bild = bild; photo.sun = null; photo.old = [cam.position.clone(), cam.quaternion.clone(), cam.up.clone(), cam.fov]; held = null; fingers.clear(); keys.clear(); $('camt').classList.toggle('off', store.get('fotos', 0) > 2); }
     else { const { bild: p, old: o, sun: s, free: f } = photo; if (photo.auto) lamp = null; if (inn) { orb = photo.turn; idle = 0; spin = 0; } photo = null; if (f && !inn) world.update(car.s, 99, BACK); if (p !== bild) paintAs(p); cam.position.copy(o[0]); cam.quaternion.copy(o[1]); cam.up.copy(o[2]); cam.fov = o[3]; settle(); if (s !== null || f) air(0, 99); trails.forEach((t) => (t.o.material.opacity = 1)); if (!inn) { pose(0); air(0); draw(); } }
     document.body.classList.toggle('photo', on); $('cd').classList.toggle('day', sun > .5); txt('cp', BILDER[bild]);
   }
@@ -230,18 +230,18 @@ function boot() {
     if (o.t >= NAME && !o.name) { o.name = true; $('op').classList.add('on'); if (!ink.calm) shake = .8; } if (o.t >= OUT && !o.out) { o.out = true; $('op').classList.add('off'); document.body.classList.remove('opening'); trails.forEach((t) => t.clear()); } if (o.t >= END) shut();
   }
   function ground(port) {
-    const q = lens(opening.t, port, model.cam ? 1.7 : model.near ? .66 : 1), s0 = track.home + SHOW, p = track.at(s0), X = Math.sin(p.a), Z = Math.cos(p.a), e = blend(opening.t), at = (v, f, r, h) => v.set(p.x + X * f + Z * (-LANE + r), p.y + h, p.z - Z * f + X * (-LANE + r)), n = () => (Math.random() - .5) * (ink.calm ? 0 : q.shake);
+    const q = lens(opening.t, port, model.cam ? 1.7 : 1), s0 = track.home + SHOW, p = track.at(s0), X = Math.sin(p.a), Z = Math.cos(p.a), e = blend(opening.t), at = (v, f, r, h) => v.set(p.x + X * f + Z * (-LANE + r), p.y + h, p.z - Z * f + X * (-LANE + r)), n = () => (Math.random() - .5) * (ink.calm ? 0 : q.shake);
     at3.copy(cam.position); qa.copy(cam.quaternion); const f0 = cam.fov; at(eye, q.f, q.r, q.h); eye.x += n(); eye.y += n(); at(aim, 0, 0, q.up); aim.x += (car.x - aim.x) * q.follow; aim.z += (car.z - aim.z) * q.follow; cam.position.copy(eye); cam.up.set(Z * Math.sin(q.lean), Math.cos(q.lean), X * Math.sin(q.lean)); cam.lookAt(aim); cam.fov = q.fov; if (e > 0) { cam.position.lerp(at3, e); cam.quaternion.slerp(qa, e); cam.fov += (f0 - cam.fov) * e; }
   }
   const qa = new THREE.Quaternion();
   function camera(dt) {
     if (photo) { wander(dt); return still(); }
-    const port = cam.aspect < 1, p = car, B = model.cam ?? model.near ?? NEARBY;
+    const port = cam.aspect < 1, p = car, B = model.cam ?? NEARBY;
     if (mode === 'garage') {
       // rundum drehbar: der Finger führt, danach Schwung, nach kurzer Pause dreht es von selbst weiter
       idle += dt; if (held === null) { orb += spin * dt; spin *= Math.exp(-dt * 3); orb += dt * .22 * clamp((idle - 1.5) / 1.5, 0, 1); }
       // Hochformat: Auto in die freie Fläche zwischen Titel und Menü setzen
-      const hh = Hh(), top = port ? $(document.body.dataset.panel || 'garage').offsetTop : 0, free = Math.max(70, top - 122), R = (port ? clamp(.8 * hh / (.53 * free), 8.1, 10.4) : 7.4) * (model.cam ? 1.8 : model.near ? .68 : 1), low = port ? .5 - (hh / 2 - (128 + top) / 2) / (hh / 2) * .53 * R : 0, x = Math.sin(orb), z = Math.cos(orb), sx = port ? 0 : 1.9;
+      const hh = Hh(), top = port ? $(document.body.dataset.panel || 'garage').offsetTop : 0, free = Math.max(70, top - 122), R = (port ? clamp(.8 * hh / (.53 * free), 8.1, 10.4) : 7.4) * (model.cam ? 1.8 : 1), low = port ? .5 - (hh / 2 - (128 + top) / 2) / (hh / 2) * .53 * R : 0, x = Math.sin(orb), z = Math.cos(orb), sx = port ? 0 : 1.9;
       // Zwischen den Häusern ist seitlich wenig Platz: Kamera näher heran, dafür weiter aufgezogen, das Auto bleibt gleich gross
       const close = Math.min(R, (x > 0 ? 9.2 : 6.9) / Math.max(.01, Math.abs(x) * Math.cos(tilt))), f0 = port ? 56 : 42; cam.fov = Math.atan(Math.tan(f0 * Math.PI / 360) * R / close) * 360 / Math.PI; cam.up.set(0, 1, 0);
       cam.position.set(p.x + x * close * Math.cos(tilt), p.y + .3 + close * Math.sin(tilt), p.z - z * close * Math.cos(tilt)); cam.lookAt(p.x - z * sx, p.y + (port ? low : .85), p.z - x * sx - z * (port ? 0 : .2)); if (opening) { idle = 0; ground(port); }
@@ -268,7 +268,7 @@ function boot() {
     settle();
   }
   let duck = 0; // hohe Kamera des Sattelzugs: in der Galerie unter das Dach
-  const NEARBY = { back: 0, up: 0, far: 0 }; // Kamera: normale Autos; der Sattelzug braucht mehr Abstand (model.cam), der Peel weniger (model.near)
+  const NEARBY = { back: 0, up: 0, far: 0 }; // Kamera: normale Autos; der Sattelzug braucht mehr Abstand (model.cam)
   const aim = new THREE.Vector3(), eye = new THREE.Vector3(), at3 = new THREE.Vector3();
   function settle() {
     cam.updateProjectionMatrix(); dome.position.set(cam.position.x, cam.position.y + 14, cam.position.z); U.uCam.value.copy(cam.position);
@@ -277,7 +277,7 @@ function boot() {
   // Countdown als Manga-Panels: 3 Scheinwerfer klappen auf, 2 durchdrehendes Hinterrad, 1 Rauch von hinten und Sprung in die Fahrkamera.
   // Jede Einstellung schlägt mit Weitwinkel ein und zieht sich dann zusammen.
   function intro(port) {
-    const s = Math.sin(car.phi), c = Math.cos(car.phi), y = track.at(car.s).y, t = clamp(Math.ceil(count) - count, 0, 1), e = 1 - (1 - t) ** 3, imp = Math.exp(-t * 11), small = model.near ? .52 : 1, set = (v, f0, r0, h) => { const f = f0 * small, r = r0 * small; return v.set(car.x + s * f + c * r, y + h * (small < 1 ? .8 : 1), car.z - c * f + s * r); }; let fov, lean;
+    const s = Math.sin(car.phi), c = Math.cos(car.phi), y = track.at(car.s).y, t = clamp(Math.ceil(count) - count, 0, 1), e = 1 - (1 - t) ** 3, imp = Math.exp(-t * 11), set = (v, f, r, h) => v.set(car.x + s * f + c * r, y + h, car.z - c * f + s * r); let fov, lean;
     if (count > 2) { set(eye, 5.3 - e * .9, -2.5 + e * .8, .3 + t * .1); set(at3, 1, port ? -.1 : 0, port ? 1.15 : .95); fov = port ? 66 : 44; lean = -.15 + t * .04; }
     else if (count > 1) { const x = port ? Math.sign(model.pipes[0][0]) : 1; set(eye, -4.7 + e * .75 + t * .25, x * (2.05 - e * .3), .5); set(at3, -1.7, x * .3, port ? 1 : .74); fov = port ? 62 : 44; lean = x * (.13 - t * .04); }
     else { const q = t * t * t, x = Math.sign(model.pipes[0][0]); set(eye, -5 + e * .5, x * 3, 1.1); set(at3, 0, x * .1, port ? 1.35 : 1.05); eye.lerp(cam.position, q); at3.lerp(aim, q); fov = (port ? 60 : 44) + q * (port ? 4 : 6); lean = x * .12 * (1 - q); }
@@ -316,10 +316,11 @@ function boot() {
   const v3 = new THREE.Vector3();
   // Zeitmaschine: schwebt (keine Reifenspuren, kein Reifenrauch). Bei 88 Meilen pro Stunde zieht sie kurz zwei Feuerspuren
   const hovers = (m) => (m.root.userData.air ?? 0) > .3; let trail = 0, crackle = 0;
+  let surge = 0; // 0..1: so weit ist die Zeitmaschine geladen. Nur auf Rädern, in der Luft gibt es keinen Zeitsprung
   function flux(dt) {
     cool = Math.max(0, cool - dt); if (ice > 0) { ice -= dt; if (Math.random() < dt * 24) { v3.set((Math.random() - .5) * 1.7, .5 + Math.random() * .7, (Math.random() - .5) * 3.6).applyMatrix4(model.body.matrixWorld); puffs.emit(v3.x, v3.y, v3.z, { size: .3 + Math.random() * .3, grow: 1.1, max: .7, vy: .9, vx: Math.sin(car.phi) * car.v * .7, vz: -Math.cos(car.phi) * car.v * .7 }); } }
-    const k = mode === 'drive' && !way && !run.over && !cool && !(skyway && !car.air) ? clamp((car.v - JUMP + 5) / 5, 0, 1) : 0; // lädt auf: Blitze um die Schnauze
-    if (k > 0 && Math.random() < dt * 60 * k) { v3.set((Math.random() - .5) * 2.4, .25 + Math.random() * 1.1, -2.2 + Math.random() * (1 + 3 * k)).applyMatrix4(model.body.matrixWorld); blaze.emit(v3.x, v3.y, v3.z, { size: .5 + Math.random() * .9 * k, grow: 0, max: .14 + Math.random() * .12, spark: 6, vx: Math.sin(car.phi) * car.v, vz: -Math.cos(car.phi) * car.v }); }
+    const k = mode === 'drive' && !way && !run.over && !cool && !skyway && !car.up && car.air < .02 ? clamp((car.v - JUMP + 5) / 5, 0, 1) : 0; // lädt auf: Blitze um die Schnauze
+    surge = k; if (k > 0 && Math.random() < dt * 60 * k) { v3.set((Math.random() - .5) * 2.4, .25 + Math.random() * 1.1, -2.2 + Math.random() * (1 + 3 * k)).applyMatrix4(model.body.matrixWorld); blaze.emit(v3.x, v3.y, v3.z, { size: .5 + Math.random() * .9 * k, grow: 0, max: .14 + Math.random() * .12, spark: 6, vx: Math.sin(car.phi) * car.v, vz: -Math.cos(car.phi) * car.v }); }
     if (k > 0 && (crackle -= dt) < 0) { crackle = .07 + Math.random() * .16; snd.hit(2600 + Math.random() * 2600, .05, .12 + .2 * k); } if (k >= 1) return vanish(); if (trail <= 0) return; trail -= dt;
     const s = Math.sin(head(car)), c = Math.cos(head(car)), n = Math.max(1, Math.round(car.v * dt / .45)); for (const x of [-.8, .8]) for (let i = 0; i < n; i++) { const b = 1.6 + (i + Math.random()) * .45; blaze.emit(car.x + c * x - s * b, track.at(Math.max(0, car.s - b)).y + car.alt + .15, car.z + s * x + c * b, { size: .34 + Math.random() * .22, grow: -.2, max: .5 + Math.random() * .45, spark: 2, vy: .5 + Math.random() * .7 }); }
   }
@@ -422,7 +423,7 @@ function boot() {
     const hp = clamp(1 - car.harm, 0, 1), H = $('hp'), pc = Math.ceil(hp * 100); if (H.ariaValueNow !== String(pc)) { H.ariaValueNow = pc; H.firstElementChild.firstElementChild.style.width = pc + '%'; H.className = hp <= 1 - SMOKE ? (hp <= .3 ? 'low' : 'mid') : ''; }
     const cb = mob && !way && !run.over ? combo(run) : 0, on = run.chain > 0 || cb > 0; $('chain').classList.toggle('on', on); if (cb) { txt('mult', 'x' + Math.min(10, cb)); txt('pts', '+' + num(run.lastPts ?? 0)); txt('deg', cb > 1 ? cb + ' in a row' : ''); } else if (on) { txt('mult', 'x' + run.mult); txt('pts', num(run.chain)); txt('deg', Math.round(Math.abs(car.beta) * 57.3) + '°'); }
     const c = track.corners.find((c) => c.end - 10 > car.s), d = c ? c.s - car.s : 999, show = mode === 'drive' && d < (c?.pin ? 190 : 130); $('note').classList.toggle('on', show);
-    if (show) { $('arrow').style.transform = `scaleX(${c.dir})`; txt('kind', c.pin || c.turn > 1.75 ? 'Hairpin' : c.radius < 58 ? 'Tight' : c.radius < 80 ? 'Medium' : 'Wide'); txt('in', d > 0 ? Math.round(d / 10) * 10 + ' m' : 'now'); }
+    if (show) { $('arrow').style.transform = `scaleX(${c.dir})`; txt('kind', (c.pin && c.radius < 28 && c.turn > 1.3) || c.turn > 1.75 ? 'Hairpin' : c.radius < 58 ? 'Tight' : c.radius < 80 ? 'Medium' : 'Wide'); txt('in', d > 0 ? Math.round(d / 10) * 10 + ' m' : 'now'); }
   }
 
   // Garage

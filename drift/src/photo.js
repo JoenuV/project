@@ -7,7 +7,10 @@ export const ROAM = { strand: [-60, 22], reis: [-32, 32], stadt: SPACE.stadt, vo
 // Meter entlang der Strecke und quer dazu für einen Punkt, gesucht ab s
 export function locate(track, x, z, s) { for (let i = 0; i < 5; i++) { const q = track.at(Math.max(0, s)), u = (x - q.x) * Math.sin(q.a) - (z - q.z) * Math.cos(q.a); s = Math.max(0, s + u); if (Math.abs(u) < .02) break; } const q = track.at(s); return { s, d: (x - q.x) * Math.cos(q.a) + (z - q.z) * Math.sin(q.a), q }; }
 // Boden neben der Strasse über der Fahrbahn, gleicher Querschnitt wie in world.js
-export function ground(track, s, d) { if (Math.abs(d) < 6 || track.fly) return 0; const p = track.profile(s), a = Math.abs(d) - 6, l = (x, y, t) => x + (y - x) * clamp(t, 0, 1); return d > 0 ? (a < 8 ? l(p.w, p.r1, (a - .8) / 7.2) : l(p.r1, p.r2, (a - 8) / 20)) : a < 9 ? l(-.1, p.l1, (a - 1.2) / 7.8) : l(p.l1, p.l2, (a - 9) / 19); }
+export function ground(track, s, d) { return level(track, s, d) + between(track, s, d); }
+// In der Haarnadel trifft sich das Gelände der beiden Strassen auf halber Höhe
+const between = (track, s, d) => { const R = track.room?.(Math.round(s / 2), d); return R && R.d < 40 && Math.abs(d) >= 6 ? R.dy / 2 * Math.min(1, Math.abs(d) / R.d) ** 2 : 0; };
+function level(track, s, d) { if (Math.abs(d) < 6 || track.fly) return 0; const p = track.profile(s), a = Math.abs(d) - 6, l = (x, y, t) => x + (y - x) * clamp(t, 0, 1); return d > 0 ? (a < 8 ? l(p.w, p.r1, (a - .8) / 7.2) : l(p.r1, p.r2, (a - 8) / 20)) : a < 9 ? l(-.1, p.l1, (a - 1.2) / 7.8) : l(p.l1, p.l2, (a - 9) / 19); }
 // Kreist um einen Punkt. Am Anfang ist das die Mitte des Autos, zwei Finger schieben ihn frei durch die Welt
 export class Eye {
   // turn: 0 = von vorn, wächst nach rechts um das Auto; tilt = Höhe, dist = Abstand, big = grosse Autos (Sattelzug)
