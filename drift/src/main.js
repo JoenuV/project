@@ -73,7 +73,9 @@ function boot() {
 
   // iOS meldet der App vom Home-Bildschirm die Höhe ohne Statusleiste, unten bleibt sonst ein schwarzer Streifen: das Bild füllt den ganzen Schirm
   let viewH = innerHeight;
-  function resize() { const w = innerWidth, full = navigator.standalone ? (innerHeight > w ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height)) : 0, gap = full - innerHeight > 0 && full - innerHeight <= 100 ? full - innerHeight : 0, h = viewH = innerHeight + gap;
+  // Jede Grössenänderung leert die Zeichenfläche. Darum mitten im Spiel nur vormerken (neu) und vor dem nächsten Bild ausführen, sonst blitzt es schwarz
+  let neu = false, leer = false, decke = 1, ruhe = 0, sperre = 0;
+  function resize() { neu = false; leer = true; const w = innerWidth, full = navigator.standalone ? (innerHeight > w ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height)) : 0, gap = full - innerHeight > 0 && full - innerHeight <= 100 ? full - innerHeight : 0, h = viewH = innerHeight + gap;
     document.documentElement.style.setProperty('--gap', gap + 'px'); document.documentElement.classList.toggle('tall', gap > 0); document.body.classList.toggle('app', !!navigator.standalone); cam.aspect = w / h; document.body.classList.toggle('px', px);
     if (px) { // rund 160 Bildpunkte auf der kurzen Seite, hochskaliert wird per CSS
       const dpr = devicePixelRatio || 1, cell = Math.max(1, Math.round((Math.min(w, h) * dpr) / 160)) / dpr, lw = Math.round(w / cell), lh = Math.round(h / cell);
@@ -81,7 +83,7 @@ function boot() {
     }
     let q = ratio; if (bild === 'retro') { film ??= new Film(); if (!fein) q = Math.min(q, Math.max(.8, 660 / Math.min(w, h))); film.size(Math.round(w * q), Math.round(h * q)); } if (bild === 'normal') { real ??= new Real(gl); q = fein ? Math.min(q, 1900 / Math.max(w, h)) : Math.max(.6, Math.min(q, 1.75) * fluid); real.size(Math.round(w * q), Math.round(h * q)); } // Auflösung wie am Automaten
     gl.setPixelRatio(q); gl.setSize(w, h, false); puffs.m.uniforms.uS.value = leaves.u.uS.value = bubbles.u.uS.value = flies.u.uS.value = h * q * .8; ink.size(w, h, Math.min(ratio, 1.5)); }
-  const draw = () => (dress(), stage(), px ? pixel.render(gl, scene, cam) : bild === 'retro' ? film.render(gl, scene, cam, ink.calm || photo || opening || (mode !== 'drive' && mode !== 'pause') ? 0 : clamp((car.v - 14) / 34, 0, 1) + (car.boost > 0 ? .35 : 0), sun) : bild === 'normal' && real?.ready && real.ok ? shoot3d() : gl.render(scene, cam));
+  const draw = () => (leer = false, dress(), stage(), px ? pixel.render(gl, scene, cam) : bild === 'retro' ? film.render(gl, scene, cam, ink.calm || photo || opening || (mode !== 'drive' && mode !== 'pause') ? 0 : clamp((car.v - 14) / 34, 0, 1) + (car.boost > 0 ? .35 : 0), sun) : bild === 'normal' && real?.ready && real.ok ? shoot3d() : gl.render(scene, cam));
   const paintAs = (v) => { bild = v; px = v === 'pixel'; if (echt && v !== 'normal') { echt = false; looks(false, scene); } retro(v !== 'pixel', v === 'normal'); resize(); }
   // «Realistic»: was gemalt oder gemogelt ist (Himmel, Lichtkegel, runde Schatten, Lichtbahnen), bleibt weg, dafür rechnet real.js alles aus
   let real0 = 0, teile = 0, takt = 0; function shoot3d() {
@@ -625,7 +627,7 @@ function boot() {
     if (way) { if (car.s > track.home + APPROACH - clamp((car.v * car.v) / 20, 45, 215)) parkIn(); } else if (run.over) timeUp();
   }
   function frame(now) {
-    requestAnimationFrame(frame); let dt = Math.min(.05, last ? (now - last) / 1000 : .016); last = now; if (blown && blown.t < .4 && !ink.calm) dt *= .45; // Explosion in Zeitlupe
+    requestAnimationFrame(frame); let dt = Math.min(.05, last ? (now - last) / 1000 : .016); last = now; if (neu) resize(); if (blown && blown.t < .4 && !ink.calm) dt *= .45; // Explosion in Zeitlupe
     if (mode !== 'pause') {
       U.uT.value += dt; rain.u.uT.value += dt;
       if (mode === 'count') { const a = Math.ceil(count); count -= dt; const b = Math.ceil(count); if (count < 1) document.body.classList.remove('intro'); if (b !== a) { beat(Math.max(0, b)); if (b <= 0) { mode = 'drive'; launch = 1; bang(1.6); if (!ink.calm) { shake = 1; cam.fov += 20; } setTimeout(() => mode === 'drive' && ink.shout(['BU', 'O', 'O'], W() * .5, Hh() * .27, near(.24), -.12, .9), 620); setTimeout(() => { if (mode !== 'count') { $('count').classList.remove('on'); $('fx').classList.remove('on'); document.body.classList.remove('wait'); } }, 900); setTimeout(() => $('hint').classList.remove('on'), 5000); } } }
@@ -634,8 +636,8 @@ function boot() {
       const live = mode === 'drive' || mode === 'count' || (mode === 'end' && !blown && (car.v > 2 || (!!park && !park.done))); const ct = Math.ceil(count) - count; engines(dt, live);
       ink.draw(dt, bild !== 'pixel' ? 0 : mode === 'drive' ? clamp((car.v - 18) / 28, 0, 1) * .85 + (car.boost > 0 ? .4 : 0) + launch * .9 : mode === 'count' ? Math.max(0, 1 - ct * 2.6) * .9 + (count < 1 ? ct * .5 : 0) : opening ? clamp(car.v / 30, 0, 1) * .5 + (opening.t > NAME ? Math.exp(-(opening.t - NAME) * 5) * .9 : 0) : 0, W() / 2, Hh() * (opening ? .55 : .36));
       draw();
-      if (echt) { tempoK += (dt - tempoK) * .04; if (++since > 90) { const f = tempoK > .0215 ? Math.max(.55, fluid - .1) : tempoK < .0175 && fluid < 1 ? Math.min(1, fluid + .05) : fluid; if (f !== fluid) { fluid = f; resize(); } since = 0; } } frames++; slow += dt > .024 ? 1 : 0; if (frames === 120) { if (!px && slow > 70 && ratio > 1) { ratio = Math.max(1, ratio - .4); resize(); } frames = slow = 0; }
-    } else { engines(0, false); if (photo) frozen(dt); }
+      if (echt) { tempoK += (dt - tempoK) * .04; if (++since > 90) { since = 0; let f = fluid; if (sperre > 0 && --sperre === 0) decke = 1; /* zu langsam: sofort weniger Bildpunkte, und diese Stufe eine Minute lang nicht mehr versuchen. Wieder mehr erst, wenn es länger ruhig läuft */ if (tempoK > .0215) { f = Math.max(.55, fluid - .1); decke = Math.max(.55, fluid - .05); sperre = 40; ruhe = 0; } else if (tempoK < .0175 && fluid < decke - .001) { if (++ruhe >= 4) { ruhe = 0; f = Math.min(decke, fluid + .05); } } else ruhe = 0; if (f !== fluid) { fluid = f; neu = true; } } } frames++; slow += dt > .024 ? 1 : 0; if (frames === 120) { if (!px && slow > 70 && ratio > 1) { ratio = Math.max(1, ratio - .4); neu = true; } frames = slow = 0; }
+    } else { engines(0, false); if (photo) frozen(dt); else if (leer) draw(); } // Handy in der Pause gedreht
   }
   const api = { bot: null, kamera: null, brennen: () => ignite(), knall: () => explode(), stich: (k) => pops(k), feuer: () => fire, get state() { return { photo, view, inside: !!dressed, real, fluid, era: ERAS[era].year, leap, cool, mode, car, model, run, foe, duel, track, world, flow, rains, info: gl.info.render }; } }; window.nightpass = api;
   addEventListener('resize', resize); resize(); garage(); open(); for (const t of ['pointerdown', 'touchstart']) $('op').addEventListener(t, (e) => { if (e.cancelable) e.preventDefault(); e.stopPropagation(); skip(); }, { passive: false }); requestAnimationFrame(frame);
