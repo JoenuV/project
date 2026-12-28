@@ -62,7 +62,7 @@ export function buildHachi() {
   const U = [-1, -.85, -.6, -.3, 0, .3, .6, .85, 1], co = [0, .9, .5];
   for (let i = 0; i < CAB.length - 1; i++) for (let k = 0; k < U.length - 1; k++) m.quad(cabP(i, U[k]), cabP(i, U[k + 1]), cabP(i + 1, U[k + 1]), cabP(i + 1, U[k]), WHITE, co);
   for (const x of [-1, 1]) { const q = [...CAB.map(([z, y]) => [z, y]), [1.64, .86], [-.7, .86]], c = [.45, 1.0], P = ([z, y]) => [x * cabX(y), y, z]; q.forEach((p, i) => m.tri(P(c), P(p), P(q[(i + 1) % q.length]), WHITE, co)); }
-  add(body, m, .02, false, .55);
+  add(body, m, .02, false, .32);
 
   // Scheiben mit Gummirahmen
   const pane = (t0, t1, u1, brk, mat, off, tq) => { const T = [t0, ...brk, t1], V = [-1, -.6, -.2, .2, .6, 1], q = [], uv = [], f = (v) => (v - t0) / (t1 - t0); for (let i = 0; i < T.length - 1; i++) for (let k = 0; k < 5; k++) { q.push([cabP(T[i], V[k] * u1, off), cabP(T[i], V[k + 1] * u1, off), cabP(T[i + 1], V[k + 1] * u1, off), cabP(T[i + 1], V[k] * u1, off)]); const w = (v, s) => [(v + 1) / 2, tq(f(s))]; uv.push([w(V[k], T[i]), w(V[k + 1], T[i]), w(V[k + 1], T[i + 1]), w(V[k], T[i + 1])]); } body.add(patch(q, mat, uv)); };
@@ -77,7 +77,7 @@ export function buildHachi() {
   }
 
   // Stossstangen, Frontlippe, Leuchtenband
-  const F = wrap([[0, -2.12], [.4, -2.105], [.67, -2.055], [.785, -1.95], [.815, -1.8], [.822, -1.6]]), H = wrap([[0, 2.14], [.4, 2.13], [.67, 2.09], [.775, 2.0], [.81, 1.85], [.822, 1.52]]), G = wrap([[0, 2.05], [.45, 2.04], [.69, 2.02], [.768, 1.965], [.79, 1.86]]);
+  const F = wrap([[0, -2.12], [.45, -2.108], [.73, -2.08], [.803, -2.0], [.822, -1.85], [.824, -1.6]]), H = wrap([[0, 2.14], [.45, 2.133], [.73, 2.112], [.797, 2.045], [.818, 1.9], [.824, 1.52]]), G = wrap([[0, 2.05], [.45, 2.045], [.72, 2.034], [.782, 1.99], [.796, 1.86]]);
   const bump = new Mesh();
   for (const [y0, a, y1, b, c] of [[.2, -.04, .26, 0, LOW], [.26, 0, .47, .008, LOW], [.47, -.006, .555, -.006, TRIM], [.555, .012, .59, .024, WHITE], [.59, .024, .632, .008, WHITE]]) band(bump, F, y0, a, y1, b, c);
   band(bump, F, .47, .008, .47, -.006, LOW, undefined, undefined, 1); band(bump, F, .632, .008, .65, -.09, WHITE, undefined, undefined, 1); band(bump, F, .555, .012, .555, -.006, TRIM, undefined, undefined, -1);
@@ -113,7 +113,7 @@ export function buildHachi() {
     R(.62, .672, .625, .73, .014, core); R(.5, .59, .625, .73, .014, core); R(.385, .47, .606, .672, .014, clear); // Kammern, Rückfahrlicht
     for (const s of [.482, .605, .695]) R(s - .004, s + .004, .594, .761, .018, ink); R(.34, .84, .682, .687, .018, deep);
     R(.215, .25, .6, .66, .012, clear); // Kennzeichenlicht
-    const f = (a, b, ...r) => put(F, x > 0 ? a : -b, x > 0 ? b : -a, ...r); f(.34, .47, .482, .545, .0, amber); f(.48, .7, .482, .545, .0, clear); f(.475, .48, .48, .547, .002, ink);
+    const f = (a, b, ...r) => put(F, x > 0 ? a : -b, x > 0 ? b : -a, ...r); f(.42, .64, .484, .543, .0, amber); f(.42, .64, .51, .514, .003, basic(0xb8551a)); f(.415, .645, .478, .484, .002, ink); /* Blinker im schwarzen Grill */ f(.36, .52, .295, .385, .012, basic(0x14161e)); f(.37, .51, .303, .377, .018, basic(0xd6cb24)); f(.385, .495, .33, .365, .021, basic(0xf4ee7a)); /* gelbe Nebellampen */
     const y0 = .676, P = (z, y) => [x * (sideX(z, Math.min(y, top(z))) + .007), y, z]; body.add(patch([[P(-1.93, .636), P(-1.72, .64), P(-1.72, .69), P(-1.93, y0)]], amber)); // Seitenblinker
   }
   for (const y of [.492, .512, .532]) put(F, -.32, .32, y, y + .007, .001, basic(0x39405a)); // Kühlerlamellen

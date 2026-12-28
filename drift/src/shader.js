@@ -178,7 +178,7 @@ export const carMat = (lack = 0) => mat(`
   float q=texture2D(uGrit,R.xz/(abs(R.y)+.45)*.13+vP.xz*.012).a,e=smoothstep(-.06,.05,R.y+(q-.5)*.22);
   vec3 dn=mix(vec3(.20,.20,.19),mix(vec3(.86,.88,.88),vec3(.40,.52,.68),smoothstep(0.,.75,R.y))*(.72+.5*q),e), nn=mix(vec3(.022,.024,.032),mix(vec3(.30,.32,.42),vec3(.05,.07,.14),smoothstep(0.,.45,R.y))*(.5+q),e)+vec3(1.,.82,.55)*.55*smoothstep(.70,.80,q)*smoothstep(.15,.5,R.y);
   float w=clamp(l*.5+.5,0.,1.),s1=pow(max(0.,dot(R,normalize(vec3(-.45,.8,.3)))),70.),s2=pow(max(0.,dot(R,normalize(vec3(-.45,.8,.3)))),9.);
-  vec3 d=min(vC,vec3(.80,.80,.79))*(.30+.80*w*w)*vec3(1.05,1.04,1.)*(1.-F*.5*gl)+dn*F*gl+dn*.16*gl*smoothstep(.45,1.,N.y)+(vec3(1.1)*s1+vec3(.16)*s2)*gl, k=min(vC,1.)*(.30+.62*w*w)*vec3(.86,.92,1.06)+nn*(F*1.35+.05)*gl+(vec3(.75,.8,.9)*s1+vec3(.12,.13,.17)*s2)*gl*(1.+.5*uWet); c=mix(k,d*(1.-.14*uWet),uDay);}
+  vec3 d=min(vC,1.)*min(1.,.82/max(sh,.01))*(.30+.80*w*w)*vec3(1.05,1.04,1.)*(1.-F*.5*gl)+dn*F*gl+dn*.16*gl*smoothstep(.45,1.,N.y)+(vec3(1.1)*s1+vec3(.16)*s2)*gl, k=min(vC,1.)*(.30+.62*w*w)*vec3(.86,.92,1.06)+nn*(F*1.35+.05)*gl+(vec3(.75,.8,.9)*s1+vec3(.12,.13,.17)*s2)*gl*(1.+.5*uWet); c=mix(k,d*(1.-.14*uWet),uDay);}
  if(uChar>.01)c=mix(c,vec3(.05,.05,.065)*(.5+b)+vec3(.4,.14,.03)*uBlaze*(1.-b)*.5,uChar*.95*smoothstep(3.1,2.3,distance(vP.xz,uCar.xz))); gl_FragColor=vec4(c,1.);`, { head: 'uniform float uLack;', uniforms: { uLack: { value: lack } } });
 // Scheiben, Leuchten und Leisten der Autos sind einfache Flächen. Im 2000er-Look bekommen sie Licht wie in den alten Automatenspielen:
 // glass: dunkel getönt, nur Himmel und Horizont spiegeln sich, nichts Gemaltes mehr. lamp: Bild hinter gewölbtem Glas. trim: Kunststoff mit Licht und Schatten

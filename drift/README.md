@@ -86,3 +86,5 @@ Schaden: Aufpralle summieren sich (`harm` in `src/physics.js`). Ab 40 % raucht d
 Autowerte stehen in `src/physics.js` (`CARS`), Aussehen in `src/car.js` (jedes Auto in eigener Datei, z. B. `src/miata.js`, gemeinsamer Karosserie-Baukasten in `src/shell.js`, Schrift in `src/font/`), Streckenaufbau in `src/track.js`, Gegner und Rennablauf in `src/race.js`, die Stadt in `src/city.js`. `node test/duel.mjs` zeigt, wie ausgeglichen die Duelle sind.
 
 Der Zeitsprung des DeLorean geht nur auf Rädern (`flux` in `main.js`), nicht in der Luft und nicht im Skyway. `thrust(k)` in `src/delo.js` lässt Licht aus den Düsen schiessen.
+
+`edge` in `SHAPE` (0 bis 1, `src/shell.js`) sagt, wie kantig ein Auto ist: Ecken des Umrisses, Schulterkante, Dachlinie und Schattierung. RX7 und Miataaaaaaa bleiben rund (0), der DeLorean ist am kantigsten (1). Vorbilder für Form und Lichter sind Fotos der echten Autos.

@@ -5,7 +5,7 @@ import { shell, range, ss, X2 } from './shell.js';
 // Auf dem dunklen Lack wären Tuschefugen unsichtbar, darum sind sie hier heller als die Karosserie
 const BLACK = 0x1a1b21, DEEP = 0x121318, TRIM = 0x0a0b11, INNER = 0x05060a, SEAM = 0x4c5263, SILVER = 0x99a2b6;
 const ZF = -1.33, ZR = 1.24, RY = .322, ARCH = .362;
-const SHAPE = { col: BLACK, seam: SEAM, lack: 1, ZF, ZR, RY, ARCH, hump: .01, drop: .02,
+const SHAPE = { edge: 0.7, col: BLACK, seam: SEAM, lack: 1, ZF, ZR, RY, ARCH, hump: .01, drop: .02,
   outline: [[0, -2.17], [.42, -2.158], [.69, -2.112], [.808, -2.01], [.856, -1.84], [.884, -1.58], [.898, -1.33], [.886, -1.02], [.852, -.72], [.846, -.2], [.85, .3], [.866, .68], [.9, 1.0], [.91, 1.24], [.896, 1.56], [.862, 1.86], [.8, 2.06], [.64, 2.15], [.38, 2.18], [0, 2.19]],
   shoulder: [[-2.17, .69], [-2, .724], [-1.7, .768], [-1.33, .815], [-.85, .85], [-.4, .87], [.2, .888], [.7, .912], [1.24, .945], [1.7, .95], [2, .942], [2.19, .925]],
   middle: [[-2.17, .695], [-2, .745], [-1.5, .83], [-1, .884], [-.75, .9], [0, .91], [1.2, .965], [1.7, .985], [2, .975], [2.19, .932]],
@@ -22,8 +22,9 @@ const door = (wheel) => paint(384, 176, (x, w, h) => { base(x, w, h, '#2c3c64', 
   if (wheel) { x.strokeStyle = '#05070c'; x.lineWidth = 8; x.beginPath(); x.ellipse(146, 134, 11, 36, .25, 0, 7); x.stroke(); } // Rechtslenker: Lenkrad nur auf der rechten Seite
   poly(x, 'rgba(160,188,240,.28)', [252, 0], [308, 0], [204, 176], [128, 176]); });
 // Schmale Scheinwerfer: aussen das Abblendlicht, innen das Fernlicht, ganz aussen klares Standlicht (u = 0 innen)
-const headTex = () => paint(384, 80, (x, w, h) => { x.fillStyle = '#4a546c'; x.fillRect(0, 0, w, h); x.fillStyle = '#8894b0'; x.fillRect(5, 5, 300, 70); const c = (cx, r, f) => { x.fillStyle = f; x.beginPath(); x.arc(cx, 40, r, 0, 7); x.fill(); };
-  for (const [cx, k] of [[74, .86], [212, 1]]) { c(cx, 36 * k, '#2b3246'); c(cx, 32 * k, '#d6def0'); c(cx, 24 * k, '#fff3b0'); c(cx, 13 * k, '#ffffff'); } x.fillStyle = '#2b3246'; x.fillRect(302, 0, 7, h); x.fillStyle = '#c2cce2'; x.fillRect(309, 5, 70, 70); x.fillStyle = 'rgba(40,50,76,.4)'; for (let i = 318; i < 384; i += 13) x.fillRect(i, 0, 3, h); poly(x, 'rgba(255,255,255,.32)', [0, 0], [384, 0], [384, 9], [0, 16]); });
+const headTex = () => paint(384, 80, (x, w, h) => { // nach dem Original: klares Riffelglas mit rundem Projektor, aussen die orange Ecke
+  const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#9aa4b8'); g.addColorStop(.45, '#eef2f9'); g.addColorStop(1, '#a5afc2'); x.fillStyle = g; x.fillRect(0, 0, w, h); x.fillStyle = 'rgba(70,80,104,.3)'; for (let i = 8; i < 262; i += 12) x.fillRect(i, 0, 3, h); const c = (cx, r, f) => { x.fillStyle = f; x.beginPath(); x.arc(cx, 40, r, 0, 7); x.fill(); };
+  c(160, 36, '#6b7488'); c(160, 31, '#dfe6f2'); c(160, 21, '#fff6cc'); c(160, 10, '#ffffff'); c(62, 26, '#c9d1e0'); c(62, 15, '#ffffff'); x.fillStyle = '#20242f'; x.fillRect(262, 0, 6, h); const o = x.createLinearGradient(0, 0, 0, h); o.addColorStop(0, '#c04a10'); o.addColorStop(.4, '#ff8a2a'); o.addColorStop(1, '#c9540f'); x.fillStyle = o; x.fillRect(268, 0, 116, h); x.fillStyle = 'rgba(120,40,4,.3)'; for (let i = 276; i < 384; i += 13) x.fillRect(i, 0, 3, h); });
 // Eine runde Rückleuchte nach dem Original: dünner Rand, dunkelroter Ring mit feinen Rillen, in der Mitte die hellrote Linse
 const lampTex = (on) => paint(256, 256, (x) => { const c = (r, f) => { x.fillStyle = f; x.beginPath(); x.arc(128, 128, r, 0, 7); x.fill(); }; x.fillStyle = '#0a0b10'; x.fillRect(0, 0, 256, 256); c(127, '#6b748a'); c(119, '#0d070a');
   const g = x.createLinearGradient(0, 14, 0, 242); for (const [p, k] of on ? [[0, '#c4141c'], [.45, '#ff2a2c'], [1, '#e81a22']] : [[0, '#5e0e13'], [.38, '#8f1319'], [.5, '#b3161e'], [1, '#a5141b']]) g.addColorStop(p, k); c(113, g);
@@ -46,12 +47,12 @@ export function buildR32() {
 
   const box = (bk, x, a, b, y0, y1, off, mat, uv, n = 10) => strip(bk, x * a, x * b, typeof y0 === 'function' ? y0 : () => y0, typeof y1 === 'function' ? y1 : () => y1, off, mat, n, uv);
   // Front: schmale Leuchten, Grill mit zwei Stäben, riesiger Einlass mit Ladeluftkühler, Blinker in der Stossstange
-  const h0 = .35, h1 = .95, hu = (s) => .655 + .014 * ss(.55, h1, Math.abs(s)), hl = (s) => .558 + .022 * ss(.5, h1, Math.abs(s)), head = headTex(); head.userData.head = true;
+  const h0 = .35, h1 = .95, hu = (s) => .655 + .012 * ss(.45, .7, Math.abs(s)) - .034 * ss(.76, h1, Math.abs(s)), hl = (s) => .552 + .03 * ss(.42, h1, Math.abs(s)), head = headTex(); head.userData.head = true;
   for (const x of X2) { box(false, x, h0 - .012, h1 + .012, (s) => hl(s) - .011, (s) => hu(s) + .009, .012, gloss, undefined, 26); box(false, x, h0, h1, hl, hu, .017, head, (s, f) => [(Math.abs(s) - h0) / (h1 - h0), f], 26); }
   strip(false, -.33, .33, () => .564, () => .653, .01, gloss, 18); strip(false, -.31, .31, () => .571, () => .645, .013, inner, 18); for (const y of [.587, .617]) strip(false, -.31, .31, () => y, () => y + .01, .017, chrome, 10);
   const mu = (s) => .465 - .012 * ss(.4, .52, Math.abs(s)), ml = (s) => .222 + .05 * ss(.4, .52, Math.abs(s)); strip(false, -.535, .535, (s) => ml(s) - .008, (s) => mu(s) + .008, .006, basic(SEAM), 26); strip(false, -.525, .525, ml, mu, .008, inner, 26);
   strip(false, -.47, .47, () => .242, () => .442, .01, cooler(), 20, (s, f) => [(s + .47) / .94, f]); strip(false, -.53, .53, () => .345, () => .361, .014, basic(BLACK), 20); for (const s of [-.24, .24]) strip(false, s - .01, s + .01, ml, mu, .014, basic(BLACK), 1);
-  for (const x of X2) { box(false, x, .6, .86, .412, .47, .007, gloss, undefined, 12); box(false, x, .61, .77, .419, .463, .011, amber); box(false, x, .775, .85, .419, .463, .011, clear); pill(false, x, .6, .85, .24, .335, .007, inner); }
+  for (const x of X2) { box(false, x, .62, .86, .265, .39, .007, inner, undefined, 12); for (const y of [.3, .345]) box(false, x, .62, .86, y, y + .012, .012, chrome, undefined, 12); /* Luftschlitze mit zwei Stegen */ }
   // Heck nach dem Original: je Seite ein Feld in Wagenfarbe, innen rund, darin zwei Leuchten und hochkant der Blinker. Kennzeichenmulde mit Rückfahrlichtern, Schürze
   const dim = lampTex(false), hot = lampTex(true), tail = dim.clone(), LY = .727, LR = .094, LI = .428, LO = .698, CR = .119;
   for (const x of X2) {

@@ -4,7 +4,7 @@ import { shell, range, ss, X2 } from './shell.js';
 // Impreza im Detail (id yuki): blaue Rallye-Limousine der 90er mit Allrad, Haubenhutze und hohem Flügel
 const BLUE = 0x2a5fd6, DEEP = 0x173a8c, TRIM = 0x10121a, INNER = 0x0a0c12, SNOW = 0xf2f4fa;
 const ZF = -1.3, ZR = 1.22, RY = .318, ARCH = .36;
-const SHAPE = { col: BLUE, ZF, ZR, RY, ARCH, hump: .008, drop: .02,
+const SHAPE = { edge: 0.6, col: BLUE, ZF, ZR, RY, ARCH, hump: .008, drop: .02,
   outline: [[0, -2.17], [.4, -2.15], [.63, -2.095], [.75, -1.99], [.805, -1.82], [.838, -1.56], [.868, -1.3], [.855, -.9], [.838, -.4], [.838, .1], [.846, .6], [.874, 1.22], [.862, 1.55], [.835, 1.85], [.79, 2.02], [.65, 2.12], [.38, 2.16], [0, 2.17]],
   shoulder: [[-2.17, .625], [-2, .665], [-1.7, .725], [-1.3, .795], [-.85, .855], [-.4, .885], [.2, .905], [.8, .925], [1.3, .94], [1.7, .945], [2, .935], [2.17, .915]],
   middle: [[-2.17, .63], [-2, .69], [-1.5, .8], [-1, .885], [-.8, .91], [0, .92], [1.2, .97], [1.7, .99], [2, .975], [2.17, .925]],
@@ -21,8 +21,9 @@ const doorF = (wheel) => paint(384, 176, (x, w, h) => { base(x, w, h, '#28385f',
   x.strokeStyle = '#05070c'; x.lineWidth = 8; x.beginPath(); x.ellipse(152, 140, 11, 34, .25, 0, 7); x.stroke(); poly(x, 'rgba(160,188,240,.28)', [262, 0], [318, 0], [214, 176], [138, 176]); });
 const doorR = () => paint(320, 176, (x, w, h) => { base(x, w, h, '#22304f', '#0b101d'); x.fillStyle = '#0d1734'; x.beginPath(); x.roundRect(150, 74, 90, 120, 20); x.fill(); x.fillStyle = '#080a10'; x.fillRect(238, 0, 11, h); poly(x, 'rgba(160,188,240,.24)', [96, 0], [150, 0], [64, 176], [0, 176], [0, 160]); });
 // Scheinwerfer: Klarglas mit zwei Reflektoren, aussen der orange Blinker (u = 0 innen)
-const headTex = () => paint(384, 96, (x, w, h) => { x.fillStyle = '#525c74'; x.fillRect(0, 0, w, h); x.fillStyle = '#7e8aa6'; x.fillRect(6, 6, 282, 84); const c = (cx, r, f) => { x.fillStyle = f; x.beginPath(); x.arc(cx, 48, r, 0, 7); x.fill(); };
-  for (const cx of [70, 196]) { c(cx, 41, '#2b3246'); c(cx, 37, '#cfd8ec'); c(cx, 27, '#fff3b0'); c(cx, 14, '#ffffff'); } x.fillStyle = '#2b3246'; x.fillRect(284, 0, 8, h); x.fillStyle = '#e2701c'; x.fillRect(292, 0, 92, h); x.fillStyle = '#f6a04a'; x.fillRect(300, 14, 76, 24); x.fillStyle = 'rgba(80,30,8,.35)'; for (let i = 304; i < 384; i += 14) x.fillRect(i, 0, 4, h); poly(x, 'rgba(255,255,255,.3)', [0, 0], [384, 0], [384, 10], [0, 18]); });
+const headTex = () => paint(384, 96, (x, w, h) => { // nach dem Original: innen der breite Scheinwerfer, aussen ein zweites klares Glas mit dem Blinker
+  const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#98a2b6'); g.addColorStop(.5, '#eaeef6'); g.addColorStop(1, '#a3adc0'); x.fillStyle = g; x.fillRect(0, 0, w, h); x.fillStyle = 'rgba(66,76,100,.28)'; for (let i = 8; i < w; i += 13) x.fillRect(i, 0, 3, h);
+  const e = (cx, a, b, f) => { x.fillStyle = f; x.beginPath(); x.ellipse(cx, 50, a, b, 0, 0, 7); x.fill(); }; e(124, 92, 40, '#7b859b'); e(124, 86, 35, '#dde4f0'); e(124, 52, 24, '#fff6cc'); e(124, 24, 13, '#ffffff'); x.fillStyle = '#2b3140'; x.fillRect(250, 0, 7, h); e(318, 44, 30, '#c3ccdc'); e(318, 20, 16, '#e8b98a'); });
 // Rückleuchte: oben Rot mit Rippen, unten Blinker und Rückfahrlicht (u = 0 innen)
 const lampTex = (on) => paint(320, 160, (x, w, h) => { const r = on ? '#ff2b2b' : '#b81d26', d = on ? '#c21a22' : '#7a121b'; x.fillStyle = '#14060a'; x.fillRect(0, 0, w, h); x.fillStyle = r; x.fillRect(6, 8, 308, 82); x.fillStyle = d; x.fillRect(6, 62, 308, 28);
   for (const cx of [78, 204]) { x.fillStyle = on ? '#ffd9a0' : '#ef5a3a'; x.fillRect(cx - 42, 22, 84, 34); if (on) { x.fillStyle = '#fff6d8'; x.fillRect(cx - 26, 29, 52, 20); } } x.fillStyle = '#cfd6e6'; x.fillRect(6, 98, 118, 54); x.fillStyle = '#e2701c'; x.fillRect(132, 98, 182, 54); x.fillStyle = '#f6a04a'; x.fillRect(140, 104, 166, 16); x.fillStyle = 'rgba(12,5,9,.42)'; for (const y of [18, 40, 62, 122, 138]) x.fillRect(0, y, w, 3); poly(x, 'rgba(255,225,225,.22)', [0, 8], [320, 8], [320, 16], [0, 20]); });
@@ -44,6 +45,7 @@ export function buildYuki() {
   strip(false, -.3, .3, (s) => .492 + .03 * ss(.2, .3, Math.abs(s)), () => .592, .012, gloss, 18); strip(false, -.278, .278, (s) => .503 + .026 * ss(.2, .278, Math.abs(s)), () => .583, .016, inner, 18);
   for (const y of [.525, .552]) strip(false, -.272, .272, () => y, () => y + .008, .019, chrome, 10);
   for (const x of X2) { box(false, x, .1, .34, .435, .456, .008, inner); // Schlitze über dem Kennzeichen
+    box(false, x, .77, 1.0, .372, .405, .008, basic(0xb8581c)); for (const y of [.262, .305, .345]) box(false, x, .77, .98, y, y + .02, .008, inner); // Blinkerschlitz, darunter Kiemen
     disc(x * .63, .325, .098, .008, gloss); disc(x * .63, .325, .086, .014, chrome); disc(x * .63, .325, .076, .018, basic(0xf0cf4a)); disc(x * .63, .325, .05, .021, basic(0xfff0a8)); disc(x * .605, .35, .018, .024, snow); }
   strip(false, -.44, .44, (s) => .222 + .07 * ss(.34, .44, Math.abs(s)), (s) => .372 - .02 * ss(.36, .44, Math.abs(s)), .007, inner, 20); for (const y of [.255, .29, .325]) strip(false, -.38, .38, () => y, () => y + .006, .01, bars, 10); for (const s of [-.2, .2]) strip(false, s - .012, s + .012, () => .225, () => .37, .011, navy, 1);
   // Heck: Leuchten, Kennzeichenmulde, Schürze

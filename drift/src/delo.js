@@ -5,7 +5,7 @@ import { shell, range, ss, X2 } from './shell.js';
 // waagrecht und er schwebt (pop), mit Licht aus den Radnaben. Im Verkehr und beim Parkieren steht er auf den Rädern
 const STEEL = 0xaab3c4, DARK = 0x12151e, INNER = 0x0a0c12, PIPE = 0xc4ccda, NEON = 0x7fdcff, BOX = 0x1b1f2a;
 const ZF = -1.2, ZR = 1.22, RY = .315, ARCH = .35, LIFT = .36;
-const SHAPE = { col: STEEL, ZF, ZR, RY, ARCH, hump: .004,
+const SHAPE = { edge: 1, col: STEEL, ZF, ZR, RY, ARCH, hump: .004,
   outline: [[0, -2.08], [.4, -2.07], [.66, -2.03], [.8, -1.94], [.862, -1.78], [.88, -1.5], [.888, -1.2], [.884, -.6], [.884, 0], [.888, .6], [.9, 1.2], [.898, 1.6], [.882, 1.88], [.84, 2.02], [.7, 2.075], [.4, 2.095], [0, 2.1]],
   shoulder: [[-2.08, .575], [-1.95, .605], [-1.6, .655], [-1.2, .7], [-.8, .74], [0, .8], [.8, .858], [1.4, .895], [1.85, .9], [2.1, .885]],
   middle: [[-2.08, .58], [-1.9, .62], [-1.6, .67], [-1.2, .725], [-.8, .78], [0, .82], [1, .885], [1.5, .91], [2.1, .89]],

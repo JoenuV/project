@@ -6,7 +6,7 @@ import { lathe, spike, rod, skull, tyre, mix, rnd, reseed } from './mad.js';
 // Motor mit Kompressor durch die Haube, Rohre nach oben, Rammbügel mit Stacheln, Gitter vor den Scheiben, Geländereifen
 const COAL = 0x33353f, DARK = 0x1c1e27, IRON = 0x6b6a70, RUST = 0x8a5230, SAND = 0x8f7d62, BONE = 0xe6dcc0, CHROME = 0xbcc4d4, RED = 0x9a231f, INNER = 0x0a0c12, TAU = Math.PI * 2;
 const ZF = -1.52, ZR = 1.42, RY = .43, ARCH = .49;
-const SHAPE = { col: COAL, ZF, ZR, RY, ARCH, hump: .02, drop: .03,
+const SHAPE = { edge: 0.55, col: COAL, ZF, ZR, RY, ARCH, hump: .02, drop: .03,
   outline: [[0, -2.42], [.5, -2.415], [.78, -2.385], [.89, -2.29], [.925, -2.08], [.955, -1.52], [.94, -1], [.905, -.5], [.905, .05], [.93, .7], [.975, 1.42], [.96, 1.85], [.92, 2.16], [.84, 2.33], [.5, 2.4], [0, 2.41]],
   shoulder: [[-2.42, .9], [-2.1, .945], [-1.52, .99], [-.9, 1.0], [0, 1.0], [.6, 1.03], [1.42, 1.115], [1.9, 1.12], [2.41, 1.09]],
   middle: [[-2.42, .91], [-2.1, .975], [-1.52, 1.045], [-.95, 1.075], [-.6, 1.08], [1.5, 1.13], [2.1, 1.15], [2.41, 1.1]],

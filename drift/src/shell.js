@@ -1,11 +1,15 @@
 import * as THREE from 'three';
-import { Mesh, add, INK, lerp, smooth, patch, basic, seams } from './carparts.js';
+import { Mesh, add, INK, lerp, curve, smooth, patch, basic, seams } from './carparts.js';
 // Karosserie-Baukasten: Der Umriss von oben läuft einmal ums Auto, die Flanke entsteht daraus mit einem
 // Höhenprofil (inset), die Kabine sitzt als weiche Schale darauf. Vorn ist -z, Masse in Metern.
 export const range = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => lerp(a, b, i / n));
 export const ss = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 export const X2 = [-1, 1];
-export function shell(C) {
+// Ecken des Umrisses nach aussen ziehen: aus der Ellipse an Nase und Heck wird fast ein Rechteck
+const square = (P, e) => { const end = [P[0], P.at(-1)], X = (s) => Math.max(...P.filter((p) => p[1] * s > 0).map((p) => p[0])); return P.map(([x, z]) => { const s = Math.sign(z) || 1, Z = Math.abs((s < 0 ? end[0] : end[1])[1]), from = Z - .62, b = (Math.abs(z) - from) / (Z - from), a = x / X(s); if (b <= 0 || a <= 0) return [x, z]; const n0 = 2.4, n1 = 2.4 + 5 * e, k = Math.min(1.14, Math.pow(a ** n0 + b ** n0, 1 / n0) / Math.pow(a ** n1 + b ** n1, 1 / n1)); return [Math.min(X(s), a * k * X(s)), s * Math.min(Z, from + b * k * (Z - from))]; }); };
+// edge 0..1: wie kantig das Auto ist. 0 rund wie ein RX7 der 90er, 1 Lineal und Knick wie der DeLorean
+export function shell(C0) {
+const E = C0.edge ?? 0, C = E ? { ...C0, outline: square(C0.outline, E), inset: C0.inset.map(([v, d]) => [v, v > .55 ? d * (1 - .62 * E * Math.min(1, (v - .55) / .25)) : d]), cabin: C0.cabin.map(([z, y, w, k, b]) => [z, y, w, k * (1 - .35 * E), b]) } : C0, FLAT = 2 + 2.2 * E;
 const { col, ZF, ZR, RY, ARCH } = C, INNER = 0x0a0c12, sh = smooth(C.shoulder), mid = smooth(C.middle), sill = smooth(C.sill), inset = smooth(C.inset), tuck = smooth(C.tuck), CAB = C.cabin, DROP = C.drop ?? .03, HUMP = C.hump ?? 0;
 const OUT = (() => { // dicht abgetastet, mit Bogenlänge l und Normale
   const c = new THREE.CatmullRomCurve3(C.outline.map(([x, z]) => new THREE.Vector3(x, 0, z)), false, 'centripetal'), p = c.getPoints(500), r = []; let l = 0;
@@ -17,16 +21,16 @@ const lOf = (z) => find(z, 2)[0];
 // Punkt auf der Haut: l = Bogenlänge ab Nase, y = Höhe, x = Seite, off = Abstand nach aussen
 const skin = (l, y, x = 1, off = 0) => { const [, X, z, nx, nz] = find(l, 0), v = (y - sill(z)) / (sh(z) - sill(z)), d = inset(v) * tuck(z) - off; return [x * Math.max(0, X - nx * d), y, z - nz * d]; };
 const flank = (z, y, x = 1, off = 0) => skin(lOf(z), y, x, off);
-const deck = (l, u, off = 0) => { const z0 = find(l, 0)[2], r = skin(l, sh(z0)), a = Math.abs(u), g = ss(.1, .85, l) * ss(.1, .85, LEN - l), hump = HUMP * Math.exp(-(((a - .78) / .15) ** 2)) * ss(.6, .9, Math.abs(z0)) * (1 - a ** 8); return [u * r[0], r[1] + g * ((mid(z0) - sh(z0)) * (1 - a * a) + .012 * (1 - a ** 6) + hump) + off, r[2]]; };
+const deck = (l, u, off = 0) => { const z0 = find(l, 0)[2], r = skin(l, sh(z0)), a = Math.abs(u), g = ss(.1, .85, l) * ss(.1, .85, LEN - l), hump = HUMP * Math.exp(-(((a - .78) / .15) ** 2)) * ss(.6, .9, Math.abs(z0)) * (1 - a ** 8); return [u * r[0], r[1] + g * ((mid(z0) - sh(z0)) * (1 - a ** FLAT) + .012 * (1 - a ** 6) + hump) + off, r[2]]; };
 const dz = (z, u, off) => deck(lOf(z), u, off);
 
-const cab = [0, 1, 2, 3, 4].map((k) => smooth(CAB.map((s, i) => [i, s[k]])));
+const cab = [0, 1, 2, 3, 4].map((k) => { const P = CAB.map((s, i) => [i, s[k]]), soft = smooth(P), hard = curve(P); return E ? (t) => lerp(soft(t), hard(t), .6 * E) : soft; }); // kantig: die Dachlinie knickt an den Stützpunkten
 const roof = (t, u, off = 0) => {
-  const at = (T, U) => { const c = 1 - U * U; return new THREE.Vector3(U * cab[2](T), cab[1](T) + cab[3](T) * c, cab[0](T) + cab[4](T) * c); }, p = at(t, u); if (!off) return p.toArray();
+  const at = (T, U) => { const c = 1 - Math.abs(U) ** FLAT; return new THREE.Vector3(U * cab[2](T), cab[1](T) + cab[3](T) * c, cab[0](T) + cab[4](T) * c); }, p = at(t, u); if (!off) return p.toArray();
   const e = .02, n = at(Math.min(6, t + e), u).sub(at(Math.max(0, t - e), u)).cross(at(t, u + e).sub(at(t, u - e))).normalize(); if (n.y < 0) n.negate(); return p.addScaledVector(n, off).toArray();
 };
 const tOf = (z) => { let a = 0, b = 6; for (let i = 0; i < 24; i++) { const m = (a + b) / 2; if (cab[0](m) < z) a = m; else b = m; } return a; };
-const side = (z, y, x, off = 0) => { const t = tOf(z), top = cab[1](t), lo = sh(z) - DROP, v = Math.min(1, Math.max(0, (y - lo) / Math.max(.02, top - lo))), b = flank(z, sh(z))[0] + .012; return [x * (lerp(b, cab[2](t), v) + .03 * Math.sin(v * Math.PI) * Math.min(1, (top - lo) * 4) + off), y, z]; };
+const side = (z, y, x, off = 0) => { const t = tOf(z), top = cab[1](t), lo = sh(z) - DROP, v = Math.min(1, Math.max(0, (y - lo) / Math.max(.02, top - lo))), b = flank(z, sh(z))[0] + .012; return [x * (lerp(b, cab[2](t), v) + .03 * (1 - .75 * E) * Math.sin(v * Math.PI) * Math.min(1, (top - lo) * 4) + off), y, z]; };
 
 const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
   const m = new Mesh(), dark = [], lines = [];
@@ -51,7 +55,7 @@ const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
     for (let k = 0; k < UU.length - 1; k++) m.quad(roof(T[i], UU[k]), roof(T[i], UU[k + 1]), roof(T[i + 1], UU[k + 1]), roof(T[i + 1], UU[k]), col, co);
     for (const x of X2) for (let k = 0; k < 9; k++) { const P = (t, v) => { const z = cab[0](t); return side(z, lerp(Math.min(sh(z) - DROP, cab[1](t)), cab[1](t), v), x); }; m.quad(P(T[i], k / 9), P(T[i + 1], k / 9), P(T[i + 1], (k + 1) / 9), P(T[i], (k + 1) / 9), col, co); }
   }
-  add(body, m, .02, false, 1.0, C.lack);
+  add(body, m, .02, false, lerp(1, .3, Math.min(1, E * 1.15)), C.lack); // Kanten bleiben Kanten
 
   // Scheiben mit runden Ecken und schwarzem Rand
   const rub = basic(0x080a10), pane = (t0, t1, u1, round, mat, off, flip) => { const q = [], uv = [], ts = range(0, 1, 18).map((f) => (1 - Math.cos(f * Math.PI)) / 2), us = range(-1, 1, 10), W = (f) => { const e = Math.min(1, Math.min(f, 1 - f) / round); return u1 * (.8 + .2 * Math.sqrt(1 - (1 - e) ** 2)); };
