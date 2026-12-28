@@ -33,6 +33,9 @@ ol{margin:8px 0 0;padding-left:1.3em}li{margin-bottom:6px}
 .sheet{position:relative;background:var(--paper);aspect-ratio:210/297}
 .sheet canvas{display:block;width:100%;height:100%}
 .sheet button{position:absolute;padding:0;min-height:0;background:none;border-radius:3px;box-shadow:0 0 0 0 var(--slide);transition:box-shadow .12s}
+.sheet button.blank{outline:1.5px dashed var(--line);outline-offset:-2px}
+.sheet button.blank:focus-visible{outline:3px solid var(--slide)}
+.row{display:flex;flex-wrap:wrap;justify-content:center;gap:0 20px}
 .sheet button:hover{box-shadow:0 0 0 3px var(--slide)}
 dialog{border:0;border-radius:18px;padding:22px;width:min(420px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;color:var(--ink)}
 dialog::backdrop{background:rgba(12,34,42,.6)}
@@ -51,10 +54,11 @@ input[type=range]{width:100%;height:32px;margin:0 0 8px;accent-color:var(--board
 <main>
   <div class="side">
     <h1>Who<span>?</span></h1>
-    <p>Mach das Blatt für dein Spielbrett. Tippe auf eine Person, um Foto und Namen zu ändern. Wo kein Foto ist, bleibt die gezeichnete Figur.</p>
+    <p>Mach das Blatt für dein Spielbrett. Tippe auf eine Person, um Foto und Namen zu ändern. Wo kein Foto ist, bleibt die gezeichnete Figur oder der Platz bleibt leer.</p>
     <div class="stack">
       <div><input type="file" id="many" accept="image/*" multiple><label class="file second" for="many" style="margin:0">Mehrere Fotos hinzufügen</label></div>
       <button class="main" id="pdf">A4-Blatt als PDF speichern</button>
+      <button class="quiet" id="empty"></button>
     </div>
     <div id="state" role="status"></div>
     <details>
@@ -84,7 +88,7 @@ input[type=range]{width:100%;height:32px;margin:0 0 8px;accent-color:var(--board
   <div class="stack" style="margin-bottom:0">
     <div><input type="file" id="one" accept="image/*"><label class="file second" for="one" style="margin:0" id="oneLabel">Foto wählen</label></div>
     <button class="main" id="done">Fertig</button>
-    <button class="quiet" id="drawn">Gezeichnete Figur verwenden</button>
+    <div class="row"><button class="quiet" id="drawn">Gezeichnete Figur verwenden</button><button class="quiet" id="blank">Leer lassen</button></div>
   </div>
 </dialog>
 
@@ -113,7 +117,8 @@ const BACK = ['#bfe0df','#f7dc9c','#f3c0b2','#cfd8ee'];
 const CLOTH = ['#1f4e5f','#c23f28','#f4b93a','#4d7c52','#6a4c7d'];
 
 const $ = (id) => document.getElementById(id);
-let people = Array.from({ length: N }, () => ({ name: null, blob: null, zoom: 1, cx: .5, cy: .5, img: null }));
+const fresh = (blank = false) => ({ name: blank ? '' : null, blob: null, zoom: 1, cx: .5, cy: .5, img: null, blank });
+let people = Array.from({ length: N }, () => fresh());
 const nameOf = (i) => people[i].name ?? FIGURES[i][0];
 
 // ---------- Zeichnen ----------
@@ -167,7 +172,7 @@ function drawPhoto(c, p, w, h) { // Zoom 1 füllt die Fläche genau, darunter bl
 function drawPerson(c, i, x, y, w, h, label) {
   const p = people[i];
   c.save(); c.translate(x, y); c.beginPath(); c.rect(0, 0, w, h); c.clip();
-  if (p.img) drawPhoto(c, p, w, h - label); else drawFigure(c, i, w, h - label);
+  if (p.img) drawPhoto(c, p, w, h - label); else if (!p.blank) drawFigure(c, i, w, h - label);
   c.fillStyle = '#fff'; c.fillRect(0, h - label, w, label);
   let size = label * .62; const room = w * .9, text = nameOf(i), font = () => { c.font = `700 ${size}px "Segoe UI",system-ui,Arial,sans-serif`; };
   font(); const wide = c.measureText(text).width; if (wide > room) { size *= room / wide; font(); }
@@ -187,8 +192,9 @@ function drawSheet(canvas, width) {
   c.moveTo(55 * k, y); c.lineTo(155 * k, y); for (const x of [55, 155]) { c.moveTo(x * k, y - 1.5 * k); c.lineTo(x * k, y + 1.5 * k); } c.stroke();
   c.font = `600 ${2.6 * k}px "Segoe UI",system-ui,Arial,sans-serif`; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.fillText('Diese Linie muss 10 cm lang sein', 105 * k, y - 1.4 * k);
 }
+const allBlank = () => people.every((p) => p.img || p.blank);
 let queued = false;
-function refresh() { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; drawSheet($('view'), $('sheet').clientWidth * Math.min(devicePixelRatio || 1, 3)); document.querySelectorAll('#sheet button').forEach((b, i) => b.setAttribute('aria-label', `${nameOf(i) || 'Ohne Namen'} bearbeiten`)); }); }
+function refresh() { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; drawSheet($('view'), $('sheet').clientWidth * Math.min(devicePixelRatio || 1, 3)); document.querySelectorAll('#sheet button').forEach((b, i) => { const leer = !!people[i].blank && !people[i].img; b.classList.toggle('blank', leer); b.setAttribute('aria-label', `${nameOf(i) || (leer ? 'Leerer Platz' : 'Ohne Namen')} bearbeiten`); }); $('empty').hidden = people.every((p) => p.img); $('empty').textContent = allBlank() ? 'Gezeichnete Figuren zurückholen' : 'Alle ohne Foto leer lassen'; }); }
 
 // ---------- PDF: eine A4-Seite mit einem Bild in 300 dpi ----------
 async function makePdf() {
@@ -234,9 +240,9 @@ for (let i = 0; i < N; i++) {
   b.onclick = () => { open = i; $('name').value = nameOf(i); showCrop(); $('edit').showModal(); }; $('sheet').append(b);
 }
 function showCrop() {
-  const p = people[open], c = $('crop').getContext('2d'); $('crop').classList.toggle('photo', !!p.img); $('zoomBox').hidden = $('drawn').hidden = !p.img; $('zoom').value = Math.log(p.zoom) / Math.log(p.zoom < 1 ? 5 : 4);
-  $('editTitle').textContent = `Person ${open + 1}`; $('oneLabel').textContent = p.img ? 'Anderes Foto wählen' : 'Foto wählen';
-  c.setTransform(1, 0, 0, 1, 0, 0); if (p.img) drawPhoto(c, p, 504, 840); else drawFigure(c, open, 504, 840);
+  const p = people[open], c = $('crop').getContext('2d'); $('crop').classList.toggle('photo', !!p.img); $('zoomBox').hidden = !p.img; $('drawn').hidden = !p.img && !p.blank; $('blank').hidden = p.blank && !p.img; $('zoom').value = Math.log(p.zoom) / Math.log(p.zoom < 1 ? 5 : 4);
+  $('editTitle').textContent = `Person ${open + 1}${p.blank && !p.img ? ' (leer)' : ''}`; $('oneLabel').textContent = p.img ? 'Anderes Foto wählen' : 'Foto wählen';
+  c.setTransform(1, 0, 0, 1, 0, 0); if (p.img) drawPhoto(c, p, 504, 840); else if (p.blank) { c.fillStyle = '#fff'; c.fillRect(0, 0, 504, 840); } else drawFigure(c, open, 504, 840);
 }
 $('name').oninput = () => { people[open].name = $('name').value.trim(); };
 $('zoom').oninput = () => { const v = +$('zoom').value; people[open].zoom = (v < 0 ? 5 : 4) ** v; showCrop(); }; // Mitte füllt genau, links bis 1/5, rechts bis 4-fach
@@ -251,16 +257,18 @@ $('crop').onpointermove = (e) => {
 $('crop').onpointerup = $('crop').onpointercancel = () => { drag = null; };
 $('one').onchange = async (e) => {
   const file = e.target.files[0], i = open; e.target.value = ''; if (!file) return;
-  try { Object.assign(people[i], await readPhoto(file), { zoom: 1, cx: .5, cy: .5 }); if (people[i].name === null) { people[i].name = nameFrom(file); if (open === i) $('name').value = people[i].name; } if (open === i) showCrop(); save(i); refresh(); }
+  try { Object.assign(people[i], await readPhoto(file), { zoom: 1, cx: .5, cy: .5, blank: false }); if (!people[i].name) { people[i].name = nameFrom(file); if (open === i) $('name').value = people[i].name; } if (open === i) showCrop(); save(i); refresh(); }
   catch { $('editTitle').textContent = 'Dieses Bild geht nicht. Nimm JPG oder PNG.'; }
 };
-$('drawn').onclick = () => { people[open] = { name: null, blob: null, zoom: 1, cx: .5, cy: .5, img: null }; $('name').value = nameOf(open); showCrop(); };
+$('drawn').onclick = () => { people[open] = fresh(); $('name').value = nameOf(open); showCrop(); };
+$('blank').onclick = () => { people[open] = fresh(true); $('name').value = ''; showCrop(); };
+$('empty').onclick = async () => { const blank = !allBlank(); await Promise.all(people.map((p, i) => { if (p.img || !!p.blank === blank) return; people[i] = fresh(blank); return save(i); })); refresh(); };
 $('done').onclick = () => $('edit').close();
 $('name').onkeydown = (e) => { if (e.key === 'Enter') $('edit').close(); };
 $('edit').onclose = () => { save(open); open = -1; refresh(); };
 $('many').onchange = async (e) => {
   const files = [...e.target.files]; e.target.value = ''; if (!files.length) return;
-  const free = people.map((p, i) => p.img ? -1 : i).filter((i) => i >= 0); let added = 0, bad = 0; const extra = Math.max(0, files.length - free.length);
+  const free = people.map((p, i) => p.img ? -1 : i).filter((i) => i >= 0).sort((a, b) => !!people[a].blank - !!people[b].blank); let added = 0, bad = 0; const extra = Math.max(0, files.length - free.length);
   say('Fotos werden geladen …');
   for (const file of files.slice(0, free.length)) { try { const got = await readPhoto(file), i = free[added]; people[i] = { name: nameFrom(file), zoom: 1, cx: .5, cy: .5, ...got }; await save(i); added++; refresh(); } catch { bad++; } }
   say([`${added} ${added === 1 ? 'Foto' : 'Fotos'} hinzugefügt.`, bad && `${bad} nicht lesbar (nimm JPG oder PNG).`, extra && `${extra} hatten keinen Platz mehr.`].filter(Boolean).join(' '));
@@ -273,7 +281,7 @@ $('pdf').onclick = async () => {
 };
 $('reset').onclick = async () => {
   if (!confirm('Alle Fotos und Namen löschen? Das lässt sich nicht rückgängig machen.')) return;
-  people = people.map(() => ({ name: null, blob: null, zoom: 1, cx: .5, cy: .5, img: null })); await store((s) => { s.clear(); }).catch(() => {}); say('Alles gelöscht.'); refresh();
+  people = people.map(() => fresh()); await store((s) => { s.clear(); }).catch(() => {}); say('Alles gelöscht.'); refresh();
 };
 new ResizeObserver(refresh).observe($('sheet'));
 load().then(refresh);
