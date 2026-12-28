@@ -636,7 +636,7 @@ function boot() {
       if (echt) { tempoK += (dt - tempoK) * .04; if (++since > 90) { const f = tempoK > .0215 ? Math.max(.55, fluid - .1) : tempoK < .0175 && fluid < 1 ? Math.min(1, fluid + .05) : fluid; if (f !== fluid) { fluid = f; resize(); } since = 0; } } frames++; slow += dt > .024 ? 1 : 0; if (frames === 120) { if (!px && slow > 70 && ratio > 1) { ratio = Math.max(1, ratio - .4); resize(); } frames = slow = 0; }
     } else { engines(0, false); if (photo) frozen(dt); }
   }
-  const api = { bot: null, kamera: null, brennen: () => ignite(), knall: () => explode(), feuer: () => fire, get state() { return { photo, view, inside: !!dressed, real, fluid, era: ERAS[era].year, leap, cool, mode, car, run, foe, duel, track, world, flow, rains, info: gl.info.render }; } }; window.nightpass = api;
+  const api = { bot: null, kamera: null, brennen: () => ignite(), knall: () => explode(), feuer: () => fire, get state() { return { photo, view, inside: !!dressed, real, fluid, era: ERAS[era].year, leap, cool, mode, car, model, run, foe, duel, track, world, flow, rains, info: gl.info.render }; } }; window.nightpass = api;
   addEventListener('resize', resize); resize(); garage(); open(); for (const t of ['pointerdown', 'touchstart']) $('op').addEventListener(t, (e) => { if (e.cancelable) e.preventDefault(); e.stopPropagation(); skip(); }, { passive: false }); requestAnimationFrame(frame);
 }
 // Lichtkegel des Gegners auf der Strasse
