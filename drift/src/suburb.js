@@ -151,7 +151,7 @@ export function buildSuburb({ T, r, i0, n, W, board, any, tint, cell, pic, tube,
   }
 }
 
-// Tankstelle «Morrow» links der Strasse, aus einer 3D-Datei (tools/tank): man hält unter dem beleuchteten Dach neben der Zapfsäule, das repariert das Auto (rest in src/physics.js)
+// Tankstelle links der Strasse, aus einer 3D-Datei (tools/tank): man hält unter dem beleuchteten Dach neben der Zapfsäule, das repariert das Auto (rest in src/physics.js)
 const VORN = 15.55, MITTE = 31; // Abstand der vorderen Zapfinsel von der Strassenmitte, Mitte der Anlage in Metern ab Beginn des Abschnitts
 export const DACH = [MITTE - 1, -VORN - .4, 4.2]; // Mitte des Dachs [Meter im Abschnitt, quer, hoch]
 // plant(i, d): eine Pflanze des Ortes beim Knoten i, d Meter neben der Mitte (fehlt in der Stadt). wall: Höhe der Mauer unter dem Asphalt, wo das Gelände tiefer liegt
