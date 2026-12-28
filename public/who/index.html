@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1f4e5f">
+<title>Who?</title>
+<meta name="description" content="Mach dein eigenes Blatt für das Who?-Spielbrett: Fotos wählen, Namen schreiben, A4 drucken.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231f4e5f'/%3E%3Ctext x='16' y='24' font-family='Arial' font-size='23' font-weight='900' text-anchor='middle' fill='%23f4b93a'%3E?%3C/text%3E%3C/svg%3E">
+<style>
+:root{--board:#1f4e5f;--deep:#163a47;--ink:#12303b;--paper:#fff;--slide:#f4b93a;--flap:#d94f36;--mist:#e4edee;--line:#b9ccd0}
+*{box-sizing:border-box}
+body{margin:0;background:var(--mist);color:var(--ink);font:17px/1.5 ui-rounded,"SF Pro Rounded","Segoe UI",system-ui,sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:1080px;margin:0 auto;padding:28px 20px 60px;display:grid;gap:32px;grid-template-columns:minmax(0,340px) minmax(0,1fr);align-items:start}
+.side{position:sticky;top:28px}
+h1{font-size:72px;line-height:.95;letter-spacing:-.04em;margin:0 0 14px;font-weight:900;color:var(--board)}
+h1 span{color:var(--flap)}
+p{margin:0 0 18px;max-width:36em}
+button,.file{font:inherit;font-weight:700;border:0;border-radius:12px;padding:13px 18px;min-height:48px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;text-align:center}
+.main{background:var(--flap);color:#fff;width:100%;background:#c23f28}
+.main:hover{background:#a93420}
+.second{background:var(--board);color:#fff;width:100%}
+.second:hover{background:var(--deep)}
+.quiet{background:none;color:var(--ink);text-decoration:underline;text-underline-offset:3px;padding:10px 4px;font-weight:600}
+.stack{display:grid;gap:10px;margin-bottom:18px}
+input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+:focus-visible,input[type=file]:focus-visible+.file{outline:3px solid var(--slide);outline-offset:2px}
+#state{font-weight:600;min-height:1.5em;margin-bottom:12px}
+details{border-top:2px solid var(--line);padding:14px 0 0}
+summary{font-weight:700;cursor:pointer;padding:4px 0}
+ol{margin:8px 0 0;padding-left:1.3em}li{margin-bottom:6px}
+.board{background:var(--board);border-radius:16px;padding:clamp(10px,2.4vw,24px)}
+.sheet{position:relative;background:var(--paper);aspect-ratio:210/297}
+.sheet canvas{display:block;width:100%;height:100%}
+.sheet button{position:absolute;padding:0;min-height:0;background:none;border-radius:3px;box-shadow:0 0 0 0 var(--slide);transition:box-shadow .12s}
+.sheet button.blank{outline:1.5px dashed var(--line);outline-offset:-2px}
+.sheet button.blank:focus-visible{outline:3px solid var(--slide)}
+.row{display:flex;flex-wrap:wrap;justify-content:center;gap:0 20px}
+.sheet button:hover{box-shadow:0 0 0 3px var(--slide)}
+dialog{border:0;border-radius:18px;padding:22px;width:min(420px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;color:var(--ink)}
+dialog::backdrop{background:rgba(12,34,42,.6)}
+dialog h2{margin:0 0 14px;font-size:24px;line-height:1.2}
+#crop{display:block;margin:0 auto 12px;width:168px;height:280px;border-radius:8px;touch-action:none;background:var(--mist);outline:2px solid var(--line)}
+#crop.photo{cursor:grab}
+label{display:block;font-weight:700;margin-bottom:4px}
+input[type=text]{font:inherit;width:100%;padding:11px 12px;border:2px solid var(--line);border-radius:10px;margin-bottom:14px;color:inherit;background:#fff}
+input[type=range]{width:100%;height:32px;margin:0 0 8px;accent-color:var(--board)}
+[hidden]{display:none!important}
+@media(max-width:800px){main{grid-template-columns:minmax(0,1fr);padding-top:20px;gap:22px}.side{position:static}h1{font-size:60px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <div class="side">
+    <h1>Who<span>?</span></h1>
+    <p>Mach das Blatt für dein Spielbrett. Tippe auf eine Person, um Foto und Namen zu ändern. Wo kein Foto ist, bleibt die gezeichnete Figur oder der Platz bleibt leer.</p>
+    <div class="stack">
+      <div><input type="file" id="many" accept="image/*" multiple><label class="file second" for="many" style="margin:0">Mehrere Fotos hinzufügen</label></div>
+      <button class="main" id="pdf">A4-Blatt als PDF speichern</button>
+      <button class="quiet" id="empty"></button>
+    </div>
+    <div id="state" role="status"></div>
+    <details>
+      <summary>Richtig drucken</summary>
+      <ol>
+        <li>PDF auf A4 drucken, Grösse 100 % (nicht «An Seite anpassen»).</li>
+        <li>Die Linie in der Mitte nachmessen: Sie muss genau 10 cm lang sein.</li>
+        <li>Zweimal drucken, ein Blatt pro Spieler.</li>
+        <li>Das Blatt ganz lassen und von oben ins Brett schieben.</li>
+      </ol>
+    </details>
+    <details style="margin-top:14px">
+      <summary>Fotos und Speicher</summary>
+      <p style="margin:8px 0 0">Deine Fotos bleiben in diesem Browser und werden nirgends hochgeladen.</p>
+      <button class="quiet" id="reset">Alle Fotos und Namen löschen</button>
+    </details>
+  </div>
+  <div class="board"><div class="sheet" id="sheet"><canvas id="view" aria-hidden="true"></canvas></div></div>
+</main>
+
+<dialog id="edit" aria-labelledby="editTitle">
+  <h2 id="editTitle">Person</h2>
+  <canvas id="crop" width="504" height="840"></canvas>
+  <div id="zoomBox"><label for="zoom">Grösse (Foto zum Verschieben ziehen)</label><input type="range" id="zoom" min="-1" max="1" step="0.01"></div>
+  <label for="name">Name</label>
+  <input type="text" id="name" maxlength="14" autocomplete="off">
+  <div class="stack" style="margin-bottom:0">
+    <div><input type="file" id="one" accept="image/*"><label class="file second" for="one" style="margin:0" id="oneLabel">Foto wählen</label></div>
+    <button class="main" id="done">Fertig</button>
+    <div class="row"><button class="quiet" id="drawn">Gezeichnete Figur verwenden</button><button class="quiet" id="blank">Leer lassen</button></div>
+  </div>
+</dialog>
+
+<script>
+'use strict';
+// Masse in mm. Sie gehören zum gedruckten Spielbrett: hier nichts ändern, ohne das Brett zu ändern.
+const A4 = { w: 210, h: 297 };
+const FIELD = { x: 15.75, dx: 25.5, dy: 55, from: 8, w: 22, h: 42, label: 7 };       // 8 x 4, 1 mm Überstand rundum
+const STRIP = { x: 11.25, dx: 12.5, rows: [267, 231], w: 12.1, h: 25, label: 4.8 };  // 2 x 16
+const N = 32;
+
+// Name, Haut, Frisur, Haarfarbe, Extras: b Brille, h Hut, m Mütze, s Schnauz, v Vollbart, o Ohrringe, r rote Backen
+const FIGURES = [
+  ['Anna',0,'lang','blond','o'],['Bruno',1,'glatze','braun','s'],['Clara',2,'dutt','schwarz','b'],['David',0,'kurz','rot','v'],
+  ['Emma',1,'pony','braun','r'],['Felix',0,'locken','blond','b'],['Greta',0,'kurz','grau','bo'],['Hugo',3,'kurz','schwarz','h'],
+  ['Ida',3,'locken','schwarz','o'],['Jan',0,'seite','braun',''],['Kira',2,'lang','schwarz','m'],['Leo',1,'locken','braun','v'],
+  ['Mia',0,'zopf','rot','r'],['Noah',3,'glatze','schwarz','v'],['Olga',0,'dutt','grau','ro'],['Paul',0,'glatze','grau','bs'],
+  ['Queenie',1,'pony','rot','ho'],['Rico',2,'seite','schwarz','s'],['Sara',2,'zopf','braun','b'],['Tim',0,'kurz','blond','m'],
+  ['Uma',3,'dutt','braun','o'],['Viktor',1,'seite','grau','v'],['Wanda',0,'locken','rot','b'],['Xaver',0,'kurz','braun','hs'],
+  ['Yara',2,'lang','braun',''],['Zoe',1,'pony','schwarz','b'],['Alma',3,'zopf','schwarz','r'],['Ben',1,'kurz','schwarz',''],
+  ['Cem',2,'locken','schwarz','sb'],['Dora',0,'lang','grau','h'],['Emil',0,'seite','rot','br'],['Finn',1,'locken','blond','m']
+];
+const SKIN = ['#f6d2b5','#e6b48c','#c98d5f','#8a5a3c'];
+const HAIR = { schwarz:'#26211f', braun:'#6f4427', blond:'#e5b94e', rot:'#c2512b', grau:'#b9bdc0' };
+const BACK = ['#bfe0df','#f7dc9c','#f3c0b2','#cfd8ee'];
+const CLOTH = ['#1f4e5f','#c23f28','#f4b93a','#4d7c52','#6a4c7d'];
+
+const $ = (id) => document.getElementById(id);
+const fresh = (blank = false) => ({ name: blank ? '' : null, blob: null, zoom: 1, cx: .5, cy: .5, img: null, blank });
+let people = Array.from({ length: N }, () => fresh());
+const nameOf = (i) => people[i].name ?? FIGURES[i][0];
+
+// ---------- Zeichnen ----------
+function drawFigure(c, i, w, h) {
+  const [, skinNo, style, hairName, extra] = FIGURES[i], skin = SKIN[skinNo], hair = HAIR[hairName], has = (k) => extra.includes(k);
+  const s = w / 60, dark = '#2a2322';
+  const fill = (color, path) => { c.fillStyle = color; c.beginPath(); path(); c.fill(); };
+  const line = (color, width, path) => { c.strokeStyle = color; c.lineWidth = width; c.lineCap = c.lineJoin = 'round'; c.beginPath(); path(); c.stroke(); };
+  const oval = (x, y, rx, ry, a = 0, b = Math.PI * 2, turn = 0) => { c.moveTo(x + rx * Math.cos(a) * Math.cos(turn) - ry * Math.sin(a) * Math.sin(turn), y + rx * Math.cos(a) * Math.sin(turn) + ry * Math.sin(a) * Math.cos(turn)); c.ellipse(x, y, rx, ry, turn, a, b); };
+  c.save(); c.scale(s, s);
+  c.fillStyle = BACK[(i + (i >> 3)) % BACK.length]; c.fillRect(0, 0, 60, h / s + 1);
+  // Haare hinten
+  if (style === 'lang') fill(hair, () => c.roundRect(10, 24, 40, 53, [20, 20, 8, 8]));
+  if (style === 'pony') fill(hair, () => c.roundRect(11, 25, 38, 36, [19, 19, 7, 7]));
+  if (style === 'dutt') fill(hair, () => { oval(30, 20, 8.5, 8); oval(30, 41, 17, 18); });
+  if (style === 'zopf') fill(hair, () => { oval(30, 41, 17, 18); oval(9.5, 58, 5, 13, 0, 7, .2); oval(50.5, 58, 5, 13, 0, 7, -.2); });
+  if (style === 'locken') fill(hair, () => { for (let k = 0; k <= 10; k++) { const a = Math.PI * (.93 + 1.14 * k / 10); oval(30 + 16.5 * Math.cos(a), 43 + 19 * Math.sin(a), 6.8, 6.8); } });
+  // Schultern, Hals, Kopf
+  fill(CLOTH[(i * 3 + 1) % CLOTH.length], () => { c.moveTo(3, 101); c.bezierCurveTo(4, 80, 14, 75, 30, 75); c.bezierCurveTo(46, 75, 56, 80, 57, 101); });
+  fill(skin, () => { c.roundRect(24, 58, 12, 18, 3); oval(30, 76, 8, 5.5); });
+  c.globalAlpha = .13; fill('#000', () => oval(30, 62, 7, 4)); c.globalAlpha = 1;
+  fill(skin, () => { oval(14.8, 46, 3.2, 4.4); oval(45.2, 46, 3.2, 4.4); oval(30, 44, 15, 18.5); });
+  if (has('r')) { c.globalAlpha = .4; fill('#e2553d', () => { oval(20.5, 51, 3.3, 2.4); oval(39.5, 51, 3.3, 2.4); }); c.globalAlpha = 1; }
+  if (has('v')) { fill(hair, () => { c.moveTo(15, 46); c.bezierCurveTo(16, 70, 25, 68, 30, 68); c.bezierCurveTo(35, 68, 44, 70, 45, 46); c.bezierCurveTo(41, 53, 36, 51.5, 30, 51.5); c.bezierCurveTo(24, 51.5, 19, 53, 15, 46); }); }
+  // Gesicht
+  fill(dark, () => { oval(24, 43, 1.7, 2.1); oval(36, 43, 1.7, 2.1); });
+  line(hairName === 'grau' ? '#8d9296' : hairName === 'blond' ? '#a97d25' : hair, 1.5, () => { c.moveTo(20.5, 37.6); c.quadraticCurveTo(24, 35.8, 27, 37.4); c.moveTo(33, 37.4); c.quadraticCurveTo(36, 35.8, 39.5, 37.6); });
+  c.globalAlpha = .3; line('#5a2513', 1.4, () => { c.moveTo(30.4, 44.5); c.quadraticCurveTo(32.6, 49, 29.4, 49.2); }); c.globalAlpha = 1;
+  if (has('v')) fill('#f3ded6', () => { c.moveTo(25.5, 55); c.quadraticCurveTo(30, 59.6, 34.5, 55); });
+  else line('#8e2f22', 1.7, () => { c.moveTo(25, 55); c.quadraticCurveTo(30, 58.8, 35, 55); });
+  if (has('s')) fill(hair, () => { c.moveTo(30, 50.6); c.bezierCurveTo(35, 49.4, 38, 51.5, 40, 54.4); c.bezierCurveTo(36, 55, 32, 54.4, 30, 52.8); c.bezierCurveTo(28, 54.4, 24, 55, 20, 54.4); c.bezierCurveTo(22, 51.5, 25, 49.4, 30, 50.6); });
+  // Haare vorne
+  if (style === 'kurz') fill(hair, () => { c.moveTo(14, 42); c.bezierCurveTo(11, 18, 49, 18, 46, 42); c.bezierCurveTo(44, 34, 41, 32, 30, 32); c.bezierCurveTo(19, 32, 16, 34, 14, 42); });
+  if (style === 'seite') fill(hair, () => { c.moveTo(14, 42); c.bezierCurveTo(9, 17, 50, 16, 46, 42); c.bezierCurveTo(45, 35, 42, 32, 38, 29); c.bezierCurveTo(32, 35, 20, 35, 16, 34); });
+  if (style === 'pony') fill(hair, () => { c.moveTo(13, 46); c.bezierCurveTo(9, 18, 51, 18, 47, 46); c.lineTo(44, 35.4); c.lineTo(16, 35.4); });
+  if (style === 'lang' || style === 'dutt' || style === 'zopf') fill(hair, () => { c.moveTo(13.5, 45); c.bezierCurveTo(9, 18, 51, 18, 46.5, 45); c.bezierCurveTo(44, 34, 35, 33, 30, 27); c.bezierCurveTo(25, 33, 16, 34, 13.5, 45); });
+  if (style === 'locken') fill(hair, () => { for (const [x, y] of [[18, 31], [24.5, 28], [31, 27.4], [37.5, 28.6], [42.5, 32]]) oval(x, y, 5, 4.6); });
+  if (style === 'glatze') { fill(hair, () => { oval(14.6, 39, 2.3, 5.2); oval(45.4, 39, 2.3, 5.2); }); c.globalAlpha = .35; fill('#fff', () => oval(25, 30.5, 4.6, 1.7, 0, 7, -.35)); c.globalAlpha = 1; }
+  // Extras
+  if (has('b')) { c.globalAlpha = .28; fill('#fff', () => { oval(23.6, 43.2, 5.3, 5.3); oval(36.4, 43.2, 5.3, 5.3); }); c.globalAlpha = 1; line('#1b2b33', 1.5, () => { oval(23.6, 43.2, 5.3, 5.3); oval(36.4, 43.2, 5.3, 5.3); c.moveTo(28.9, 42.6); c.lineTo(31.1, 42.6); c.moveTo(18.3, 42.4); c.lineTo(15, 41.6); c.moveTo(41.7, 42.4); c.lineTo(45, 41.6); }); }
+  if (has('o')) fill('#f4b93a', () => { oval(14, 53, 2, 2.4); oval(46, 53, 2, 2.4); });
+  if (has('h')) { fill('#7b4a2a', () => { c.roundRect(17, 14, 26, 19, [9, 9, 0, 0]); oval(30, 32.4, 23, 3.6); }); fill('#c23f28', () => c.rect(17, 26.4, 26, 3.6)); }
+  if (has('m')) { fill('#c23f28', () => { c.moveTo(13, 33); c.bezierCurveTo(12, 13, 48, 13, 47, 33); }); fill('#fff', () => { c.roundRect(11.5, 29, 37, 6, 3); oval(30, 16.5, 4, 4); }); }
+  c.restore();
+}
+function drawPhoto(c, p, w, h) { // Zoom 1 füllt die Fläche genau, darunter bleibt rundherum Weiss
+  const k = Math.max(w / p.img.width, h / p.img.height) * p.zoom, iw = p.img.width * k, ih = p.img.height * k;
+  c.fillStyle = '#fff'; c.fillRect(0, 0, w, h);
+  c.drawImage(p.img, -(iw - w) * p.cx, -(ih - h) * p.cy, iw, ih);
+}
+function drawPerson(c, i, x, y, w, h, label) {
+  const p = people[i];
+  c.save(); c.translate(x, y); c.beginPath(); c.rect(0, 0, w, h); c.clip();
+  if (p.img) drawPhoto(c, p, w, h - label); else if (!p.blank) drawFigure(c, i, w, h - label);
+  c.fillStyle = '#fff'; c.fillRect(0, h - label, w, label);
+  let size = label * .62; const room = w * .9, text = nameOf(i), font = () => { c.font = `700 ${size}px "Segoe UI",system-ui,Arial,sans-serif`; };
+  font(); const wide = c.measureText(text).width; if (wide > room) { size *= room / wide; font(); }
+  c.fillStyle = '#12303b'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, w / 2, h - label * .56);
+  c.restore();
+}
+const fieldBox = (i) => ({ x: FIELD.x + FIELD.dx * (i % 8) - FIELD.w / 2, y: A4.h - (3 - (i >> 3)) * FIELD.dy - FIELD.from - FIELD.h });
+function drawSheet(canvas, width) {
+  const k = width / A4.w; canvas.width = Math.round(width); canvas.height = Math.round(A4.h * k);
+  const c = canvas.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, canvas.width, canvas.height); c.imageSmoothingQuality = 'high';
+  for (let i = 0; i < N; i++) {
+    const f = fieldBox(i); drawPerson(c, i, f.x * k, f.y * k, FIELD.w * k, FIELD.h * k, FIELD.label * k);
+    drawPerson(c, i, (STRIP.x + STRIP.dx * (i % 16) - STRIP.w / 2) * k, (A4.h - STRIP.rows[i >> 4] - STRIP.h) * k, STRIP.w * k, STRIP.h * k, STRIP.label * k);
+  }
+  // Kontroll-Linie: 100 mm, im Brett vom Rahmen verdeckt
+  const y = (A4.h - 221) * k; c.strokeStyle = c.fillStyle = '#5c7780'; c.lineWidth = .25 * k; c.beginPath();
+  c.moveTo(55 * k, y); c.lineTo(155 * k, y); for (const x of [55, 155]) { c.moveTo(x * k, y - 1.5 * k); c.lineTo(x * k, y + 1.5 * k); } c.stroke();
+  c.font = `600 ${2.6 * k}px "Segoe UI",system-ui,Arial,sans-serif`; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.fillText('Diese Linie muss 10 cm lang sein', 105 * k, y - 1.4 * k);
+}
+const allBlank = () => people.every((p) => p.img || p.blank);
+let queued = false;
+function refresh() { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; drawSheet($('view'), $('sheet').clientWidth * Math.min(devicePixelRatio || 1, 3)); document.querySelectorAll('#sheet button').forEach((b, i) => { const leer = !!people[i].blank && !people[i].img; b.classList.toggle('blank', leer); b.setAttribute('aria-label', `${nameOf(i) || (leer ? 'Leerer Platz' : 'Ohne Namen')} bearbeiten`); }); $('empty').hidden = people.every((p) => p.img); $('empty').textContent = allBlank() ? 'Gezeichnete Figuren zurückholen' : 'Alle ohne Foto leer lassen'; }); }
+
+// ---------- PDF: eine A4-Seite mit einem Bild in 300 dpi ----------
+async function makePdf() {
+  const canvas = document.createElement('canvas'); drawSheet(canvas, 2480);
+  const blob = await new Promise((ok) => canvas.toBlob(ok, 'image/jpeg', .93)); if (!blob) throw new Error('Bild leer');
+  const jpg = new Uint8Array(await blob.arrayBuffer()), W = 595.276, H = 841.89, parts = [], offsets = []; let size = 0;
+  const add = (d) => { const b = typeof d === 'string' ? Uint8Array.from(d, (ch) => ch.charCodeAt(0)) : d; parts.push(b); size += b.length; };
+  const obj = (n, d) => { offsets[n] = size; add(`${n} 0 obj\n${d}\nendobj\n`); };
+  const draw = `q ${W} 0 0 ${H} 0 0 cm /I Do Q`;
+  add('%PDF-1.4\n');
+  obj(1, '<</Type/Catalog/Pages 2 0 R/ViewerPreferences<</PrintScaling/None>>>>'); obj(2, '<</Type/Pages/Kids[3 0 R]/Count 1>>');
+  obj(3, `<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${W} ${H}]/Resources<</XObject<</I 5 0 R>>>>/Contents 4 0 R>>`);
+  obj(4, `<</Length ${draw.length}>>\nstream\n${draw}\nendstream`);
+  offsets[5] = size; add(`5 0 obj\n<</Type/XObject/Subtype/Image/Width ${canvas.width}/Height ${canvas.height}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${jpg.length}>>\nstream\n`); add(jpg); add('\nendstream\nendobj\n');
+  const start = size; add('xref\n0 6\n0000000000 65535 f \n' + offsets.slice(1).map((o) => String(o).padStart(10, '0') + ' 00000 n \n').join('') + `trailer\n<</Size 6/Root 1 0 R>>\nstartxref\n${start}\n%%EOF`);
+  return new Blob(parts, { type: 'application/pdf' });
+}
+
+// ---------- Speicher im Browser ----------
+const db = new Promise((ok, no) => { const r = indexedDB.open('who', 1); r.onupgradeneeded = () => r.result.createObjectStore('people'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+db.catch(() => {});
+async function store(run) { const d = await db; return new Promise((ok, no) => { const t = d.transaction('people', 'readwrite'), r = run(t.objectStore('people')); t.oncomplete = () => ok(r && r.result); t.onerror = t.onabort = () => no(t.error); }); }
+const save = (i) => { const { img, ...rest } = people[i]; return store((s) => s.put(rest, i)).catch(() => say('Konnte nicht gespeichert werden. Das PDF geht trotzdem.')); };
+async function load() {
+  try { const rows = await store((s) => s.getAll()), keys = await store((s) => s.getAllKeys());
+    await Promise.all(keys.map(async (i, k) => { if (i >= N) return; const p = { ...people[i], ...rows[k] }; if (p.blob) p.img = await createImageBitmap(p.blob).catch(() => null); people[i] = p; }));
+  } catch { say('Dieser Browser speichert nichts. Speichere das PDF, bevor du die Seite schliesst.'); }
+}
+async function readPhoto(file) { // verkleinern, damit 32 Fotos leicht bleiben
+  const src = await createImageBitmap(file, { imageOrientation: 'from-image' }), k = Math.min(1, 1000 / Math.max(src.width, src.height));
+  const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(src.width * k)); c.height = Math.max(1, Math.round(src.height * k));
+  const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.imageSmoothingQuality = 'high'; x.drawImage(src, 0, 0, c.width, c.height); src.close();
+  const blob = await new Promise((ok) => c.toBlob(ok, 'image/jpeg', .88)); return { blob, img: await createImageBitmap(blob) };
+}
+const nameFrom = (file) => { const n = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim(); return n && !/\d/.test(n) && n.length <= 14 ? n : ''; };
+const say = (t) => { $('state').textContent = t; };
+
+// ---------- Bedienung ----------
+let open = -1;
+for (let i = 0; i < N; i++) {
+  const b = document.createElement('button'), f = fieldBox(i); b.type = 'button';
+  b.style.cssText = `left:${f.x / A4.w * 100}%;top:${f.y / A4.h * 100}%;width:${FIELD.w / A4.w * 100}%;height:${FIELD.h / A4.h * 100}%`;
+  b.onclick = () => { open = i; $('name').value = nameOf(i); showCrop(); $('edit').showModal(); }; $('sheet').append(b);
+}
+function showCrop() {
+  const p = people[open], c = $('crop').getContext('2d'); $('crop').classList.toggle('photo', !!p.img); $('zoomBox').hidden = !p.img; $('drawn').hidden = !p.img && !p.blank; $('blank').hidden = p.blank && !p.img; $('zoom').value = Math.log(p.zoom) / Math.log(p.zoom < 1 ? 5 : 4);
+  $('editTitle').textContent = `Person ${open + 1}${p.blank && !p.img ? ' (leer)' : ''}`; $('oneLabel').textContent = p.img ? 'Anderes Foto wählen' : 'Foto wählen';
+  c.setTransform(1, 0, 0, 1, 0, 0); if (p.img) drawPhoto(c, p, 504, 840); else if (p.blank) { c.fillStyle = '#fff'; c.fillRect(0, 0, 504, 840); } else drawFigure(c, open, 504, 840);
+}
+$('name').oninput = () => { people[open].name = $('name').value.trim(); };
+$('zoom').oninput = () => { const v = +$('zoom').value; people[open].zoom = (v < 0 ? 5 : 4) ** v; showCrop(); }; // Mitte füllt genau, links bis 1/5, rechts bis 4-fach
+let drag = null;
+$('crop').onpointerdown = (e) => { if (people[open].img) { drag = [e.clientX, e.clientY]; $('crop').setPointerCapture(e.pointerId); } };
+$('crop').onpointermove = (e) => {
+  if (!drag) return; const p = people[open], r = $('crop').getBoundingClientRect(), k = Math.max(r.width / p.img.width, r.height / p.img.height) * p.zoom;
+  const free = [p.img.width * k - r.width, p.img.height * k - r.height], hold = (v) => Math.min(1, Math.max(0, v));
+  if (Math.abs(free[0]) > .5) p.cx = hold(p.cx - (e.clientX - drag[0]) / free[0]); if (Math.abs(free[1]) > .5) p.cy = hold(p.cy - (e.clientY - drag[1]) / free[1]);
+  drag = [e.clientX, e.clientY]; showCrop();
+};
+$('crop').onpointerup = $('crop').onpointercancel = () => { drag = null; };
+$('one').onchange = async (e) => {
+  const file = e.target.files[0], i = open; e.target.value = ''; if (!file) return;
+  try { Object.assign(people[i], await readPhoto(file), { zoom: 1, cx: .5, cy: .5, blank: false }); if (!people[i].name) { people[i].name = nameFrom(file); if (open === i) $('name').value = people[i].name; } if (open === i) showCrop(); save(i); refresh(); }
+  catch { $('editTitle').textContent = 'Dieses Bild geht nicht. Nimm JPG oder PNG.'; }
+};
+$('drawn').onclick = () => { people[open] = fresh(); $('name').value = nameOf(open); showCrop(); };
+$('blank').onclick = () => { people[open] = fresh(true); $('name').value = ''; showCrop(); };
+$('empty').onclick = async () => { const blank = !allBlank(); await Promise.all(people.map((p, i) => { if (p.img || !!p.blank === blank) return; people[i] = fresh(blank); return save(i); })); refresh(); };
+$('done').onclick = () => $('edit').close();
+$('name').onkeydown = (e) => { if (e.key === 'Enter') $('edit').close(); };
+$('edit').onclose = () => { save(open); open = -1; refresh(); };
+$('many').onchange = async (e) => {
+  const files = [...e.target.files]; e.target.value = ''; if (!files.length) return;
+  const free = people.map((p, i) => p.img ? -1 : i).filter((i) => i >= 0).sort((a, b) => !!people[a].blank - !!people[b].blank); let added = 0, bad = 0; const extra = Math.max(0, files.length - free.length);
+  say('Fotos werden geladen …');
+  for (const file of files.slice(0, free.length)) { try { const got = await readPhoto(file), i = free[added]; people[i] = { name: nameFrom(file), zoom: 1, cx: .5, cy: .5, ...got }; await save(i); added++; refresh(); } catch { bad++; } }
+  say([`${added} ${added === 1 ? 'Foto' : 'Fotos'} hinzugefügt.`, bad && `${bad} nicht lesbar (nimm JPG oder PNG).`, extra && `${extra} hatten keinen Platz mehr.`].filter(Boolean).join(' '));
+};
+$('pdf').onclick = async () => {
+  $('pdf').disabled = true; say('PDF wird erstellt …');
+  try { const url = URL.createObjectURL(await makePdf()), a = document.createElement('a'); a.href = url; a.download = 'who-blatt-a4.pdf'; a.click(); setTimeout(() => URL.revokeObjectURL(url), 60000); say('PDF gespeichert. Drucke es mit 100 % Grösse.'); }
+  catch { say('Das PDF konnte nicht erstellt werden. Lade die Seite neu und versuche es nochmals.'); }
+  $('pdf').disabled = false;
+};
+$('reset').onclick = async () => {
+  if (!confirm('Alle Fotos und Namen löschen? Das lässt sich nicht rückgängig machen.')) return;
+  people = people.map(() => fresh()); await store((s) => { s.clear(); }).catch(() => {}); say('Alles gelöscht.'); refresh();
+};
+new ResizeObserver(refresh).observe($('sheet'));
+load().then(refresh);
+</script>
+</body>
+</html>
