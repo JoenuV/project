@@ -1,0 +1,33 @@
+// Form der Tankstelle: a entlang der Strasse, d nach hinten (0 = Vorderkante der vorderen Zapfinsel), h hoch. Drei Teile: hell (unter dem Dach, nachts beleuchtet), aussen, schild
+import {readFileSync,writeFileSync} from 'node:fs';import {deflateRawSync} from 'node:zlib';
+const G=JSON.parse(readFileSync('regionen.json')),out={};let T;const teil=(n)=>{T=out[n]=[]};
+const uv=(n,u,v)=>{const [x,y,w,h]=G.reg[n];return[(x+.5+u*(w-1))/G.W,1-(y+.5+(1-v)*(h-1))/G.H]};
+const q=(P,n,[u0,v0,u1,v1]=[0,0,1,1],s=1)=>{const U=[uv(n,u0,v0),uv(n,u1,v0),uv(n,u1,v1),uv(n,u0,v1)];for(const k of[0,1,2,0,2,3])T.push([...P[k],...U[k],s])};
+const vorn=(a0,a1,h0,h1,d,n,c,s=1)=>q([[a0,d,h0],[a1,d,h0],[a1,d,h1],[a0,d,h1]],n,c,s),hinten=(a0,a1,h0,h1,d,n,c,s=.75)=>q([[a1,d,h0],[a0,d,h0],[a0,d,h1],[a1,d,h1]],n,c,s);
+const rechts=(a,d0,d1,h0,h1,n,c,s=.8)=>q([[a,d0,h0],[a,d1,h0],[a,d1,h1],[a,d0,h1]],n,c,s),links=(a,d0,d1,h0,h1,n,c,s=.8)=>q([[a,d1,h0],[a,d0,h0],[a,d0,h1],[a,d1,h1]],n,c,s),flach=(a0,a1,d0,d1,h,n,c,s=1)=>q([[a0,d0,h],[a1,d0,h],[a1,d1,h],[a0,d1,h]],n,c,s);
+const kiste=(a0,a1,d0,d1,h0,h1,n,c,s=1,top=n,ct=c)=>{vorn(a0,a1,h0,h1,d0,n,c,s);hinten(a0,a1,h0,h1,d1,n,c,.75*s);rechts(a1,d0,d1,h0,h1,n,c,.8*s);links(a0,d0,d1,h0,h1,n,c,.8*s);flach(a0,a1,d0,d1,h1,top,ct,s)};
+const rund=(a,d,r,h0,h1,n,N,top)=>{for(let i=0;i<N;i++){const p=(k)=>{const t=k/N*6.28318;return[a+Math.sin(t)*r,d-Math.cos(t)*r]},A=p(i),B=p(i+1);q([[...A,h0],[...B,h0],[...B,h1],[...A,h1]],n,[i/N,0,(i+1)/N,1],.72+.28*Math.cos((i+.5)/N*6.28318)*.8);if(top&&i%2===0){const C=p(i+2);q([[a,d,h1],[...A,h1],[...B,h1],[...C,h1]],top,undefined,.9)}}};
+const seil=(P,r)=>{for(let i=0;i<P.length-1;i++){const A=P[i],B=P[i+1];for(const [x,y,z] of [[r,0,r],[0,r,0]])q([[A[0]-x,A[1]-y,A[2]-z],[B[0]-x,B[1]-y,B[2]-z],[B[0]+x,B[1]+y,B[2]+z],[A[0]+x,A[1]+y,A[2]+z]],'schwarz')}};
+// ---- unter dem Dach
+teil('tankhell');
+const lx=(a)=>(a+6.9)/16.8,lh=(h)=>h/4.8;vorn(-6.5,9.5,0,3.26,7.61,'laden',[lx(-6.5),0,lx(9.5),lh(3.26)]);kiste(-6.35,9.35,7.41,7.62,3.26,4.02,'laden',[lx(-6.35),lh(3.26),lx(9.35),lh(4.02)]);vorn(-6.5,9.5,4.02,4.17,7.61,'laden',[lx(-6.5),lh(4.02),lx(9.5),lh(4.17)]);
+kiste(-7.3,10.3,6.95,7.7,0,.18,'insel',[.1,.1,.9,.4],.95);
+vorn(7.42,8.27,.18,2.22,6.82,'automat');rechts(8.27,6.82,7.6,.18,2.22,'automat_s');links(7.42,6.82,7.6,.18,2.22,'automat_s');flach(7.42,8.27,6.82,7.6,2.22,'automat_s',[.3,.3,.6,.4]);
+for(const x of [-4.6,1.6])for(const [d,vo] of [[0,1],[3,0]]){kiste(x-1.22,x+1.23,d,d+1.62,0,.29,'insel',[.05,.05,.95,.3],1,'insel',[0,0,1,1]);const D=d+.49,E=D+.64,m=(v)=>(v+.62)/1.24,y=(h)=>(h-.28)/2.08;
+ for(const [w,h0,h1] of [[.445,.29,1.40],[.54,1.37,2.21],[.575,2.21,2.34]]){const z=w>.5?.02:0;vorn(x-w,x+w,h0,h1,D-z,'saeule',[m(-w),y(h0),m(w),y(h1)]);hinten(x-w,x+w,h0,h1,E+z,'saeule_h',[m(-w),y(h0),m(w),y(h1)]);rechts(x+w,D-z,E+z,h0,h1,'saeule_s',[.11,y(h0),.89,y(h1)]);links(x-w,D-z,E+z,h0,h1,'saeule_s',[.89,y(h0),.11,y(h1)]);flach(x-w,x+w,D-z,E+z,h1,h1>2.3?'saeule_s':'schwarz',h1>2.3?[.3,.96,.7,.99]:undefined,.9)}
+ for(const g of [-1,1]){kiste(Math.min(x+g*.54,x+g*.63),Math.max(x+g*.54,x+g*.63),D+.2,D+.42,1.28,1.72,'schwarz');seil([[x+g*.60,D+.32,1.55],[x+g*.74,D+.24,2.05],[x+g*.92,D+.2,1.75],[x+g*.98,D+.18,1.0],[x+g*.90,D+.18,.42],[x+g*.72,D+.2,.40],[x+g*.60,D+.25,.95]],.022);rund(x+g*1.02,d+.22,.07,.28,1.27,'streifen',6,'streifen')}}
+for(const x of [-6,3.8])for(const d of [.36,4.16]){kiste(x-.14,x+.14,d-.14,d+.14,.2,4.45,'pfosten',[.30,.05,.70,.93]);kiste(x-.32,x+.32,d-.32,d+.32,0,.24,'insel',[.2,.2,.6,.4])}
+flach(-8.0,5.8,-.79,5.36,4.46,'decke',[0,1,1,0]);flach(-8.0,5.8,-4.55,-.79,4.46,'decke',[0,.81,1,.19]);for(const x of [5.4,-7.8])rund(x,4.16,.27,.03,1,'tonne',8,'schwarz');for(const x of [5.52,-7.71])kiste(x-.05,x+.05,5.5,5.6,0,4.6,'rost');
+// ---- aussen
+teil('tankaussen');
+rechts(9.5,7.61,15.7,0,4.17,'rechts',[.04,0,.955,.869]);links(-6.5,7.61,15.7,0,4.17,'links',[.045,0,.96,.869]);hinten(-6.5,9.5,0,4.17,15.7,'hinten',[.024,0,.976,.869]);
+vorn(-6.85,9.85,4.15,4.75,7.3,'laden',[lx(-6.85),lh(4.17),lx(9.85),lh(4.74)]);hinten(-6.85,9.85,4.15,4.75,16.0,'hinten',[.01,.87,.99,.985]);rechts(9.85,7.3,16,4.15,4.75,'rechts',[.04,.88,.95,.985]);links(-6.85,7.3,16,4.15,4.75,'links',[.04,.88,.95,.985]);flach(-6.85,9.85,7.3,16,4.62,'dach',[.003,.005,.997,.995]);flach(-6.85,9.85,7.3,7.62,4.15,'insel',[.1,.1,.9,.2],.5);
+for(const [a,d] of [[-3.9,11.91],[6,12.61]]){const u=lx(a),v=(d-6.16-1.1)/8.85;kiste(a,a+1.8,d,d+1.5,4.6,5.35,'klima',[.03,.05,.97,.88],1,'dach',[u,v,u+1.8/16.8,v+1.5/8.85])}
+const F=-4.6,B=5.48,o0=4.4,o1=5.08;T=out.tankhell;vorn(-8.12,5.92,o0,o1,F,'blende');hinten(-8.12,5.92,o0,o1,B,'blende',undefined,.8);rechts(5.92,F,B,o0,o1,'blende_s',undefined,.9);links(-8.12,F,B,o0,o1,'blende_s',undefined,.9);T=out.tankaussen;flach(-8.1,5.9,F,B,5.02,'dach',[.36,.3,.66,.75]);
+{const c=[.02,.12,.98,.95];vorn(10.45,12.27,.12,1.34,12.11,'container',c);rechts(12.27,12.11,14.17,.12,1.34,'container_s',c);links(10.45,12.11,14.17,.12,1.34,'container_s',c);hinten(10.45,12.27,.12,1.34,14.17,'container_s',c);kiste(10.39,12.32,12.05,14.2,1.32,1.46,'schwarz')}
+// ---- Schild, eigene Mitte
+teil('tankschild');const su=(a)=>(a+1.85)/3.7,sv=(h)=>h/8.1;for(const [w,h0,h1,t] of [[1.825,6.34,8.06,.21],[1.57,4.77,6.19,.18],[1.4,4.38,4.79,.1]]){const c=[su(-w),sv(h0),su(w),sv(h1)];vorn(-w,w,h0,h1,-t,'schild',c);hinten(-w,w,h0,h1,t,'schild',c,1);rechts(w,-t,t,h0,h1,'blende_s');links(-w,-t,t,h0,h1,'blende_s');flach(-w,w,-t,t,h1,'blende_s')}
+for(const x of [-.62,.62])kiste(x-.1,x+.1,-.12,.12,.2,6.4,'rost');kiste(-.7,.7,-.5,.5,0,.41,'insel',[.1,.1,.9,.4],1,'insel',[0,0,1,1]);
+const kopf={},alle=[];let at=0;for(const [n,b] of Object.entries(out)){const L=[0,1,2].map(k=>[Math.min(...b.map(v=>v[k])),Math.max(...b.map(v=>v[k]))]);kopf[n]=[at,b.length,+(L[0][1]-L[0][0]).toFixed(2),+L[1][0].toFixed(2),+L[1][1].toFixed(2),+L[2][1].toFixed(2)];at+=b.length;alle.push(...b);console.log(n,b.length/3,'Dreiecke',L.map(v=>v.map(q=>q.toFixed(2)).join('..')).join(' | '))}
+const n=alle.length,P=new Int16Array(n*3),U=new Uint16Array(n*2),C=new Uint8Array(n);alle.forEach((v,i)=>{for(let k=0;k<3;k++)P[k*n+i]=Math.round(v[k]*1000);U[i]=Math.round(v[3]*65535);U[n+i]=Math.round(v[4]*65535);C[i]=Math.round(Math.min(1.25,Math.max(.5,v[5]))*200)});
+kopf.boden=(()=>{const [x,y,w,h]=G.reg.boden;return[x+1,y+1,w-2,h-2].map((v,k)=>v/(k%2?G.H:G.W))})();const K=Buffer.from(JSON.stringify(kopf)),pad=(4-(K.length%4))%4,raw=Buffer.concat([Buffer.from(new Uint32Array([n,K.length+pad]).buffer),K,Buffer.alloc(pad,32),Buffer.from(P.buffer),Buffer.from(U.buffer),Buffer.from(C.buffer)]);const z=deflateRawSync(raw,{level:9});writeFileSync('tank.bin',z);console.log(n/3,'Dreiecke',z.length>>10,'KB');

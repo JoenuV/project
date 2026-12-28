@@ -1,14 +1,17 @@
 import * as THREE from 'three';
 import { inflateSync } from 'three/addons/libs/fflate.module.js';
 // Häuser aus echten 3D-Dateien (cars/README.md, Umwandler tools/haus). Formen: a entlang der Strasse, d nach hinten, h hoch; ein Bild für alle, was hell ist, leuchtet nachts
-let form, bild, raw, kopf, at, num; export const load = (f, b) => { form = f; bild = b; }; // die Dateien reicht housefile.js herein, so laufen die Tests ohne sie
-function open() { if (raw) return; raw = inflateSync(form); const v = new DataView(raw.buffer, raw.byteOffset), l = v.getUint32(4, true); num = v.getUint32(0, true); kopf = JSON.parse(new TextDecoder().decode(raw.subarray(8, 8 + l))); at = 8 + l; }
-export function houseTex() { const c = document.createElement('canvas'), t = new THREE.CanvasTexture(c), im = new Image(); c.width = c.height = 4; c.getContext('2d').fillRect(0, 0, 4, 4); t.anisotropy = 8; im.onload = () => { t.dispose(); c.width = im.width; c.height = im.height; c.getContext('2d').drawImage(im, 0, 0); t.needsUpdate = true; }; im.src = bild; return t; }
+// die Dateien reicht housefile.js herein, so laufen die Tests ohne sie: Häuser (haus) und Tankstelle (tank)
+const SETS = { haus: {}, tank: {} }, setOf = (n) => (n.startsWith('tank') ? 'tank' : 'haus');
+export const load = (f, b, set = 'haus') => { Object.assign(SETS[set], { form: f, bild: b, raw: null }); };
+function open(set) { const o = SETS[set]; if (o.raw) return o; o.raw = inflateSync(o.form); const v = new DataView(o.raw.buffer, o.raw.byteOffset), l = v.getUint32(4, true); o.num = v.getUint32(0, true); o.kopf = JSON.parse(new TextDecoder().decode(o.raw.subarray(8, 8 + l))); o.at = 8 + l; return o; }
+export function houseTex(set = 'haus') { const c = document.createElement('canvas'), t = new THREE.CanvasTexture(c), im = new Image(); c.width = c.height = 4; c.getContext('2d').fillRect(0, 0, 4, 4); t.anisotropy = 8; im.onload = () => { t.dispose(); c.width = im.width; c.height = im.height; c.getContext('2d').drawImage(im, 0, 0); t.needsUpdate = true; }; im.src = SETS[set].bild; return t; }
+export const boden = () => open('tank').kopf.boden; // Asphalt der Tankstelle im Bild [x, y, Breite, Höhe], 0..1
 // Breite, wie weit etwas vorsteht, Tiefe, Höhe
-export const size = (n) => { open(); const [, , w, f, d, h] = kopf[n]; return { w, f, d, h }; };
+export const size = (n) => { const { kopf } = open(setOf(n)); const [, , w, f, d, h] = kopf[n]; return { w, f, d, h }; };
 // Stellt ein Haus in den Puffer B. o: Mitte der Vorderseite am Boden, (x, z): Richtung nach rechts, von der Strasse aus gesehen; k: Massstab, col: Farbton
 export function put(B, n, o, x, z, k = 1, col = [1, 1, 1], ky = k) {
-  open(); const [from, len] = kopf[n], q = (n === 'torii' ? 1 / 20000 : 1 / 1000), i16 = (i) => ((raw[at + i * 2] | raw[at + i * 2 + 1] << 8) << 16 >> 16) * q, U = at + num * 6, C = at + num * 10, u16 = (i) => (raw[U + i * 2] | raw[U + i * 2 + 1] << 8) / 65535, s = B.p.length / 3;
+  const { raw, kopf, at, num } = open(setOf(n)), [from, len] = kopf[n], q = (n === 'torii' ? 1 / 20000 : 1 / 1000), i16 = (i) => ((raw[at + i * 2] | raw[at + i * 2 + 1] << 8) << 16 >> 16) * q, U = at + num * 6, C = at + num * 10, u16 = (i) => (raw[U + i * 2] | raw[U + i * 2 + 1] << 8) / 65535, s = B.p.length / 3;
   for (let i = from; i < from + len; i++) { const a = i16(i) * k, d = i16(num + i) * k, c = raw[C + i] / 200; B.p.push(o[0] + x * a + z * d, o[1] + i16(num * 2 + i) * ky, o[2] + z * a - x * d); B.u.push(u16(i), u16(num + i)); B.c.push(col[0] * c, col[1] * c, col[2] * c); B.i.push(s + i - from); }
 }
 // Haus an der Strasse: zwischen Knoten i und j, g = Seite, D = Abstand der Vorderseite von der Mitte. Gerade Häuser in Kurven rücken so weit zurück, dass keine Ecke auf das Trottoir ragt

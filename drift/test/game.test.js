@@ -26,6 +26,7 @@ import { load, size } from '../src/houses.js';
 import { buildCity, WALK } from '../src/city.js';
 import { buildSuburb, PATH } from '../src/suburb.js';
 load(readFileSync(new URL('../src/cars/haus.bin', import.meta.url)), ''); // Formen der Häuser
+load(readFileSync(new URL('../src/cars/tank.bin', import.meta.url)), '', 'tank');
 
 export function play(seed, spec, wet, input = makeBot(), max = 400) {
   const track = new Track(seed), c = newCar(track, spec, wet), run = newRun(wet);
@@ -519,3 +520,11 @@ test('Häuser aus 3D-Dateien: Stadt und Vorstadt lückenlos bebaut, nichts ragt 
       for (let v = 0; v < haus.p.length; v += 3) { const [x, y, z] = haus.p.slice(v, v + 3); let b = null, best = 1e9; for (let i = i0 - 12; i < i0 + 42; i++) { const q = T.node(i), e = (q.x - x) ** 2 + (q.z - z) ** 2; if (e < best) { best = e; b = q; } } if (y - b.y < 2.7) assert.ok(Math.sqrt(best) > HALF_W + .55, place + ' ' + seed + ' Abschnitt ' + k + ': ' + Math.sqrt(best).toFixed(2)); } } }
   console.log('Häuser je 60 m: Dreiecke', low, 'bis', most); assert.ok(low > 200 && most < 5200); assert.ok(size('binbows').w > 15 && WALK > PATH);
 }));
+test('Tankstelle aus der 3D-Datei: nichts steht auf der Strasse oder dort, wo das Auto hält', () => {
+  const buf = () => ({ p: [], u: [], c: [], i: [], quad(a, b, c, d) { this.p.push(...a, ...b, ...c, ...d); } }), pt = (n, d, h) => [n.x + Math.cos(n.a) * d, n.y + h, n.z + Math.sin(n.a) * d], no = () => {}, uv = () => [0, 0, 1, 0, 1, 1, 0, 1]; let seen = 0, near = 99;
+  for (let seed = 1; seed < 40; seed++) { const T = new Track(seed, false, 'vorort'); let k = 2; while (T.scene(k) !== 'tank') k++; T.ensure(k * 60 + 300); const i0 = k * 30, zapf = buf(), r = rng(seed);
+    buildSuburb({ T, r, i0, n: 30, W: HALF_W, board: no, any: () => i0 + ((r() * 30) | 0), tint: () => [1, 1, 1], cell: uv, pic: uv, tube: no, beam: no, spr: buf(), flora: buf(), solid: buf(), town: buf(), haus: buf(), zapf, pt, first: false, mid: false, scene: 'tank' });
+    assert.ok(zapf.p.length > 1000 && zapf.p.every(Number.isFinite)); seen++;
+    for (let v = 0; v < zapf.p.length; v += 3) { const [x, y, z] = zapf.p.slice(v, v + 3); let b = null, best = 1e9; for (let i = i0 - 6; i < i0 + 36; i++) { const q = T.node(i), e = (q.x - x) ** 2 + (q.z - z) ** 2; if (e < best) { best = e; b = q; } } const h = y - b.y; if (h > .12 && h < 2.7) near = Math.min(near, Math.sqrt(best)); } }
+  console.log('Tankstellen', seen, 'nächstes Teil', near.toFixed(1), 'm neben der Mitte'); assert.ok(near > HALF_W + 6.4 + 1.1, 'zu nah am Halteplatz: ' + near);
+});

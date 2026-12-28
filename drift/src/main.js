@@ -10,6 +10,7 @@ import { World, sky, BACK } from './world.js';
 import { Duel, rivalSpec, LANE, clock } from './race.js';
 import { Parking, APPROACH, BAY, DEEP } from './shop.js';
 import { Akina } from './akina.js';
+import { DACH } from './suburb.js';
 import { Real } from './real.js';
 import { Puffs, Ribbon, Skids, Rain, Air, Flame, Glow, Flare } from './fx.js';
 import { SKIES, WETTING, DRYING, forecast, dryBeach } from './weather.js';
@@ -88,6 +89,7 @@ function boot() {
   // «Realistic»: was gemalt oder gemogelt ist (Himmel, Lichtkegel, runde Schatten, Lichtbahnen), bleibt weg, dafür rechnet real.js alles aus
   let real0 = 0, teile = 0, takt = 0; function shoot3d() {
     wolkenmeer(scene, cam, track.fly && track.lift(car.s) > 8 ? track.at(car.s).y - track.lift(car.s) + CLOUD : null);
+    { const k = Math.round((car.s - DACH[0]) / 60), an = sun < .5 && !track.fly && mode !== 'garage' && track.scene?.(k) === 'tank'; if (an) { const q = track.at(k * 60 + DACH[0]); U.uDach.value.set(q.x + Math.cos(q.a) * DACH[1], q.y + DACH[2], q.z + Math.sin(q.a) * DACH[1], 1.3 * (1 - sun * 2)); } else U.uDach.value.w = 0; } // Licht der Tankstelle auf den Autos
     if (!echt) { echt = true; looks(true, scene); U.uDeep.value = real.ao.texture; } for (const g of world.chunks.values()) if (!g.userData.echt) { g.userData.echt = true; realize(g); } const kids = scene.children.length + (dressed ? 1e4 : 0) + crowd.used.size * 100; if (kids !== teile || !(++takt % 40)) { teile = kids; realize(scene); } /* später gebaute Teile */
     const b = track.fly ? 'stadt' : track.biome(spot()), t = performance.now(), dt = clamp((t - real0) / 1000, .004, .05), city = b === 'stadt' || b === 'himmel' ? 1 : 0; real0 = t; cityK += (city - cityK) * (photo || mode === 'garage' ? 1 : .03); const boxes = [[car, model], ...(foe ? [[foe, foeM]] : []), ...(flow ? flow.cars.slice(0, 4).map((c) => [c, models[c.model]]) : [])].map(([c, m]) => ({ id: m.root.id, m: m.root.matrixWorld, size: [c.spec.box[1] + .22, 1.35, c.spec.box[0] + .25] }));
     real.render(gl, scene, cam, { dt, gain: mode === 'garage' ? 2.3 : 1, day: early() ? .5 : sun, wet: rainK, city: track.fly && track.lift(car.s) > 38 ? cityK * .25 : cityK, still: !!photo || mode === 'pause' || mode === 'garage' || ink.calm, mirror: rainK > .05 || b === 'reis' || b === 'strand' || b === 'stadt' || b === 'vorort', near: !!city, close: mode === 'garage' || (photo && !photo.free), boxes, chunks: world.chunks.values(), hide: [dome, heaven, times.dusk, shades.o, ghosts.o, ...beams, ...trails.map((q) => q.o)] });

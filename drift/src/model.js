@@ -52,7 +52,7 @@ function pictures(id) {
 export function buildModel(id, C = {}) {
   open(); const h = head[id], root = new THREE.Group(), body = new THREE.Group(), pic = pictures(id), crop = h.crop, H = crop.map((c) => c[1] - c[0]), share = H[0] / (H[0] + H[1]); root.add(body);
   const face = (x, y, z, u, i) => { const f = z < 0 ? 0 : 1, v = Math.min(1, Math.max(0, (crop[f][1] - y) / H[f])); u[i] = ((f ? x : -x) + HW) / (2 * HW); u[i + 1] = 1 - (f ? share + v * (1 - share) : v * share); }, shine = (x, y, z, u, i) => { u[i] = Math.abs(x) * .5 + z * .32 + .7; u[i + 1] = (y - .72) / .5; };
-  const lamp = (map, kind) => arcade(new THREE.MeshBasicMaterial({ map, side: THREE.DoubleSide }), kind), tail = lamp(pic.dim, 'lamp'), plate = lamp(pic.dim, 'lamp'), front = lamp(pic.dim, 'lamp'); front.userData.head = true; front.color.setRGB(1.75, 1.7, 1.55);
+  const lamp = (map, kind) => arcade(new THREE.MeshBasicMaterial({ map, side: THREE.DoubleSide }), kind), tail = lamp(pic.dim, 'tail'), plate = lamp(pic.dim, 'lamp'), front = lamp(pic.dim, 'lamp'); front.userData.head = true; front.color.setRGB(1.75, 1.7, 1.55);
   const mats = { g: glass(), t: tail, d: plate, h: front, n: basic(0x7fdcff) }, s = net(h.body), groups = [body, null, null];
   const pods = C.pivot ? [1, 2].map((k) => { const g = new THREE.Group(); g.position.set(0, ...C.pivot); body.add(g); groups[k] = g; return g; }) : [];
   for (const pod of [0, 1, 2]) for (const kind of ['p', 'g', 't', 'd', 'h', 'n']) {

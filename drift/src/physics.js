@@ -179,7 +179,7 @@ function arrive(c) {
   if (c.d < -HALF_W - 0.4 || (!c.drift && !c.spin && c.steer < -0.25 && c.phi - c.track.at(c.s).a < -0.06)) { c.pit = k * SCENE + PIT; c.brake = Math.max(16, (c.v * c.v) / (2 * left)); }
 }
 function park(c, dt) {
-  const { track } = c, left = Math.max(0, c.pit - c.s), q = track.at(c.s), far = Math.min(Math.max(4, c.v * 0.3), Math.max(2, left)), side = -Math.min(HALF_W + 4.4, HALF_W + Math.min(track.bay(c.s + far), track.bay(c.s + 3)) - c.spec.box[1] - 0.45);
+  const { track } = c, left = Math.max(0, c.pit - c.s), q = track.at(c.s), far = Math.min(Math.max(4, c.v * 0.3), Math.max(2, left)), side = -Math.min(HALF_W + 6.4, HALF_W + Math.min(track.bay(c.s + far), track.bay(c.s + 3)) - c.spec.box[1] - 0.45);
   c.drift = c.boost = c.glide = c.sway = 0; c.braking = true; c.steer = ease(c.steer, 0, 8, dt);
   c.aim = ease(c.aim, 0, 12, dt); c.turn += (64 * (c.aim - c.beta) - 14 * c.turn) * dt; c.beta += c.turn * dt;
   c.v = Math.min(c.v < 8 ? c.v + 14 * dt : c.v, Math.sqrt(2 * c.brake * left), left * 5 + 0.2);
