@@ -24,6 +24,7 @@ import { rng } from '../src/rng.js';
 import { readFileSync } from 'node:fs';
 import { load, size } from '../src/houses.js';
 import { buildCity, WALK } from '../src/city.js';
+import { buildKueste } from '../src/kueste.js';
 import { buildSuburb, PATH } from '../src/suburb.js';
 load(readFileSync(new URL('../src/cars/haus.bin', import.meta.url)), ''); // Formen der Häuser
 load(readFileSync(new URL('../src/cars/tank.bin', import.meta.url)), '', 'tank');
@@ -532,4 +533,12 @@ test('Tankstelle in der Stadt: linke Häuserzeile macht Platz, rechts bleibt sie
   const buf = () => ({ p: [], u: [], c: [], i: [], quad(a, b, c, d) { this.p.push(...a, ...b, ...c, ...d); } }), pt = (n, d, h) => [n.x + Math.cos(n.a) * d, n.y + h, n.z + Math.sin(n.a) * d], T = new Track(13, false, 'stadt:nacht'); let k = 2; while (T.scene(k) !== 'tank') k++; T.ensure(k * 60 + 300);
   const side = (tank) => { const B = { road: buf(), solid: buf(), city: buf(), haus: buf(), zapf: buf() }; buildCity(T, k * 30, 30, { pt, ...B, tube: () => {} }, false, tank); let l = 0, r = 0, low = 0; for (const n of ['city', 'haus']) for (let v = 0; v < B[n].p.length; v += 3) { const [x, , z] = B[n].p.slice(v, v + 3); let b = null, best = 1e9; for (let i = k * 30; i <= k * 30 + 30; i++) { const q = T.node(i), e = (q.x - x) ** 2 + (q.z - z) ** 2; if (e < best) { best = e; b = q; } } const d = (x - b.x) * Math.cos(b.a) + (z - b.z) * Math.sin(b.a); if (d < 0) { l++; if (d > -33) low++; } else r++; } return { l, r, low, zapf: B.zapf.p.length }; }, a = side(true), b = side(false);
   assert.ok(a.zapf > 1000 && b.zapf === 0); assert.equal(a.low, 0, 'Haus auf der Tankstelle'); assert.ok(b.low > 100 && a.r > 100 && a.l > 0);
+});
+test('Strand in Realistic: Palmen, Gras, Schirme und Häuser lassen die Strasse frei, Wedel bleiben über den Autos', () => {
+  const buf = () => ({ p: [], u: [], c: [], i: [], quad(a, b, c, d) { this.p.push(...a, ...b, ...c, ...d); } }), pt = (n, d, h) => [n.x + Math.cos(n.a) * d, n.y + h, n.z + Math.sin(n.a) * d]; let most = 0;
+  for (let seed = 1; seed < 9; seed++) { const T = new Track(seed, false, 'strand:tag'); T.ensure(1500); for (let k = 2; k < 14; k++) { const i0 = k * 30, B = { palm: buf(), haus: buf(), stein: buf(), wild: buf() }, W = HALF_W;
+    const board = (i, d, h, w, ht, uv, tw, col, M) => { assert.ok(Math.abs(d) - w / 2 > W + .1, 'Gras ragt auf die Strasse: ' + d + ' ' + w); const n = T.node(i); M.quad(pt(n, d - w / 2, h), pt(n, d + w / 2, h), pt(n, d + w / 2, h + ht), pt(n, d - w / 2, h + ht)); }, tube = (i, d, h0, h1, R, c, R1, N, off, M) => { const n = T.node(i); M.quad(pt(n, d, h0), pt(n, d + R, h0), pt(n, d + R, h1), pt(n, d, h1)); }, beam = (i, d0, d1, h0, h1, H, t, c, off, M) => { const n = T.node(i); M.quad(pt(n, d0, h0), pt(n, d1, h1), pt(n, d1, h1 + H), pt(n, d0, h0 + H)); };
+    buildKueste({ T, i0, n: 30, W, gy: () => 0, board, tube, beam, pt, ...B }); most = Math.max(most, B.palm.p.length / 12 * 2);
+    for (const m in B) { assert.ok(B[m].p.length > 100 && B[m].p.every(Number.isFinite), m); for (let v = 0; v < B[m].p.length; v += 3) { const [x, y, z] = B[m].p.slice(v, v + 3); let b = null, best = 1e9; for (let i = i0 - 2; i < i0 + 33; i++) { const q = T.node(i), e = (q.x - x) ** 2 + (q.z - z) ** 2; if (e < best) { best = e; b = q; } } if (y - b.y < 2.6 && y - b.y > .05) assert.ok(Math.sqrt(best) > W + .05, m + ' auf der Strasse ' + Math.sqrt(best).toFixed(2)); } } } }
+  console.log('Palmen je 60 m: höchstens', most, 'Dreiecke'); assert.ok(most < 16000);
 });

@@ -6,7 +6,7 @@ export const STEP = 2; // Meter pro Knoten
 export const SCENE_ROOM = SCENE / STEP; // Knoten je Abschnitt
 export const HALF_W = 6; // halbe Strassenbreite
 export const PASS = 2400; // Rennen: so viel Bergstrasse, danach Stadt mit Ziel
-const DUSK = 280; // Meter für Sonnenaufgang und Sonnenuntergang
+const DUSK = 1000; // Meter für Sonnenaufgang und Sonnenuntergang, höchstens zwei Zonen (eine Zeit dauert mindestens BLOCK Zonen)
 const soft = (u) => { u = Math.max(0, Math.min(1, u)); return u * u * (3 - 2 * u); };
 const WIDE = 40, FREE = { d: Infinity, dy: 0 }; // unter WIDE Metern Platz wird das Gelände schmaler
 export const PINS = { berg: 1, sakura: 1, bambus: 1 }; // hier gibt es Haarnadelkurven

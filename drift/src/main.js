@@ -73,11 +73,13 @@ function boot() {
   const input = { steer: 0, drift: false, brake: false }, keys = new Set();
 
   // iOS meldet der App vom Home-Bildschirm die Höhe ohne Statusleiste, unten bleibt sonst ein schwarzer Streifen: das Bild füllt den ganzen Schirm
-  let viewH = innerHeight;
+  // Das iPhone meldet mitten im Spiel plötzlich eine andere Höhe, und innerHeight widerspricht dabei der Fläche, auf der die Seite wirklich liegt. Darum wird ein festes Element gemessen (#mass).
+  // gap: so viel fehlt bis zum unteren Rand, darüber wird die Seite verlängert. sock: grösste Lücke bisher, so weit oben bleiben die Knöpfe, damit nichts springt
+  let viewH = innerHeight; const sock = store.get('sockel', {}), mass = () => $('mass').offsetHeight || innerHeight;
   // Jede Grössenänderung leert die Zeichenfläche. Darum mitten im Spiel nur vormerken (neu) und vor dem nächsten Bild ausführen, sonst blitzt es schwarz
   let neu = false, leer = false, decke = 1, ruhe = 0, sperre = 0;
-  function resize() { neu = false; leer = true; const w = innerWidth, full = navigator.standalone ? (innerHeight > w ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height)) : 0, gap = full - innerHeight > 0 && full - innerHeight <= 100 ? full - innerHeight : 0, h = viewH = innerHeight + gap;
-    document.documentElement.style.setProperty('--gap', gap + 'px'); document.documentElement.classList.toggle('tall', gap > 0); document.body.classList.toggle('app', !!navigator.standalone); cam.aspect = w / h; document.body.classList.toggle('px', px);
+  function resize() { neu = false; leer = true; const w = innerWidth, ih = mass(), full = navigator.standalone ? (ih > w ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height)) : 0, gap = full - ih > 0 && full - ih <= 100 ? full - ih : 0, h = viewH = ih + gap, lage = h > w ? 'hoch' : 'quer'; if (gap > (sock[lage] ?? 0)) { sock[lage] = gap; store.set('sockel', sock); } const so = navigator.standalone ? sock[lage] ?? 0 : 0;
+    document.documentElement.style.setProperty('--gap', gap + 'px'); document.documentElement.classList.toggle('tall', gap > 0); document.documentElement.style.setProperty('--sock', so + 'px'); document.documentElement.classList.toggle('sock', so > 0); document.body.classList.toggle('app', !!navigator.standalone); cam.aspect = w / h; document.body.classList.toggle('px', px);
     if (px) { // rund 160 Bildpunkte auf der kurzen Seite, hochskaliert wird per CSS
       const dpr = devicePixelRatio || 1, cell = Math.max(1, Math.round((Math.min(w, h) * dpr) / 160)) / dpr, lw = Math.round(w / cell), lh = Math.round(h / cell);
       gl.setPixelRatio(1); gl.setSize(lw, lh, false); pixel.rt.setSize(lw, lh); puffs.m.uniforms.uS.value = leaves.u.uS.value = bubbles.u.uS.value = flies.u.uS.value = lh * .8; ink.size(w, h, 1 / cell); return;
@@ -126,10 +128,10 @@ function boot() {
   function air(dt, soft = dt) { // soft: Zeit für Licht und Farben, im Fotomodus läuft nur sie weiter
     const b = track.fly ? (track.lift(car.s) > 38 ? 'himmel' : 'stadt') : track.biome(spot() + (mode === 'garage' || photo?.free ? 0 : 25)), E = ERAS[era], B = E.fog && !way ? E : LAND[b] ?? HIMMEL, k = 1 - Math.exp(-soft * (photo ? 5 : 1.3)); hue.fromArray(B.fog);
     // Tag: helle Luft, weite Sicht; vor der Stadt wird es golden und dann Nacht. Im Ödland ist es Tag bis zur Druckwelle
-    const D = E.day ?? DAY[b] ?? DAY.vorort, to = photo && photo.sun !== null ? photo.sun : mode === 'garage' || track.fly ? 0 : track.sun(spot()); sun += (to - sun) * (1 - Math.exp(-soft * (photo ? 5 : 2))); if (soft > 9 || Math.abs(to - sun) < .002) sun = to; const gold = 4 * sun * (1 - sun);
+    const D = E.day ?? DAY[b] ?? DAY.vorort, to = photo && photo.sun !== null ? photo.sun : mode === 'garage' || track.fly ? 0 : track.sun(spot()); sun += (to - sun) * (1 - Math.exp(-soft * (photo ? 12 : 2))); if (soft > 9 || Math.abs(to - sun) < .002) sun = to; const gold = 4 * sun * (1 - sun);
     U.uDay.value = sun; crowd.day = sun > .5; pixel.mode(!!E.west || pyro.o.visible, sun > .02); pyro.u.uPix.value = +px; if (sun > 0) blue(); if (heaven) { heaven.visible = sun > .004; heaven.position.copy(dome.position); const h = heaven.material.uniforms; h.k.value = Math.min(1, sun * 1.8); h.gold.value = Math.min(1, gold * 1.25) * (sun < .5 ? 1 : gold); h.tint.value.lerp(tone.fromArray(D.sky).multiplyScalar(1 - .3 * rainK), soft > 9 ? 1 : k); gl.setClearColor(tone.set(0x050a1a).lerp(bild === 'retro' ? ZENIT.setRGB(.33, .48, .70).multiply(h.tint.value) : NOON, sun * sun)); }
     hue.lerp(tone.fromArray(D.fog).lerp(DIM, .5 * rainK), sun).lerp(tone.fromArray(GOLD), gold * .7); U.uHaze.value += (1 - .42 * sun * (1 - .5 * rainK) - U.uHaze.value) * k; hue.lerp(GREY, .4 * rainK * (1 - sun)); U.uFog.value.lerp(hue, k); dome.material.color.lerp(hue.fromArray(B.sky), k); times.update(dt, cam, track, car.s, !!way);
-    leaves.update(dt, b === 'sakura' ? 1 - .5 * rainK : b === 'bambus' ? .12 : 0, cam.position, b === 'sakura' ? PINK : b === 'bambus' ? LEAF : null); bubbles.update(dt, sun * (b === 'strand' ? 1 : b === 'vorort' ? .12 : 0) * (1 - rainK), cam.position); ghosts.update(cam, sun * (1 - rainK) * .8); flies.update(dt, pour ? 0 : b === 'reis' ? 1 - sun : b === 'bambus' ? .3 : 0, cam.position);
+    leaves.update(dt, b === 'sakura' ? 1 - .5 * rainK : b === 'bambus' ? .12 : 0, cam.position, b === 'sakura' ? PINK : b === 'bambus' ? LEAF : null); bubbles.update(dt, sun * (bild === 'normal' ? 0 : b === 'strand' ? 1 : b === 'vorort' ? .12 : 0) * (1 - rainK), cam.position); ghosts.update(cam, sun * (1 - rainK) * .8); flies.update(dt, pour ? 0 : b === 'reis' ? 1 - sun : b === 'bambus' ? .3 : 0, cam.position);
     if (mode === 'drive' && track.mixed && !skyway && !way && car.s > 40 && b !== seen) { seen = b; toast(B.name); }
   }
   function pose(dt) {
@@ -174,7 +176,7 @@ function boot() {
     if (on === !!photo) return; const inn = mode === 'garage';
     if (on) { if (!inn && (mode !== 'pause' || pause.was !== 'drive')) return; close(); snd.start(); const big = 1, port = cam.aspect < 1; photo = new Eye(inn ? orb : car.d - car.beta > 0 ? -.72 : .72, inn ? Math.max(.08, tilt) : .13, port, big); photo.bild = bild; photo.sun = null; photo.old = [cam.position.clone(), cam.quaternion.clone(), cam.up.clone(), cam.fov]; held = null; fingers.clear(); keys.clear(); $('camt').classList.toggle('off', store.get('fotos', 0) > 2); }
     else { const { bild: p, old: o, sun: s, free: f } = photo; if (photo.auto) lamp = null; if (inn) { orb = photo.turn; idle = 0; spin = 0; } photo = null; if (f && !inn) world.update(car.s, 99, BACK); if (p !== bild) paintAs(p); cam.position.copy(o[0]); cam.quaternion.copy(o[1]); cam.up.copy(o[2]); cam.fov = o[3]; settle(); if (s !== null || f) air(0, 99); trails.forEach((t) => (t.o.material.opacity = 1)); if (!inn) { pose(0); air(0); draw(); } }
-    document.body.classList.toggle('photo', on); $('cd').classList.toggle('day', sun > .5); txt('cp', BILDER[bild]);
+    document.body.classList.toggle('photo', on); $('cs').value = Math.round(sun * 100); txt('cp', BILDER[bild]);
   }
   // Zwei Finger schieben die Kamera frei durch die Welt, die Strecke wird um sie herum weitergebaut. Am Computer auch WASD oder Pfeile, Q und E
   function wander(dt) {
@@ -191,7 +193,8 @@ function boot() {
   }
   function frozen(dt) { wander(dt); flaps(dt); popK += ((own < .5 || (track.fly && track.lift(car.s) < .12) ? 0 : 1) - popK) * (1 - Math.exp(-dt * 5)); still(); pose(0); air(0, dt); if (photo.sun !== null) trails.forEach((t) => (t.o.material.opacity = 1 - .9 * sun)); glare(); rain.u.uC.value.copy(cam.position); draw(); }
   // Tag oder Nacht nur für das Foto, danach ist wieder die Zeit der Strecke
-  function noon() { if (lamp === null && shines()) { lamp = true; photo.auto = true; } /* wer das Licht an hat, behält es am Tag */ photo.sun = (photo.sun ?? sun) > .5 ? 0 : 1; $('cd').classList.toggle('day', !!photo.sun); snd.start(); snd.hit(photo.sun ? 2600 : 1500, .05, .4); }
+  function noon(v) { if (!photo) return; if (lamp === null && shines()) { lamp = true; photo.auto = true; } /* wer das Licht an hat, behält es am Tag */ photo.sun = clamp(v, 0, 1); $('cs').value = Math.round(photo.sun * 100); }
+  $('cs').oninput = (e) => noon(e.target.value / 100); $('cs').onchange = (e) => { e.target.blur(); snd.start(); snd.hit(2000, .04, .3); }; for (const [id, v] of [['cn', 0], ['ct', 1]]) $(id).onclick = () => { noon(v); snd.start(); snd.hit(v ? 2600 : 1500, .05, .4); };
   // Scheinwerfer der anderen folgen der Kamera und dem Licht
   const glare = () => glows.forEach((g, i) => { const c = flow?.cars[i]; g.o.visible = !!c && !c.crashed && c.dir < 0 && sun < .5; if (!g.o.visible) return; const m = models[c.model]; g.set(m.body.matrixWorld, ...(m.eyes ?? [.54, .66, -2.1]), cam.position.distanceTo(m.root.position)); });
   // Auslösen: einmal gross zeichnen und in ein eigenes Bild kopieren, Pixel Art wird scharf vergrössert
@@ -480,7 +483,7 @@ function boot() {
   }
   function pause(on) { if (on && (mode === 'drive' || mode === 'count')) { pause.was = mode; mode = 'pause'; document.body.dataset.mode = 'pause'; release(); if (!duel && !way) stash(); $('heim').hidden = !!duel || !!way || pause.was !== 'drive'; $('foto').hidden = pause.was !== 'drive'; } else if (!on && mode === 'pause') { mode = pause.was; document.body.dataset.mode = 'drive'; last = 0; } }
   $('prev').onclick = () => pick(-1); $('next').onclick = () => pick(1);  $('go').onclick = $('again').onclick = go; $('sky').onclick = () => { skyway = true; go(); }; $('restart').onclick = () => { leave(); go(); }; $('home').onclick = $('out').onclick = garage; $('quit').onclick = () => { leave(); garage(); }; $('heim').onclick = () => { snd.start(); cash(); pause(false); }; $('pause').onclick = () => pause(true); $('resume').onclick = () => { snd.start(); pause(false); };
-  for (const b of LAMPS) b.onclick = flick; $('view').onclick = nextView; $('foto').onclick = $('gcam').onclick = () => shoot(true); $('cx').onclick = () => shoot(false); $('cd').onclick = noon; $('cp').onclick = () => { const l = Object.keys(BILDER); paintAs(l[(l.indexOf(bild) + 1) % l.length]); txt('cp', BILDER[bild]); }; $('snap').onclick = snap; $('more').onclick = () => { $('shot').hidden = true; }; $('keep').onclick = () => { if (shotFile) keep(shotFile, shotUrl); };
+  for (const b of LAMPS) b.onclick = flick; $('view').onclick = nextView; $('foto').onclick = $('gcam').onclick = () => shoot(true); $('cx').onclick = () => shoot(false); $('cp').onclick = () => { const l = Object.keys(BILDER); paintAs(l[(l.indexOf(bild) + 1) % l.length]); txt('cp', BILDER[bild]); }; $('snap').onclick = snap; $('more').onclick = () => { $('shot').hidden = true; }; $('keep').onclick = () => { if (shotFile) keep(shotFile, shotUrl); };
   // Einstellungen: alles an einem Ort, erreichbar aus Garage, Pause und Ergebnis
   let tip = '';
   function options() {
@@ -643,7 +646,7 @@ function boot() {
     } else { engines(0, false); if (photo) frozen(dt); else if (leer) draw(); } // Handy in der Pause gedreht
   }
   const api = { bot: null, kamera: null, brennen: () => ignite(), knall: () => explode(), stich: (k) => pops(k), feuer: () => fire, get state() { return { photo, view, inside: !!dressed, real, fluid, era: ERAS[era].year, leap, cool, mode, car, model, run, foe, duel, track, world, flow, rains, info: gl.info.render }; } }; window.nightpass = api;
-  addEventListener('resize', resize); resize(); garage(); open(); for (const t of ['pointerdown', 'touchstart']) $('op').addEventListener(t, (e) => { if (e.cancelable) e.preventDefault(); e.stopPropagation(); skip(); }, { passive: false }); requestAnimationFrame(frame);
+  for (const t of ['resize', 'orientationchange', 'pageshow']) addEventListener(t, () => { neu = true; }); if (window.ResizeObserver) new ResizeObserver(() => { neu = true; }).observe($('mass')); window.visualViewport?.addEventListener('resize', () => { neu = true; }); resize(); garage(); open(); for (const t of ['pointerdown', 'touchstart']) $('op').addEventListener(t, (e) => { if (e.cancelable) e.preventDefault(); e.stopPropagation(); skip(); }, { passive: false }); requestAnimationFrame(frame);
 }
 // Lichtkegel des Gegners auf der Strasse
 function headlight() {

@@ -20,16 +20,27 @@ const SKY = {
 };
 const EW = 512, EH = 256, BACKDROP = 480; // Umgebung für Spiegelungen, Radius der Himmelskugel
 const lum = (r, g, b) => .2126 * r + .7152 * g + .0722 * b;
+// Ein Himmel ist zweigeteilt gespeichert (tools/hdri/himmel.py): oben die Wolken als Abweichung in Grau, dreifach verstärkt, darunter der Verlauf, achtmal kleiner, Rot, Grün und Blau nebeneinander.
+// Zusammengesetzt wird feiner als mit 8 Bit, sonst sieht man in weichen Verläufen Stufen und Klötzchen. rgb: Bild für die Grafikkarte, klein: 512 breit für Licht und Spiegelung
+function unpack(im) {
+  const W = im.width, H = im.height * .8, w = W >> 3, hh = H >> 3, c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true }); c.width = W; c.height = im.height; x.drawImage(im, 0, 0); const q = x.getImageData(0, 0, W, im.height).data, rgb = new Uint32Array(W * H), n = W >> 2, klein = new Float32Array(n * (H >> 2) * 4), v = [0, 0, 0], K = [.06, .25, .38, .25, .06], D = new Float32Array(W * H), Z = new Float32Array(W * H);
+  for (let y = 0; y < H; y++) for (let i = 0; i < W; i++) { const o = y * W; let s = 0; for (let e = -2; e < 3; e++) s += q[(o + (i + e + W) % W) * 4 + 1] * K[e + 2]; Z[o + i] = s; } for (let y = 0; y < H; y++) for (let i = 0; i < W; i++) { let s = 0; for (let e = -2; e < 3; e++) s += Z[Math.min(H - 1, Math.max(0, y + e)) * W + i] * K[e + 2]; D[y * W + i] = (s / 255 - .5) / 3; }
+  const B = new Float32Array(w * hh * 3); for (let k = 0; k < 3; k++) for (let j = 0; j < hh; j++) for (let i = 0; i < w; i++) { const o = (((H + j * 2) * W + (k * w + i) * 2) * 4) + 1; B[(j * w + i) * 3 + k] = (q[o] + q[o + 4] + q[o + W * 4] + q[o + W * 4 + 4]) / 1020; }
+  for (let y = 0; y < H; y++) { const g = Math.min(hh - 1.001, Math.max(0, (y - 4) / 8)), j = g | 0, f = g - j; for (let i = 0; i < W; i++) { const u = (i - 4) / 8 + w, a = Math.floor(u), e = u - a, l = (j * w + a % w) * 3, r = (j * w + (a + 1) % w) * 3, m = w * 3; let top = 1e-4; for (let k = 0; k < 3; k++) { v[k] = (B[l + k] * (1 - e) + B[r + k] * e) * (1 - f) + (B[l + m + k] * (1 - e) + B[r + m + k] * e) * f; if (v[k] > top) top = v[k]; }
+    const s = Math.max(0, 1 + D[y * W + i] / top), o = ((y >> 2) * n + (i >> 2)) * 4, z = Math.random() - .5; let hi = 0; for (let k = 0; k < 3; k++) { v[k] = Math.min(1, v[k] * s); klein[o + k] += v[k] * 255 / 16; if (v[k] > hi) hi = v[k]; }
+    const p = hi < 2 ** -15 ? 0 : Math.min(16, Math.max(0, Math.floor(Math.log2(hi)) + 16)), t = 2 ** (24 - p); let b = p << 27; for (let k = 0; k < 3; k++) b |= Math.min(511, Math.max(0, Math.round(v[k] * t + z))) << (9 * k); rgb[y * W + i] = b >>> 0; } } // RGB9E5
+  return { W, H, rgb, klein };
+}
 function load(name, done) {
-  const S = SKY[name], im = new Image(); im.onload = () => {
-    const c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true }), full = name === 'neon', rows = full ? EH : Math.round(EH * 576 / 1024); c.width = EW; c.height = rows; x.drawImage(im, 0, 0, EW, rows);
-    const q = x.getImageData(0, 0, EW, rows).data, k = Math.log2(1 + S.max * 4), dec = Float32Array.from({ length: 256 }, (_, i) => (2 ** (i / 255 * k) - 1) / 4 * S.gain), D = new Uint16Array(EW * EH * 4), sh = Array.from({ length: 9 }, () => [0, 0, 0]), sum = [0, 0, 0], h = THREE.DataUtils.toHalfFloat;
+  const S = SKY[name], bild = new Image(); bild.onload = () => { const full = name === 'neon', P = full ? null : unpack(bild), im = bild;
+    const c = document.createElement('canvas'), x = full && c.getContext('2d', { willReadFrequently: true }), rows = full ? EH : Math.round(EH * 576 / 1024); if (full) { c.width = EW; c.height = rows; x.drawImage(im, 0, 0, EW, rows); }
+    const q = full ? x.getImageData(0, 0, EW, rows).data : Uint8Array.from(P.klein, (v) => v + .5), k = Math.log2(1 + S.max * 4), dec = Float32Array.from({ length: 256 }, (_, i) => (2 ** (i / 255 * k) - 1) / 4 * S.gain), D = new Uint16Array(EW * EH * 4), sh = Array.from({ length: 9 }, () => [0, 0, 0]), sum = [0, 0, 0], h = THREE.DataUtils.toHalfFloat;
     for (let y = 0; y < EH / 2; y++) for (let i = 0; i < EW; i++) for (let k = 0; k < 3; k++) sum[k] += dec[q[(y * EW + i) * 4 + k]] / (EW * EH / 2);
     const low = sum.map((v, k) => v * [.17, .17, .13][k]); // Boden unter dem Horizont: was er vom Himmel zurückwirft
     for (let y = 0; y < EH; y++) { const th = (y + .5) / EH * Math.PI, dw = Math.sin(th) * (Math.PI / EH) * (2 * Math.PI / EW), f = full ? 0 : Math.min(1, Math.max(0, (y / EH - .497) / .02)); for (let i = 0; i < EW; i++) { const o = (y * EW + i) * 4, a = ((i + .5) / EW - .5) * 2 * Math.PI, d = [Math.sin(a) * Math.sin(th), Math.cos(th), -Math.cos(a) * Math.sin(th)], Y = [.282095, .488603 * d[1], .488603 * d[2], .488603 * d[0], 1.092548 * d[0] * d[1], 1.092548 * d[1] * d[2], .315392 * (3 * d[2] * d[2] - 1), 1.092548 * d[0] * d[2], .546274 * (d[0] * d[0] - d[1] * d[1])]; for (let k = 0; k < 3; k++) { const v = f >= 1 ? low[k] : dec[q[o + k]] * (1 - f) + low[k] * f; D[o + k] = h(v); for (let m = 0; m < 9; m++) sh[m][k] += v * Y[m] * dw; } D[o + 3] = h(1); } }
     const B = [.282095, .325735, .325735, .325735, .273137, .273137, .078848, .273137, .136569]; S.sh = sh.map((c, m) => new THREE.Vector3(...c.map((v) => v * B[m])));
     const t = S.env = new THREE.DataTexture(D, EW, EH, THREE.RGBAFormat, THREE.HalfFloatType); t.wrapS = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true;
-    const b = S.back = new THREE.Texture(im); b.wrapS = THREE.RepeatWrapping; b.minFilter = THREE.LinearFilter; b.generateMipmaps = false; b.flipY = false; b.needsUpdate = true; S.top = full ? 1 : 576 / 1024; S.k = k; done?.(); }; im.src = S.src;
+    const b = S.back = full ? new THREE.Texture(im) : new THREE.DataTexture(P.rgb, P.W, P.H, THREE.RGBFormat, THREE.UnsignedInt5999Type); b.magFilter = THREE.LinearFilter; b.wrapS = THREE.RepeatWrapping; b.minFilter = THREE.LinearFilter; b.generateMipmaps = false; b.flipY = false; b.needsUpdate = true; S.top = full ? 1 : 576 / 1024; S.k = k; done?.(); }; bild.src = S.src;
 }
 
 // Für die Schattenkarte zählt nur die Tiefe: ein leeres Material statt der ganzen Lichtrechnung, Blätter mit Ausschnitt
@@ -84,7 +95,7 @@ export class Real {
       fragmentShader: `precision highp float;varying vec3 d;uniform sampler2D a,b,uGrit;uniform highp sampler2D uEnvA,uEnvB;uniform vec3 ka,kb,uSunDir,uSunCol;uniform float m,uEnvMix,uAir,night,far,uT;float h1(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
         vec3 pick(sampler2D t,vec3 k,vec2 u){return (exp2(texture2D(t,vec2(u.x,min(u.y/k.y,.997))).rgb*k.x)-1.)*.25*k.z;}
         void main(){vec3 n=normalize(d);vec2 u=vec2(atan(n.x,-n.z)*.1591549+.5,acos(clamp(n.y,-1.,1.))*.3183099);vec3 c=pick(a,ka,u);if(m>.003)c=mix(c,pick(b,kb,u),m);vec2 q=vec2(u.x,min(u.y,.485));vec3 f=mix(textureLod(uEnvA,q,5.).rgb,textureLod(uEnvB,q,5.).rgb,m)*uAir;
-          float s=max(dot(n,uSunDir),0.);c+=uSunCol*(smoothstep(.99985,.99996,s)*12.+pow(s,900.)*.10);float y=n.y,tagd=1.-night;c=mix(c,mix(vec3(dot(c,vec3(.25,.6,.15))),c,1.12)*vec3(.72,.79,.88),tagd);c=mix(c,f,smoothstep(.22,-.02,y)*mix(.0,.40,tagd));c=mix(c,f,smoothstep(.07,-.01,y)*.8);
+          float s=max(dot(n,uSunDir),0.);c+=uSunCol*(smoothstep(.99985,.99996,s)*12.+pow(s,900.)*.10);float y=n.y,tagd=1.-night;float hl=dot(c,vec3(.25,.6,.15));c=mix(c,mix(vec3(hl),c,1.05)*mix(vec3(1.75,2.0,2.25),vec3(.76,.82,.90),smoothstep(.15,1.9,hl)),tagd);c=mix(c,f,smoothstep(.22,-.02,y)*mix(.0,.40,tagd));c=mix(c,f,smoothstep(.07,-.01,y)*.8);
           if(y<.16&&far>.5)for(int i=0;i<3;i++){float k=float(i),h=(.085-.024*k)*(.30+texture2D(uGrit,vec2(u.x*(2.+k*2.),.13+k*.3)).a+texture2D(uGrit,vec2(u.x*(17.+k*9.),.7+k*.1)).a*.10)-.012*k,w=texture2D(uGrit,vec2(u.x*(34.+k*20.),y*(5.+k*2.))).b;vec3 g=mix(vec3(.030,.045,.022)*(.6+w)*(uSunCol*.25+f*1.3),f*mix(vec3(1.),vec3(1.38,1.45,1.55),tagd),mix(.80-.17*k,.90-.13*k,tagd));
             if(night>.01&&i==2){vec2 l=vec2(u.x*900.,y*640.),id=floor(l),o=fract(l)-.5;float r=h1(id),cl=smoothstep(.50,.72,texture2D(uGrit,vec2(u.x*5.,.41)).a);g+=mix(vec3(1.,.55,.22),vec3(.75,.88,1.),step(.72,h1(id+9.)))*step(.80,r)*cl*smoothstep(.42,.05,length(o))*(.7+.3*sin(uT*(1.+r*3.)+r*40.))*night*1.1*smoothstep(-.06,-.02,y);}
             c=mix(c,g,smoothstep(h+.0022,h-.0022,y));}
@@ -105,7 +116,7 @@ export class Real {
   // o: {dt, still, day, wet, city, boxes: [{id, m (Matrix), size}], hide: [], look}
   render(gl, scene, cam, o) {
     const C = this.c, only = this.only, on = (k) => (only ? only === k : !this.off[k]); if (!this.sky.parent) scene.add(this.sky); this.weather(o.day, o.wet, o.city);
-    cam.updateMatrixWorld(); const night = 1 - o.day; U.uBeam.value.set(night > .5 ? 7.5 : 1.6, night > .5 ? .7 : .3, .60 * night, night > .5 ? 1.0 : .9); U.uAir.value = .62 + .38 * (1 - o.day) + .2 * o.wet * o.day; U.uReal.value = 1;
+    cam.updateMatrixWorld(); const night = 1 - o.day; { const n = Math.min(1, Math.max(0, (night - .3) / .4)), k = n * n * (3 - 2 * n); U.uBeam.value.set(1.6 + 5.9 * k, .3 + .4 * k, .60 * night, .9 + .1 * k); } U.uAir.value = .62 + .38 * (1 - o.day) + .2 * o.wet * o.day; U.uReal.value = 1;
     // Kamera ohne Ort: weit weg vom Start wäre es sonst zu ungenau
     this.v.copy(cam.matrixWorldInverse).setPosition(0, 0, 0); C.uVP.value.multiplyMatrices(cam.projectionMatrix, this.v); C.uInv.value.copy(C.uVP.value).invert(); const jump = this.fresh || cam.position.distanceTo(this.was) > 12; if (jump) { this.prev.copy(C.uVP.value); this.was.copy(cam.position); this.objs.clear(); } C.uPrev.value.copy(this.prev); C.uMove.value.copy(cam.position).sub(this.was); this.fresh = false;
     const hid = []; for (const q of o.hide) if (q?.visible) { q.visible = false; hid.push(q); }
@@ -118,7 +129,7 @@ export class Real {
     const only4 = this.mComp.uniforms.uOnly.value; only4.set(+on('ao'), +(on('spiegel') && o.mirror), +on('luft'), 0);
     if (only4.x) { this.mAo.uniforms.uScale.value = cam.projectionMatrix.elements[5] * .5; this.pass(this.mAo, this.ao, 2); const B = this.mBlur.uniforms; B.t.value = this.ao.texture; B.d.value.set(2 / this.w, 0); this.pass(this.mBlur, this.ao2, 2); B.t.value = this.ao2.texture; B.d.value.set(0, 2 / this.h); this.pass(this.mBlur, this.ao, 2); }
     if (only4.y) this.pass(this.mSsr, this.ssr, 2);
-    if (only4.z) { const f = this.mVol.uniforms.uFog2.value; f.set((.0027 * o.day + .016 * (1 - o.day)) * (1 + 1.6 * o.wet), .050 * (1 + 1.6 * o.wet) * (night > .5 ? 1 : .25), 0, 0); this.pass(this.mVol, this.vol, 4); this.soft(this.vol, this.vol2, 4); }
+    if (only4.z) { const f = this.mVol.uniforms.uFog2.value; f.set((.0027 * o.day + .016 * (1 - o.day)) * (1 + 1.6 * o.wet), .050 * (1 + 1.6 * o.wet) * (.25 + .75 * Math.min(1, Math.max(0, (night - .3) / .4))), 0, 0); this.pass(this.mVol, this.vol, 4); this.soft(this.vol, this.vol2, 4); }
     this.pass(this.mComp, this.comp, 2);
     if (on('leuchten')) { this.pass(this.mPick, this.g1, 1.5); this.soft(this.g1, this.g2, 4); this.mSoft.uniforms.t.value = this.g1.texture; this.mSoft.uniforms.d.value.set(0, 0); this.pass(this.mSoft, this.g3, 4); this.soft(this.g3, this.g4, 12); this.soft(this.g3, this.g4, 12); }
     // 6. Unschärfe: eine Filmkamera belichtet das halbe Bild (1/48 s). Autos bewegen sich mit ihrer eigenen Bewegung

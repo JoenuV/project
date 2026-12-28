@@ -91,6 +91,10 @@ Look «Realistic» (`src/real.js`, Lichtrechnung der Materialien in `src/realgls
 
 Echte Bäume und Oberflächen (`src/natur.js`, Bilder in `src/natur`, Umwandler `tools/natur`): Tannen, Laubbäume, Büsche und Gras sind von 3D-Modellen von Poly Haven (CC0) abfotografiert, als Farbe und als Normale mit Verdeckung. `PICK` in `src/realglsl.js` macht aus den drei gemalten Tafeln sechs Bäume und zwei Büsche, die Kirschbäume sind umgefärbte Laubbäume. Asphalt, Gras, Fels und Steinmauer sind Fotos mit Normale und Rauheit (`relief`). Geladen wird das erst, wenn «Realistic» gewählt ist. Auspuffflamme: `Flame` in `src/fx.js`, eine Fläche entlang des Strahls und eine zur Kamera.
 
+Strand: in Pixel und 2000s aus `src/beach.js` (Glas, Blasen), in «Realistic» aus `src/kueste.js` mit 3D-Palmen (`palme`), Dünengras und normalen Häusern. `gemalt` und `echtNur` in `src/shader.js` schalten die Teile je Look. Bilder dazu macht `tools/natur/strand.py`. Himmel: `tools/hdri/himmel.py` speichert Verlauf und Wolken getrennt, `unpack` in `src/real.js` setzt sie feiner als mit 8 Bit zusammen.
+
+Höhe auf dem iPhone: `resize` misst `#mass` statt `innerHeight`, denn iOS meldet mitten im Spiel falsche Werte. Nachgestellt in `tools/natur/balken.cjs`.
+
 Tageslicht: Helligkeit, Kontrast und Farbe sind an Standbildern echter Fahrszenen abgeglichen (`tools/natur/messen.py` misst Helligkeit, Sättigung, Strasse, Grün, Himmel). Hohes Gras am Strassenrand (`wildMat`) und das Wolkenmeer im Geheimlevel (`meerMat`, `wolkenmeer` in `src/sky.js`) gibt es nur in «Realistic», `gemalt` blendet dort die gemalten Wolken aus.
 
 Tempo: ist das Gerät zu langsam, rechnet «Realistic» mit weniger Bildpunkten (`fluid` in `src/main.js`). Gemessen bei 390 x 844 auf dem Prozessor, vom langsamsten zum schnellsten: Schatten 93 ms, Bewegungsunschärfe 51, Verdeckung 14, Spiegelungen 10, Leuchten 7, Film 6, Licht in der Luft 5, die Szene selbst 322. Auf einer Grafikkarte ist alles viel schneller, es zählt das Verhältnis. Die Schatten brauchten zuerst 600 ms: jetzt zeichnet die Schattenkarte mit einem leeren Material (`casters`).

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { STEP, HALF_W, PINS, rng } from './track.js';
-import { wildMat, roadMat, wallMat, solidMat, groundMat, spriteMat, cityMat, riceMat, fenceMat, sandMat, aeroMat, beachMat, seaMat, shoreMat } from './shader.js';
+import { wildMat, roadMat, wallMat, solidMat, groundMat, spriteMat, cityMat, riceMat, fenceMat, sandMat, aeroMat, beachMat, seaMat, shoreMat, gemalt, echtNur, palmMat } from './shader.js';
 import { cityTex, buildCity } from './city.js';
 import { shopTex, buildShop } from './shop.js';
 import { tofuTex, tofu } from './tofu.js';
@@ -14,6 +14,7 @@ import { buildWest } from './west.js';
 import { floraTex, cellUv, crown } from './flora.js';
 import { leafy, cedar, inkless } from './retro.js';
 import { beachTex, buildBeach, SEA } from './beach.js';
+import { buildKueste } from './kueste.js';
 import { buildSky, skyMats } from './sky.js';
 
 const SEG = 30; // Knoten je Abschnitt
@@ -62,7 +63,7 @@ export class World {
     for (const [k, g] of this.chunks) if ((k < a || k > b) && !more.includes(k)) { this.drop(g); this.chunks.delete(k); }
     for (const k of all) if (budget > 0 && !this.chunks.has(k)) { const g = this.build(k); this.chunks.set(k, g); this.scene.add(g); budget--; }
   }
-  sunny() { if (!this.m.aero) { const t = beachTex(); this.m.aero = aeroMat(t, () => inkless(t, [11, 42, 60])); } this.m.beach ??= beachMat(); this.m.sea ??= seaMat(); this.m.shore ??= shoreMat(); }
+  sunny() { if (!this.m.aero) { const t = beachTex(); this.m.aero = gemalt(aeroMat(t, () => inkless(t, [11, 42, 60]))); this.m.glanz = gemalt(solidMat()); this.m.stein = echtNur(solidMat()); this.m.palm = palmMat(); this.m.haus2 = echtNur(cityMat(this.houses.uniforms.tMap.value, 2)); } this.m.beach ??= beachMat(); this.m.sea ??= seaMat(); this.m.shore ??= shoreMat(); }
   // Alle Materialien und Bilder schon beim Start auf die Grafikkarte laden, sonst ruckelt es beim Wechsel der Landschaft
   warmUp() {
     const w0 = this.warmed ??= {}, key = String(this.track.day), sea = this.track.places.includes('strand'); if ((w0[key] && (w0.sea || !sea)) || !this.track.mixed) return; w0[key] = true; if (sea) { w0.sea = true; this.sunny(); } this.m.flora ??= spriteMat(floraTex(), () => floraTex(true), 2); this.m.city ??= cityMat(cityTex(), 1); this.m.town ??= cityMat(suburbTex()); this.houses; this.tank; const w = this.warm = new THREE.Group(); w.n = 4;
@@ -83,8 +84,8 @@ export class World {
     };
     const any = () => i0 + ((r() * SEG) | 0), tint = (a = .8, b = .5) => { const v = a + r() * b; return [v, v, v * (.9 + r() * .2)]; };
     const cell = (c) => (r() < .5 ? [c / 4 + .002, (c + 1) / 4 - .002] : [(c + 1) / 4 - .002, c / 4 + .002]), pic = (n) => cellUv(n, r() < .5);
-    const tube = (i, d, h0, h1, R0, col, R1 = R0, N = 6, off = 0) => { const n = T.node(i), f = Math.sin(n.a), g = -Math.cos(n.a); for (let j = 0; j < N; j++) { const a = j / N * 6.2832, b = (j + 1) / N * 6.2832, P = (t, h, R) => { const o = pt(n, d + Math.cos(t) * R, h), z = Math.sin(t) * R + off; return [o[0] + f * z, o[1], o[2] + g * z]; }; solid.quad(P(a, h0, R0), P(b, h0, R0), P(b, h1, R1), P(a, h1, R1), undefined, col.map((c) => c * (.72 + .38 * Math.sin(a + 2.4)))); } };
-    const beam = (i, d0, d1, h0, h1, H, t, col, off = 0) => { const n = T.node(i), f = Math.sin(n.a), g = -Math.cos(n.a), P = (d, h, z) => { const o = pt(n, d, h); return [o[0] + f * (z + off), o[1], o[2] + g * (z + off)]; }, dk = col.map((c) => c * .5), lt = col.map((c) => Math.min(1, c * 1.15)); for (const z of [-t, t]) solid.quad(P(d0, h0, z), P(d1, h1, z), P(d1, h1 + H, z), P(d0, h0 + H, z), undefined, col); solid.quad(P(d0, h0, -t), P(d1, h1, -t), P(d1, h1, t), P(d0, h0, t), undefined, dk); solid.quad(P(d0, h0 + H, -t), P(d1, h1 + H, -t), P(d1, h1 + H, t), P(d0, h0 + H, t), undefined, lt); };
+    const tube = (i, d, h0, h1, R0, col, R1 = R0, N = 6, off = 0, M = solid) => { const n = T.node(i), f = Math.sin(n.a), g = -Math.cos(n.a); for (let j = 0; j < N; j++) { const a = j / N * 6.2832, b = (j + 1) / N * 6.2832, P = (t, h, R) => { const o = pt(n, d + Math.cos(t) * R, h), z = Math.sin(t) * R + off; return [o[0] + f * z, o[1], o[2] + g * z]; }; M.quad(P(a, h0, R0), P(b, h0, R0), P(b, h1, R1), P(a, h1, R1), undefined, col.map((c) => c * (.72 + .38 * Math.sin(a + 2.4)))); } };
+    const beam = (i, d0, d1, h0, h1, H, t, col, off = 0, M = solid) => { const n = T.node(i), f = Math.sin(n.a), g = -Math.cos(n.a), P = (d, h, z) => { const o = pt(n, d, h); return [o[0] + f * (z + off), o[1], o[2] + g * (z + off)]; }, dk = col.map((c) => c * .5), lt = col.map((c) => Math.min(1, c * 1.15)); for (const z of [-t, t]) M.quad(P(d0, h0, z), P(d1, h1, z), P(d1, h1 + H, z), P(d0, h0 + H, z), undefined, col); M.quad(P(d0, h0, -t), P(d1, h1, -t), P(d1, h1, t), P(d0, h0, t), undefined, dk); M.quad(P(d0, h0 + H, -t), P(d1, h1 + H, -t), P(d1, h1 + H, t), P(d0, h0 + H, t), undefined, lt); };
     if (T.fly) { this.m.city ??= cityMat(cityTex(), 1); this.air ??= skyMats(spriteMat); }
     if (bio === 'himmel') { const G = new THREE.Group(); buildSky(T, i0, SEG, G, Buf, this.m, this.air); return G; }
     if (bio === 'stadt') {
@@ -92,7 +93,7 @@ export class World {
       if (shop) { const own = new Buf(); buildShop(T, { solid, city: own }); G.add(own.mesh(this.m.shop), tofu(T, this.m.tofu)); }
       G.add(road.mesh(this.m.road), solid.mesh(this.m.solid), city.mesh(this.m.city)); this.gate(G, i0, pt); if (T.fly) buildSky(T, i0, SEG, G, Buf, this.m, this.air); return G;
     }
-    const dry = !!WEST[bio], sun = bio === 'strand', aero = new Buf(), sand = new Buf(), shore = new Buf(), sea = new Buf(); if (sun) this.sunny(); // dry: Wilder Westen
+    const dry = !!WEST[bio], sun = bio === 'strand', aero = new Buf(), sand = new Buf(), shore = new Buf(), sea = new Buf(), glanz = new Buf(), stein = new Buf(), palm = new Buf(), haus2 = new Buf(); if (sun) this.sunny(); // dry: Wilder Westen
     // Gelände: Querschnitt je Knoten, an den Grenzen gehen die Landschaften ineinander über
     const prof = Array.from({ length: SEG + 1 }, (_, i) => T.profile(i === SEG ? S0 + SEG * STEP - .01 : S0 + i * STEP)), lerp = (a, b, t) => a + (b - a) * t;
     const gy = (i, d) => { const p = prof[i - i0], a = Math.abs(d) - W; return d > 0 ? (a < 8 ? lerp(p.w, p.r1, Math.max(0, a - .8) / 7.2) : lerp(p.r1, p.r2, (a - 8) / 20)) : a < 9 ? lerp(-.1, p.l1, Math.max(0, a - 1.2) / 7.8) : lerp(p.l1, p.l2, (a - 9) / 19); };
@@ -121,8 +122,8 @@ export class World {
     const first = S0 >= 0 && S0 % ZONE === 0, mid = S0 >= 0 && S0 % ZONE === ZONE / 2;
     if (sun && !T.fly) { if (T.biome(S0 - 1) !== 'strand' && S0 > 0) this.coast(T, i0, -1, pt, ground, SEA); if (T.biome(S0 + SEG * STEP + 1) !== 'strand') this.coast(T, i0 + SEG, 1, pt, ground, SEA); }
     const wild = new Buf(), q = rng(k * 5003 + 7); // Gras am Rand, eigener Würfel, damit in den anderen Looks alles bleibt, wie es ist
-    if (['berg', 'sakura', 'reis'].includes(bio)) for (let j = 0; j < 84; j++) { const g = j % 2 ? 1 : -1, i = i0 + ((q() * SEG) | 0), z = .55 + q() * .75, w = z * (2.1 + q()), hoch = Math.max(prof[i - i0].w, 0) > .12, d = g * (W + (g > 0 && hoch ? .95 : bio === 'reis' ? .35 : .75) + q() * q() * (bio === 'reis' ? .9 : 4.5)), dry = q() < .62, a = dry ? 160 : q() < .5 ? 360 : 0, b = dry ? 360 : a ? 510 : 160; if (scene && scene !== 'galerie' && i > i0 + 2 && i < i0 + SEG - 2 && (g < 0) === (scene === 'hof' || scene === 'rast' || scene === 'ziel' || tank)) continue; board(i, d, (bio === 'reis' ? -.3 : Math.abs(d) > W + 1.2 && T.wide ? hy(i, d) : gy(i, d)) - .07, w, z, [.7505, 1 - (b - 2) / 512, .9995, 1 - (b - 2) / 512, .9995, 1 - (a + 2) / 512, .7505, 1 - (a + 2) / 512], g * -.25 + (q() - .5) * .5, Array(3).fill(.72 + q() * .4), wild); }
-    const G = new THREE.Group(), ctx = { T, r, i0, W, S0, gy: T.wide ? (i, d) => (Math.abs(d) > W + 1 ? hy(i, d) : gy(i, d)) : gy, board, any, tint, cell, pic, tube, beam, spr, flora, solid, town, haus, zapf, pt, first, mid, prof, scene, n: SEG, aero, sand, shore, sea }; if (dry) buildWest(bio, { ...ctx, ground, Buf }, G); else if (bio === 'vorort' || !TANKS.includes(bio)) this[bio](ctx); else {
+    if (['berg', 'sakura', 'reis'].includes(bio)) for (let j = 0; j < 84; j++) { const g = j % 2 ? 1 : -1, i = i0 + ((q() * SEG) | 0), z = .55 + q() * .75, w = z * (2.1 + q()), hoch = Math.max(prof[i - i0].w, 0) > .12, d = g * (W + (g > 0 && hoch ? .95 : .30) + w / 2 + q() * q() * (bio === 'reis' ? .6 : 4.5)), dry = q() < .62, a = dry ? 160 : q() < .5 ? 360 : 0, b = dry ? 360 : a ? 510 : 160; if (scene && scene !== 'galerie' && i > i0 + 2 && i < i0 + SEG - 2 && (g < 0) === (scene === 'hof' || scene === 'rast' || scene === 'ziel' || tank)) continue; board(i, d, (bio === 'reis' ? -.3 : Math.abs(d) > W + 1.2 && T.wide ? hy(i, d) : gy(i, d)) - .07, w, z, [.7505, 1 - (b - 2) / 512, .9995, 1 - (b - 2) / 512, .9995, 1 - (a + 2) / 512, .7505, 1 - (a + 2) / 512], g * -.25 + (q() - .5) * .5, Array(3).fill(.72 + q() * .4), wild); }
+    const G = new THREE.Group(), ctx = { T, r, i0, W, S0, gy: T.wide ? (i, d) => (Math.abs(d) > W + 1 ? hy(i, d) : gy(i, d)) : gy, board, any, tint, cell, pic, tube, beam, spr, flora, solid, town, haus, zapf, pt, first, mid, prof, scene, n: SEG, aero, sand, shore, sea, glanz, echt: { palm, haus: haus2, stein, wild } }; if (dry) buildWest(bio, { ...ctx, ground, Buf }, G); else if (bio === 'vorort' || !TANKS.includes(bio)) this[bio](ctx); else {
       const next = T.scene(k + 1) === 'tank', weg = (i, d, w = 0) => (tank && d < -3 && d > -W - 28 && i > i0 + 1 && i < i0 + SEG - 1) || (next && d < 0 && d + w / 2 > -W - 5.2 && i > i0 + 5 && i < i0 + 15); // Platz für die Tankstelle und davor für ihren Wegweiser
       this[bio]({ ...ctx, board: (i, d, h, w, ...a) => weg(i, d, w) || board(i, d, h, w, ...a), tube: (i, d, ...a) => weg(i, d) || tube(i, d, ...a) });
       const plant = { berg: (i, d) => { const z = 6 + r() * 5; board(i, d, -1, z, z, cell(r() < .5 ? 0 : 1), .25, tint()); }, sakura: (i, d) => { const z = 6 + r() * 4; board(i, d, -.6, z, z, pic(r() < .5 ? 'sakura1' : 'sakura2'), .25, tint(.85, .3), flora); }, bambus: (i, d) => { const z = 10 + r() * 4; for (const e of [-1.6, 1.4]) board(i, d + e, -.6, z * .45, z, pic(r() < .5 ? 'bambus1' : 'bambus2'), .3, tint(.55, .6), flora); } }[bio];
@@ -132,7 +133,7 @@ export class World {
       const i = Math.round(s / STEP); if (i < i0 || i >= i0 + SEG) continue; if ((scene === 'rast' || scene === 'ziel' || tank) && c.dir > 0) continue; const u = c.dir > 0 ? [.8755, .9995] : [.7505, .8745], fen = bio === 'bambus' ? .55 : 0;
       board(i, c.dir > 0 ? -W - .5 : W - .12, (c.dir > 0 ? .95 : 1) + fen, .85, 1.35, u, c.dir * .6, [1.05, 1.05, 1.05]);
     }
-    for (const [b, m] of [[road, 'road'], [wall, 'wall'], [ground, dry ? 'sand' : 'ground'], [solid, 'solid'], [rice, 'rice'], [fence, 'fence'], [spr, 'sprite'], [sand, 'beach'], [shore, 'shore'], [sea, 'sea'], [aero, 'aero']]) if (b.i.length) G.add(b.mesh(this.m[m]));
+    for (const [b, m] of [[road, 'road'], [wall, 'wall'], [ground, dry ? 'sand' : 'ground'], [solid, 'solid'], [rice, 'rice'], [fence, 'fence'], [spr, 'sprite'], [sand, 'beach'], [shore, 'shore'], [sea, 'sea'], [aero, 'aero'], [glanz, 'glanz'], [stein, 'stein'], [palm, 'palm'], [haus2, 'haus2']]) if (b.i.length) G.add(b.mesh(this.m[m]));
     if (wild.i.length) G.add(wild.mesh(this.m.wild ??= wildMat()));
     if (zapf.i.length) G.add(zapf.mesh(this.tank));
     if (haus.i.length) G.add(haus.mesh(this.houses));
@@ -171,7 +172,7 @@ export class World {
     for (let j = 0; j < 20; j++) { const i = any(), g = r() < .5 ? -1 : 1, d = g * (W + 1.7 + r() * 3), z = 1.8 + r() * 1.4; board(i, d, gy(i, d) - .35, z, z * .8, pic('busch'), g * -.3, tint(.8, .4), flora); }
     for (const g of [-1, 1]) for (let i = i0; i < i0 + SEG; i += 5) { if (scene === 'tank' && g < 0 && i > i0) break; const d = g * (W + .75), h = 3.5; tube(i, d, gy(i, d) - .3, h, .06, [.2, .14, .16], .05, 5); if (scene === 'tank' && g < 0) break; // vor der Tankstelle hängen keine Lampions
       const A = pt(T.node(i), d, h - .05), B = pt(T.node(i + 5), d, h - .05), at = (t) => A.map((v, k) => v + (B[k] - v) * t - (k === 1 ? .5 * 4 * t * (1 - t) : 0)); for (let k = 0; k < 6; k++) { const a = at(k / 6), b = at((k + 1) / 6); solid.quad(a, b, [b[0], b[1] + .03, b[2]], [a[0], a[1] + .03, a[2]], undefined, [.03, .03, .05]); }
-      for (const t of [.17, .39, .61, .83]) { const o = at(t), n = T.node(i + Math.round(t * 5)), c = Math.cos(n.a) * .23, s = Math.sin(n.a) * .23; flora.quad([o[0] - c, o[1] - .6, o[2] - s], [o[0] + c, o[1] - .6, o[2] + s], [o[0] + c, o[1], o[2] + s], [o[0] - c, o[1], o[2] - s], cellUv('lampion'), [1.7, 1.55, 1.35]); } }
+      for (const t of [.17, .39, .61, .83]) { const o = at(t), n = T.node(i + Math.round(t * 5)), c = Math.cos(n.a) * .23, s = Math.sin(n.a) * .23; const l = cellUv('lampion'), y = Math.sin(n.a) * .02, z = -Math.cos(n.a) * .02; for (const e of [-1, 1]) { const X = o[0] + y * e, Z = o[2] + z * e, L = e < 0 ? l : [l[2], l[1], l[0], l[3], l[6], l[5], l[4], l[7]]; flora.quad([X - c, o[1] - .6, Z - s], [X + c, o[1] - .6, Z + s], [X + c, o[1], Z + s], [X - c, o[1], Z - s], L, [1.7, 1.55, 1.35]); }; } }
     if (first || mid) { const i = i0 + 10, red = [.86, .2, .13], X = W + .75; for (const g of [-1, 1]) { tube(i, g * X, -.3, 6.4, .34, red, .28, 10); tube(i, g * X, -.3, .55, .42, [.08, .08, .11], .42, 10); } beam(i, -X - .9, X + .9, 5.1, 5.1, .5, .16, red); beam(i, -X - 1.5, 0, 6.65, 6.35, .5, .24, red); beam(i, 0, X + 1.5, 6.35, 6.65, .5, .24, red); beam(i, -X - 1.8, 0, 7.2, 6.85, .22, .34, [.09, .09, .13]); beam(i, 0, X + 1.8, 6.85, 7.2, .22, .34, [.09, .09, .13]); beam(i, -.4, .4, 5.6, 5.6, .8, .1, [.09, .09, .13]); }
   }
   // Bambuswald: Halme dicht an der Strasse, das Laub schliesst sich oben zum Tunnel
@@ -197,7 +198,7 @@ export class World {
     const roof = [.2, .23, .33]; for (const f of [-1, 1]) solid.quad(Q(-6, f * 4.4, 2.3), Q(6, f * 4.4, 2.3), Q(4.4, 0, 5.4), Q(-4.4, 0, 5.4), undefined, roof); for (const u of [-1, 1]) solid.quad(Q(u * 6, -4.4, 2.3), Q(u * 6, 4.4, 2.3), Q(u * 4.4, 0, 5.4), Q(u * 4.4, 0, 5.4), undefined, roof.map((v) => v * .8)); box(-4.6, 4.6, -.25, .25, 5.3, 5.7, [.09, .1, .15]); }
   }
   vorort(o) { buildSuburb({ ...o, n: SEG }); } // Vorstadt
-  strand(o) { buildBeach(o); }
+  strand(o) { buildBeach(o); buildKueste({ ...o, ...o.echt }); }
   gate(G, i0, pt) { // Zeittor, im Rennen Ortstafel und Ziel
     const T = this.track, W = HALF_W, on = (s) => s >= i0 * STEP && s < (i0 + SEG) * STEP, l = T.city ? [...(T.biome(T.city - 2) === 'stadt' ? [] : [[T.city - 2, 1]]), ...(T.finish ? [[T.finish, 2]] : [])] : T.free || T.finish ? [] : [[Math.ceil((i0 * STEP + .01) / GATE) * GATE, 0]];
     for (const [s, k] of l) if (on(s)) {

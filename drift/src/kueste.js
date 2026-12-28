@@ -1,0 +1,47 @@
+// Strand in «Realistic»: 3D-Palmen, Dünengras, Strassenlampen, normale Häuser, Schirme und Liegen. In den anderen Looks steht dort src/beach.js.
+// Alle Puffer hier (palm, haus, stein, wild) gibt es nur in «Realistic»
+import { rng } from './rng.js';
+import { STEP } from './track.js';
+import { place } from './houses.js';
+import { SEA } from './beach.js';
+
+// Zeilen in natur/palme.webp [v oben, v unten]: zwei grüne Wedel, trockener Wedel, Rinde
+const ROW = [[1, 1 - 320 / 1024], [1 - 320 / 1024, 1 - 640 / 1024], [1 - 640 / 1024, 1 - 800 / 1024]], BARK = [1 - 803 / 1024, 1 - 1021 / 1024], E = 3 / 1024;
+// Eine Palme: o = Fuss, H = Höhe, dir = Richtung, in die sie sich neigt, lean = wie weit
+export function palme(B, o, H, dir, lean, r) {
+  const at = (t) => [o[0] + Math.cos(dir) * lean * t * t, o[1] - .25 + (H + .25) * t, o[2] + Math.sin(dir) * lean * t * t], R = (t) => (.13 + .05 * (1 - t) + .16 * Math.exp(-t * 11)) * (H / 9) ** .5, N = 7, M = 9, tone = .85 + r() * .3, bark = [tone, tone, tone];
+  for (let i = 0; i < M; i++) { const a = at(i / M), b = at((i + 1) / M), p = R(i / M), q = R((i + 1) / M), u0 = i / M * H / 2.1, u1 = (i + 1) / M * H / 2.1; for (let j = 0; j < N; j++) { const s = j / N * 6.28319, e = (j + 1) / N * 6.28319, v0 = BARK[0] + (BARK[1] - BARK[0]) * j / N, v1 = BARK[0] + (BARK[1] - BARK[0]) * (j + 1) / N, P = (c, w, k) => [c[0] + Math.cos(w) * k, c[1], c[2] + Math.sin(w) * k]; B.quad(P(a, s, p), P(a, e, p), P(b, e, q), P(b, s, q), [u0, v0, u0, v1, u1, v1, u1, v0], bark); } }
+  const top = at(1), n = 23 + (r() * 6 | 0), dry = 2 + (r() * 2 | 0);
+  for (let f = 0; f < n; f++) {
+    const old = f / (n - 1), az = f * 2.39996 + r() * .3, dead = f >= n - dry, L = (dead ? 2.7 : 3.3 + r() * 1.1) * (.8 + H / 45) * (f < 3 ? .8 : 1), row = ROW[dead ? 2 : r() < .5 ? 0 : 1], half = dead ? .30 : .62 + r() * .1, K = 6, c = dead ? .5 + r() * .2 : .78 + .3 * (1 - old) + r() * .18, col = [c * (1 + old * .10), c, c * .95];
+    let el = 1.22 - old * 1.5 + (r() - .5) * .22; const drop = .19 + old * .05 + r() * .07; const pts = [[top[0], top[1] + .05, top[2]]], up = []; for (let k = 0; k < K; k++) { const p = pts[k], l = L / K; pts.push([p[0] + Math.cos(az) * Math.cos(el) * l, p[1] + Math.sin(el) * l, p[2] + Math.sin(az) * Math.cos(el) * l]); up.push([-Math.cos(az) * Math.sin(el), Math.cos(el), -Math.sin(az) * Math.sin(el)]); el = Math.max(-1.45, el - drop * (1 + k * .22)); } up.push(up[K - 1]);
+    const sx = -Math.sin(az), sz = Math.cos(az), mid = (row[0] + row[1]) / 2, twist = (r() - .5) * .5;
+    for (const g of [-1, 1]) { const fold = .62 + g * twist, cs = Math.cos(fold) * half, sn = -Math.sin(fold) * half, v = g < 0 ? row[0] - E : row[1] + E, edge = (k) => { const p = pts[k], w = up[k]; return [p[0] + sx * g * cs + w[0] * sn, p[1] + w[1] * sn, p[2] + sz * g * cs + w[2] * sn]; }; for (let k = 0; k < K; k++) { const u0 = E + (1 - 2 * E) * k / K, u1 = E + (1 - 2 * E) * (k + 1) / K; B.quad(pts[k], pts[k + 1], edge(k + 1), edge(k), [u0, mid, u1, mid, u1, v, u0, v], col); } }
+  }
+  for (let k = 0; k < 4; k++) { const a = k * 1.7 + r(), q = [top[0] + Math.cos(a) * .2, top[1] - .16 - r() * .12, top[2] + Math.sin(a) * .2], z = .13, u = [.1, BARK[0], .16, BARK[0], .16, BARK[1], .1, BARK[1]], c = [.62, .66, .36], V = [[z, 0, 0], [0, 0, z], [-z, 0, 0], [0, 0, -z]].map((d) => d.map((e, i) => q[i] + e)); for (let j = 0; j < 4; j++) for (const h of [z * 1.2, -z * 1.3]) { const t = [q[0], q[1] + h, q[2]]; B.quad(V[j], V[(j + 1) % 4], t, t, u, c); } } // Nüsse
+}
+export function buildKueste({ T, i0, n, W, gy, board, tube, beam, pt, palm, haus, stein, wild }) {
+  const r = rng(i0 * 271 + 9), end = i0 + n, zinc = [.36, .40, .46], any = () => i0 + ((r() * n) | 0), S = (i, d, h0, h1, R, c, R1, N, off) => tube(i, d, h0, h1, R, c, R1, N, off, stein), bar = (i, d0, d1, h0, h1, H, t, c, off) => beam(i, d0, d1, h0, h1, H, t, c, off, stein);
+  const wachs = (i, d, H, lean) => { const a = T.node(i).a, o = pt(T.node(i), d, gy(i, d)); palme(palm, o, H, a + (d < 0 ? Math.PI : 0) + (r() - .5) * 1.6, lean, r); };
+  // Geländer aus verzinktem Rohr
+  for (let i = i0; i < end; i++) { const p = T.node(i), q = T.node(i + 1); for (const g of [-W - .16, W + .14]) { for (const h of [.46, .86]) { const a = pt(p, g, h), b = pt(q, g, h), c = pt(q, g, h + .055), d = pt(p, g, h + .055); stein.quad(a, b, c, d, undefined, zinc); stein.quad(d, c, pt(q, g - .05, h + .055), pt(p, g - .05, h + .055), undefined, zinc); } if (i % 2 === 0) S(i, g, .1, .9, .035, zinc, .035, 5); } }
+  // Strassenlampen, eine Reihe je Seite versetzt
+  for (let i = i0 + 5; i < end; i += 10) for (const g of [-1, 1]) { const d = g * (W + 1.6), e = g * (W - .9); S(i, d, .1, 6.4, .075, zinc, .05, 7); bar(i, Math.min(d, e), Math.max(d, e), g < 0 ? 6.35 : 6.6, g < 0 ? 6.6 : 6.35, .07, .035, zinc); bar(i, e - .35, e + .35, 6.5, 6.5, .1, .13, zinc); bar(i, e - .3, e + .3, 6.44, 6.44, .06, .1, [6, 5.6, 4]); }
+  // Palmen an der Promenade, einzelne am Strand und zwischen den Häusern
+  for (let i = i0 + 1; i < end; i += 6) { wachs(Math.min(end - 1, i + (r() * 3 | 0)), -W - 3.3 - r() * 1.4, 7 + r() * 4, .6 + r() * 1.8); if (r() < .5) wachs(Math.min(end - 1, i + 2), W + 3 + r() * .7, 6.5 + r() * 3.5, .4 + r()); }
+  for (let k = 0; k < 2; k++) wachs(any(), -W - 7 - r() * 5, 6 + r() * 4, 1.5 + r() * 2.5);
+  // Dünengras zwischen Promenade und Sand, Büsche und Gräser rechts
+  const G = [.7505, 1 - 358 / 512, .9995, 1 - 358 / 512, .9995, 1 - 162 / 512, .7505, 1 - 162 / 512], H = [.7505, 1 - 508 / 512, .9995, 1 - 508 / 512, .9995, 1 - 362 / 512, .7505, 1 - 362 / 512], Q = [.502, .02, .748, .02, .748, .98, .502, .98], ton = () => Array(3).fill(.75 + r() * .4);
+  for (let j = 0; j < 46; j++) { const i = any(), z = .5 + r() * .7, w = z * (2 + r()), d = -W - 2.5 - w / 2 - r() * r() * 5; board(i, d, gy(i, d) - .1, w, z, G, (r() - .5) * .8, ton(), wild); }
+  for (let j = 0; j < 26; j++) { const i = any(), z = .4 + r() * .5, w = z * (2 + r()), d = W + 2.2 + w / 2 + r() * 3; board(i, d, gy(i, d) - .08, w, z, r() < .6 ? H : G, (r() - .5) * .8, ton(), wild); }
+  for (let j = 0; j < 22; j++) { const i = any(), far = j > 8, z = far ? 2.4 + r() * 2.6 : 1.1 + r() * .8, d = far ? W + 16 + r() * 12 : W + 2.6 + z * .6 + r() * 1.5; board(i, d, gy(i, d) - .2, z * 1.25, z, Q, (r() - .5) * .6, ton(), wild); }
+  // Häuser rechts, ab und zu ein Laden, dazwischen Lücken mit Palmen
+  let last = ''; for (let i = i0; i < end;) { const rest = end - i, w = rest < 12 ? rest : 6; if (w >= 6 && w < 8 && r() < .84) { const L = ['heim1', 'heim2', 'heim3', 'surya', 'haus'].filter((e) => e !== last), m = L[(r() * L.length) | 0], v = .92 + r() * .16; last = m; place(haus, T, m, i, i + 6, 1, W + 5.2 + r() * 2.6, 1, [v, v * (.97 + r() * .05), v * (.94 + r() * .1)]); } else for (let k = 0; k < 3; k++) wachs(Math.min(end - 1, i + 1 + k * 2), W + 6 + r() * 8, 7 + r() * 4, 1 + r() * 2); i += w; }
+  // Schirme mit zwei Liegen, alle in ruhigen Farben
+  const quer = (i, d, u, h) => { const m = T.node(i), p = pt(m, d, h); return [p[0] + Math.sin(m.a) * u, p[1], p[2] - Math.cos(m.a) * u]; }, kasten = (i, d0, d1, u0, u1, h0, h1, c, h2 = h0, h3 = h1) => { const V = (d, u, a) => quer(i, d, u, a), a = [V(d0, u0, h0), V(d1, u0, h2), V(d1, u1, h2), V(d0, u1, h0)], b = [V(d0, u0, h1), V(d1, u0, h3), V(d1, u1, h3), V(d0, u1, h1)]; for (let k = 0; k < 4; k++) stein.quad(a[k], a[(k + 1) % 4], b[(k + 1) % 4], b[k], undefined, c); stein.quad(...b, undefined, c); };
+  const STOFF = [[.62, .60, .54], [.13, .22, .34], [.56, .16, .12], [.60, .50, .30]]; for (let j = 0; j < 4; j++) { const i = i0 + 3 + ((j * 7 + r() * 4) | 0), d = -W - 8.5 - r() * 3.5, y = gy(i, d), c = STOFF[(r() * 4) | 0], k = 8, R = 1.45, h = y + 2.25; S(i, d, y - .3, h + .1, .025, [.55, .50, .42], .025, 5); for (let q = 0; q < k; q++) { const a = q / k * 6.28319, b = (q + 1) / k * 6.28319, P = (t, m, z) => quer(i, d + Math.cos(t) * m, Math.sin(t) * m, z), f = q % 2 ? c : c.map((e) => Math.min(.7, e * .25 + .42)); stein.quad(P(a, R, h - .42), P(b, R, h - .42), P(b, .5, h - .04), P(a, .5, h - .04), undefined, f); stein.quad(P(a, .5, h - .04), P(b, .5, h - .04), P(0, 0, h + .06), P(0, 0, h + .06), undefined, f); stein.quad(P(a, R, h - .42), P(b, R, h - .42), P(b, R, h - .6), P(a, R, h - .6), undefined, f); }
+    for (const u of [-1, 1]) { const x = u * .95, holz = [.42, .31, .20]; kasten(i, d - .95, d + .35, x - .3, x + .3, y + .26, y + .34, [.60, .58, .52]); kasten(i, d + .35, d + .95, x - .3, x + .3, y + .26, y + .34, [.60, .58, .52], y + .62, y + .70); for (const e of [-.85, .25]) for (const s of [-.27, .27]) kasten(i, d + e - .03, d + e + .03, x + s - .03, x + s + .03, y - .1, y + .28, holz); } }
+  // Pfahlreihe ins Wasser, weit draussen ein paar Segel
+  if (r() < .5) { const i = any(); for (let k = 0; k < 15; k++) { const d = -W - 12.5 - k * 1.05; S(i, d, SEA - 1.4, Math.max(SEA + .5, gy(i, d) + .75) - k * .02 + r() * .15, .13, [.20, .16, .12], .11, 6, (r() - .5) * .1); } }
+  if (r() < .45) { const i = any(), d = -W - 150 - r() * 150, z = 1 + r() * .5, s = r() < .5 ? -1 : 1, y = SEA, V = (u, h, e = 0) => quer(i, d + e, u * z * s, y + h * z); stein.quad(V(-3.6, .9), V(4.2, 1.1), V(3, -.2), V(-3.2, -.2), undefined, [.72, .73, .74]); stein.quad(V(.5, 1.3), V(-3.4, 1.4), V(.35, 11), V(.5, 11), undefined, [.72, .71, .67]); stein.quad(V(.9, 1.3), V(3.9, 1.3), V(.75, 9.4), V(.75, 9.4), undefined, [.68, .67, .64]); }
+}

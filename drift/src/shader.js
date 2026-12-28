@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { LIGHT, REAL, PICK } from './realglsl.js';
 const leer = () => { const t = new THREE.DataTexture(new Uint8Array([128, 128, 128, 0]), 1, 1); t.needsUpdate = true; return { value: t }; };
-export const NATUR = Object.fromEntries(['uBaum', 'uBaumN', 'uBlu', 'uStrA', 'uStrN', 'uGraA', 'uGraN', 'uFelA', 'uFelN', 'uMauA', 'uMauN'].map((k) => [k, leer()]));
+export const NATUR = Object.fromEntries(['uBaum', 'uBaumN', 'uBlu', 'uStrA', 'uStrN', 'uGraA', 'uGraN', 'uFelA', 'uFelN', 'uMauA', 'uMauN', 'uPalm', 'uSanA', 'uSanN'].map((k) => [k, leer()]));
 // Ein gemeinsames Licht für die ganze Welt: Mond, Scheinwerferkegel, Rücklichtschein, Nebel.
 export const U = {
   uCar: { value: new THREE.Vector3() }, uF: { value: new THREE.Vector3(0, 0, -1) }, uR: { value: new THREE.Vector3(1, 0, 0) },
@@ -67,7 +67,10 @@ THREE.ShaderChunk.colorspace_fragment += '\n#ifdef REAL\n#ifndef ARC\ngl_FragCol
 let on = false; export function realize(o) { o.traverse((q) => { for (const m of Array.isArray(q.material) ? q.material : q.material ? [q.material] : []) { if (!!m.defines?.REAL === on) continue; m.defines ??= {}; if (on) m.defines.REAL = 1; else delete m.defines.REAL; if (m.isShaderMaterial && !m.userData.real) { m.userData.real = true; m.fragmentShader = m.fragmentShader.replace(/}\s*$/, '\n#ifdef REAL\ngl_FragColor.rgb=pow(max(gl_FragColor.rgb,vec3(0.)),vec3(2.2))*1.5;\n#endif\n}'); } m.needsUpdate = true; } }); }
 // Was es nur in «Realistic» gibt: hohes Gras am Strassenrand
 const nur = [], ohne = []; export const gemalt = (m) => { m.visible = !on; ohne.push(m); return m; }; // gemalt: nur in den anderen Looks
-export const wildMat = () => { const m = spriteMat(new THREE.Texture(), null, 3); m.visible = on; nur.push(m); return m; };
+export const echtNur = (m) => { m.visible = on; nur.push(m); return m; };
+export const wildMat = () => echtNur(spriteMat(new THREE.Texture(), null, 3));
+// Palmen am Strand: Wedel mit durchscheinendem Licht, unten im Bild die Rinde
+export const palmMat = () => echtNur(mat('discard;', { cut: true, uniforms: { tMap: NATUR.uPalm }, head: 'uniform sampler2D tMap;', real: `vec4 t=texture2D(tMap,vU,-.5);float D=dist();bool holz=vU.y<.2185;if(!holz&&t.a<mix(.42,.22,smoothstep(12.,90.,D)))discard;start();vec3 c=t.rgb*vC;if(holz){float l=dot(t.rgb,vec3(.333));gR=.92;c*=1.12;bump(l*.018,smoothstep(22.,3.,D));}else{gR=.46;gT=.62;gA=.62+.38*smoothstep(.0,.5,vU.x);c*=vec3(1.10,1.02,.82);}gl_FragColor=vec4(haze(pbr(lin(min(c,vec3(.9))),vP),vP),1.);` }));
 // Wolkenmeer im Geheimlevel, nur «Realistic»: der Blick läuft in 20 Schritten durch eine 24 m dicke Schicht aus aufgetürmten Wolken (uW), der Mond beleuchtet sie von oben, die Stadt schimmert von unten durch
 export const meerMat = (tex) => { const m = mat('discard;', { side: THREE.BackSide, uniforms: { uW: { value: tex }, uB: { value: 0 } }, head: 'uniform sampler2D uW;uniform float uB;uniform mat4 projectionMatrix;uniform highp sampler2D uDeep;uniform vec2 uScreen;', real: `
  vec3 d=normalize(vP-uCam);float lo=uB-7.,y=uCam.y-lo,ta=-y/d.y,tb=(24.-y)/d.y,t0=max(0.,min(ta,tb)),t1=max(ta,tb);if(t1<=0.||t0>640.)discard;float deep=texture2D(uDeep,gl_FragCoord.xy*uScreen).g;if(deep<1.)deep=1e4;t1=min(min(t1,t0+46.+t0*.55),deep);if(t1<=t0)discard;
@@ -184,7 +187,7 @@ export const aeroMat = (map, soft) => pair(mat(` vec4 t=texture2D(tMap,vU,uRetro
 // Sand mit Rippen, gegen das Wasser hin nass (vC.r)
 export const beachMat = () => mat(`
  float n=vn(vP.xz*2.6),m=vn(vP.xz*.35),D=distance(vP,uCam),r=step(.62,fract(dot(vP.xz,vec2(.5,.86))*1.1+vn(vP.xz*.5)*2.2)); vec3 c=mix(vec3(.93,.82,.58),vec3(1.,.93,.72),m); c*=1.-.09*r*smoothstep(45.,12.,D); c*=1.-.12*step(.8,n)*smoothstep(30.,8.,D);
- if(uRetro>.5){vec4 g=texture2D(uGrit,vP.xz*.4),g2=texture2D(uGrit,vP.xz*.07);c=vec3(.80,.72,.56)*(.62+.42*g.r+.3*g2.a);} c=mix(c,vec3(.70,.60,.42)*(uRetro>.5?.8:1.),smoothstep(.25,.8,vC.r+(m-.5)*.25)); gl_FragColor=vec4(fog(raw(c,vP),vP),1.);`, { real: REAL.plain('if(gN.y<0.)gN=-gN;vec3 c=mix(vec3(.80,.70,.52),vec3(.88,.80,.63),vn(vP.xz*.35))*(.70+.36*g.r+.25*g2.a);float wt=smoothstep(.25,.8,vC.r+(g2.a-.5)*.25);c*=1.-.42*wt;gR=mix(.94,.22,wt);bump(sin(dot(vP.xz,vec2(.5,.86))*7.+vn(vP.xz*.5)*9.)*.006*(1.-wt)+f.r*.003,smoothstep(26.,3.,D));') });
+ if(uRetro>.5){vec4 g=texture2D(uGrit,vP.xz*.4),g2=texture2D(uGrit,vP.xz*.07);c=vec3(.80,.72,.56)*(.62+.42*g.r+.3*g2.a);} c=mix(c,vec3(.70,.60,.42)*(uRetro>.5?.8:1.),smoothstep(.25,.8,vC.r+(m-.5)*.25)); gl_FragColor=vec4(fog(raw(c,vP),vP),1.);`, { head: 'uniform sampler2D uSanA,uSanN;', real: `start();if(gN.y<0.)gN=-gN;float D=dist();vec2 su=vP.xz/2.6;vec4 sn=texture2D(uSanN,su),g2=texture2D(uGrit,vP.xz*.07),g=texture2D(uGrit,vP.xz*.4);vec3 c=mix(texture2D(uSanA,su).rgb,texture2D(uSanA,vP.zx/8.7+.3).rgb,.45)*vec3(1.62,1.53,1.38)*(.80+.34*g2.a);float tr=smoothstep(.60,.72,vn(vP.xz*2.3+7.))*(1.-vC.r),wt=smoothstep(.30,.85,vC.r+(g2.a-.5)*.22);c*=1.-.16*tr;c*=mix(vec3(1.),vec3(.52,.49,.46),wt);gR=mix(.96,.14,wt*wt);if(uWet>.01){c*=1.-.35*uWet;gR=mix(gR,.4,uWet*.7);}relief(sn,su,1.5*(1.-.85*wt));bump(vn(vP.xz*2.3+7.)*.05*(1.-wt)+g.r*.004,smoothstep(30.,4.,D));gl_FragColor=vec4(haze(pbr(lin(min(c,vec3(.92))),vP),vP),1.);` });
 // Meer: nur nach Ort in der Welt gemalt, so passen überlappende Flächen nahtlos zusammen
 const water = `vec3 sea(vec3 P,float D){vec3 V=P-uCam;float a=vn(P.xz*.16+uT*vec2(.10,.16)),b=vn(P.xz*.55-uT*vec2(.22,.12)),k=abs(vn(P.xz*.42+uT*.13)-.5);
  vec3 d=mix(vec3(.10,.74,.78),vec3(.05,.47,.82),smoothstep(24.,170.,D)); d=mix(d,d*1.14+.03,step(.55,a)); d+=vec3(.20,.22,.18)*smoothstep(.035,.01,k)*smoothstep(75.,18.,D); d+=vec3(.55)*step(.86,b)*smoothstep(130.,50.,D);

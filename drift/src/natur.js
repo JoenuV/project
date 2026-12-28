@@ -11,11 +11,14 @@ import fels from './natur/fels.webp';
 import felsn from './natur/felsn.webp';
 import mauer from './natur/mauer.webp';
 import mauern from './natur/mauern.webp';
+import palme from './natur/palme.webp';
+import sand from './natur/sand.webp';
+import sandn from './natur/sandn.webp';
 // Echte Bäume und Oberflächen für «Realistic» (Poly Haven, CC0, aufbereitet mit tools/natur). Farbe und dazu Normale x, y mit Rauheit bzw. Verdeckung.
 // Geladen wird erst, wenn der Look gewählt ist
-const L = { uBaum: baum, uBaumN: baumn, uBlu: bluete, uStrA: strasse, uStrN: strassen, uGraA: gras, uGraN: grasn, uFelA: fels, uFelN: felsn, uMauA: mauer, uMauN: mauern };
+const L = { uBaum: baum, uBaumN: baumn, uBlu: bluete, uStrA: strasse, uStrN: strassen, uGraA: gras, uGraN: grasn, uFelA: fels, uFelN: felsn, uMauA: mauer, uMauN: mauern, uPalm: palme, uSanA: sand, uSanN: sandn };
 let an = false;
 export function natur() {
   if (an) return; an = true;
-  for (const k in L) { const im = new Image(); im.onload = () => { const t = new THREE.Texture(im), b = k === 'uBaum' || k === 'uBaumN' || k === 'uBlu'; if (!b) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = b ? 4 : 8; t.minFilter = THREE.LinearMipmapLinearFilter; t.premultiplyAlpha = false; t.needsUpdate = true; NATUR[k].value = t; }; im.src = L[k]; }
+  for (const k in L) { const im = new Image(); im.onload = () => { const t = new THREE.Texture(im), b = k === 'uBaum' || k === 'uBaumN' || k === 'uBlu'; if (!b) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = b ? 4 : 8; if (k === 'uPalm') t.wrapT = THREE.ClampToEdgeWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.premultiplyAlpha = false; t.needsUpdate = true; NATUR[k].value = t; }; im.src = L[k]; }
 }
