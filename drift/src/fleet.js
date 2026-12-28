@@ -20,6 +20,7 @@ const LID = { hachi: [0.378, 0.654, [[[634,1979],[625,1973],[620,1968],[617,1962
 function lid(m, id, col) {
   const [x0, x1, G] = LID[id], pop = m.pop, M = new Mesh(), P = (s, r, k) => [s * (x0 + (x1 - x0) * k / 5), G[r][k][0] / 1000, -G[r][k][1] / 1000]; M.noHull = true;
   for (const s of X2) for (let r = 0; r < G.length - 1; r++) for (let k = 0; k < 5; k++) M.quad(P(s, r, k), P(s, r, k + 1), P(s, r + 1, k + 1), P(s, r + 1, k), col, [s * .52, 0, -1.85]);
+  for (const s of X2) for (let k = 0; k < 5; k++) { const a = P(s, 0, k), b = P(s, 0, k + 1), low = ([x, y, z]) => [x, y - .05, z - .035]; M.quad(a, b, low(b), low(a), id === 'hachi' ? 0x10131b : col, [s * .52, .5, -1.7]); } // Vorderkante, sonst sieht man unter den Deckel
   const g = m.lid = new THREE.Group(); add(g, M, 0, true, .9); m.body.add(g); m.pop = (k) => { const zu = k < .1; g.visible = zu; for (const q of m.pods) q.visible = !zu; pop(k); }; m.pop(0); return m;
 }
 const hachi = make('hachi', { pivot: [.71, -1.72], hang: [-.52, 1.13, 0] }, () => ({ pipes: [[-.47, .235, 2.08, .85]], eyes: [.51, .7, -2.0], lamps: V(.56, .67, 2.03) })); export const buildHachi = () => lid(hachi(), 'hachi', 0xeceef4);
