@@ -11,7 +11,7 @@ export class Puffs {
     this.P = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3); this.A = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); g.setAttribute('p', this.P); g.setAttribute('a', this.A);
     this.m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { uS: { value: 500 }, uRetro: U.uRetro, uDay: U.uDay },
       vertexShader: `uniform float uRetro;attribute vec3 p;attribute vec4 a;varying vec4 v;varying vec2 q;void main(){v=a;q=vec2(position.x,-position.y);vec4 c=modelViewMatrix*vec4(p,1.);if(a.x<=0.||c.z>-.35){gl_Position=vec4(2.,2.,2.,1.);return;}
-        gl_Position=projectionMatrix*c;float b=a.w>3.5?a.x*.6+1.:a.w>1.5&&a.w<2.5?a.x*.35:0.;if(b>0.){vec4 k=projectionMatrix*vec4(c.xy,min(c.z+b,-.35),1.);gl_Position.z=k.z/k.w*gl_Position.w;} // Feuer und Schein etwas nach vorn, sonst schneidet die Strasse sie gerade ab
+        gl_Position=projectionMatrix*c;float b=a.w>3.5?a.x*.6+1.:a.w>1.5&&a.w<2.5?a.x*.35:a.w<.5&&uRetro>.5?a.x*.7:0.;if(b>0.){vec4 k=projectionMatrix*vec4(c.xy,min(c.z+b,-.35),1.);gl_Position.z=k.z/k.w*gl_Position.w;} // Feuer und Schein etwas nach vorn, sonst schneidet die Strasse sie gerade ab
         gl_Position.xy+=position.xy*a.x*(a.w<.5&&uRetro>.5?2.5:1.6)*vec2(projectionMatrix[0][0]/projectionMatrix[1][1],1.);}`,
       fragmentShader: `uniform float uRetro,uDay;varying vec4 v;varying vec2 q;
         float h(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
