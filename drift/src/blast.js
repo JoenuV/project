@@ -69,26 +69,27 @@ export const BAYS = {
   hachi: { z0: -1.8, z1: -.85, y0: .75, y1: .86, w: .6 }, kaze: { z0: -1.8, z1: -1.0, y0: .61, y1: .78, w: .62 }, r32: { z0: -1.85, z1: -1.0, y0: .78, y1: .91, w: .64 },
   oni: { z0: -1.8, z1: -1.0, y0: .7, y1: .85, w: .62 }, yuki: { z0: -1.85, z1: -1.05, y0: .73, y1: .92, w: .62 }, miata: { z0: -1.6, z1: -.75, y0: .7, y1: .88, w: .58 },
   kei: { z0: -.3, z1: .55, y0: .62, y1: .62, w: .7, under: true }, king: { z0: -1.5, z1: -1.0, y0: .8, y1: 1.0, w: .6 }, delo: { z0: 1.25, z1: 1.95, y0: 1.0, y1: .95, w: .6 },
+  peel: { z0: 0, z1: .42, y0: .5, y1: .5, w: .56, right: true }, // rechts neben dem Fahrer
   demon: { z0: -1.75, z1: -1.0, y0: 1.12, y1: 1.12, w: .62 }, mad: { z0: -2.6, z1: -1.35, y0: 1.62, y1: 1.7, w: .6 },
 };
 // Ein Punkt im Motorraum. u: 0 vorn bis 1 hinten
-export function inBay(b, u = R(), side = r() * 2) { return b.under ? (R() < .45 ? [side * .62, .98, b.z0 - .03] : [Math.sign(side) * (b.w + .06), b.y0 + r() * .2, b.z0 + (b.z1 - b.z0) * u]) : [side * b.w, b.y0 + (b.y1 - b.y0) * u + .02, b.z0 + (b.z1 - b.z0) * u]; }
-// Ein brennendes Auto, jeden Augenblick aufrufen. c: { m Matrix der Karosserie, vx, vz Fahrt, bay Motorraum (BAYS), k Stärke 0..1, all: Wrack, ganz in Flammen, hood, top: Mitte und Höhe der Haube }
+export function inBay(b, u = R(), side = r() * 2) { return b.right ? [b.w + .04, b.y0 + side * .1, b.z0 + (b.z1 - b.z0) * u] : b.under ? (R() < .45 ? [side * .62, .98, b.z0 - .03] : [Math.sign(side) * (b.w + .06), b.y0 + r() * .2, b.z0 + (b.z1 - b.z0) * u]) : [side * b.w, b.y0 + (b.y1 - b.y0) * u + .02, b.z0 + (b.z1 - b.z0) * u]; }
+// Ein brennendes Auto, jeden Augenblick aufrufen. c: { m Matrix der Karosserie, vx, vz Fahrt, bay Motorraum (BAYS), k Stärke 0..1, all: Wrack, ganz in Flammen, hood, top: Mitte und Höhe der Haube, box: halbe Länge und Breite }
 // Fahrend brennt nur der Motor, der Wind zieht die Flammen als Schweif nach hinten. Das Wrack brennt überall
 export function burn(F, dt, c) {
   const S = F.s ??= {}, every = (n, hz, f) => { S[n] = (S[n] ?? 0) + dt * hz * Math.min(1, .25 + c.k); while (S[n] >= 1) { S[n]--; f(); } }, V = F.v ??= new THREE.Vector3(), speed = Math.hypot(c.vx, c.vz), wind = Math.min(1, speed / 12);
   const world = ([x, y, z]) => V.set(x, y, z).applyMatrix4(c.m), lick = (at, long, size, o) => F.emit(LICK, 0, 0, 0, { m: c.m, at, size: size * (.75 + R() * .5), long: long * (.7 + R() * .6), max: .4 + R() * .4, ax: 0, ay: 1, az: 0, ...o }), puff = (at, o) => { const p = world(at); F.emit(BALL, p.x, p.y, p.z, { max: 1, vx: c.vx * .7, vz: c.vz * .7, ...o }); };
-  if (c.all) {
-    const spot = () => (R() < .72 ? [r() * 1.25, c.top - .08 + R() * .22 + (R() < .3 ? .3 : 0), c.hood + .3 + R() * 2.9] : [r() * 1.2, c.top + r() * .1, c.hood + r() * .95]);
+  if (c.all) { const [L, W] = c.box, long = Math.max(.35, L * 2 - 1.3);
+    const spot = () => (R() < .72 ? [r() * 1.42 * W, c.top - .08 + R() * .22 + (R() < .3 ? .3 : 0), c.hood + .3 + R() * long] : [r() * 1.36 * W, c.top + r() * .1, c.hood + r() * .45 * L]);
     every('a', 40, () => lick(spot(), 2.5, .92)); every('b', 11, () => lick(spot(), 1.7, .52, { heat: 1.15 })); every('s', 16, () => { const [x, y, z] = spot(); puff([x, y + .45, z], { size: .62 * (.7 + R() * .6), grow: .58, max: 1.7 * (.7 + R() * .6), heat: .26, vy: 1.9 + R() * 1.3, rise: 1.5, drag: .5 }); });
     every('e', 14, () => { const p = world(spot()); F.sparks(1, p.x, p.y + .3, p.z, 3.2, { vy: 2.2 }); }); every('g', 12, () => { const p = world([r() * .5, c.top + .5, c.hood + 1.3]); F.glow(p.x, p.y, p.z, 5.5 * (.8 + R() * .4), .3, .46); }); return;
   }
-  const b = c.bay, mid = (b.z0 + b.z1) / 2, d = (up) => { const p = V.set(0, up, 1).transformDirection(c.m); return { ax: p.x * wind, ay: p.y + (1 - wind) * 1.1, az: p.z * wind }; };
-  every('h', 25, () => lick(inBay(b), 2.6, .44, d(b.under ? .22 : .5))); every('l', 13, () => lick(inBay(b, .55 + R() * .45), 3, .34, { ...d(b.under ? .15 : .36), max: .3 + R() * .3 })); every('c', 9, () => lick(inBay(b, R() * .5), 1.5, .3, { ...d(.9), heat: 1.12, max: .22 + R() * .25 }));
+  const n = Math.min(1, .35 + c.box[0] * .31), b = c.bay, mid = (b.z0 + b.z1) / 2, d = (up) => { const p = V.set(0, up, 1).transformDirection(c.m); return { ax: p.x * wind, ay: p.y + (1 - wind) * 1.1, az: p.z * wind }; };
+  every('h', 25, () => lick(inBay(b), 2.6, .44 * n, d(b.under || b.right ? .22 : .5))); every('l', 13, () => lick(inBay(b, .55 + R() * .45), 3, .34 * n, { ...d(b.under || b.right ? .15 : .36), max: .3 + R() * .3 })); every('c', 9, () => lick(inBay(b, R() * .5), 1.5, .3 * n, { ...d(.9), heat: 1.12, max: .22 + R() * .25 }));
   // Der Schweif: Feuerbälle reissen hinter dem Motor ab und werden zu Rauch
-  every('t', 11 + 9 * wind, () => { const p = inBay(b, .75 + R() * .25, r() * 1.4); puff([p[0], p[1] + .28 + R() * .22, p[2] + .35], { size: .25 + R() * .17, grow: .95, max: .45 + R() * .45, heat: .92, vy: 1.5 + R(), rise: 1.5, drag: 1.5, vx: c.vx * .74, vz: c.vz * .74 }); });
-  every('s', 11, () => { const p = inBay(b, 1, r() * 1.2); puff([p[0], p[1] + .6, p[2] + .6], { size: .32 + R() * .16, grow: .95, max: 1.2 + R() * .7, heat: .1, vy: 2.1 + R() * .8, rise: 1.8, drag: .9, vx: c.vx * .5, vz: c.vz * .5 }); });
-  every('e', 28, () => { const p = world(inBay(b)); F.sparks(1, p.x, p.y + .2, p.z, 2.8, { vx: c.vx * .55, vz: c.vz * .55, vy: 1.7 }); }); every('g', 12, () => { const p = world([0, b.y1 + .4, mid + .3]); F.glow(p.x, p.y, p.z, 3.4 * (.8 + R() * .4), .3, .46, { vx: c.vx * .8, vz: c.vz * .8 }); });
+  every('t', 11 + 9 * wind, () => { const p = inBay(b, .75 + R() * .25, r() * 1.4); puff([p[0], p[1] + .28 + R() * .22, p[2] + .35], { size: (.25 + R() * .17) * n, grow: .95 * n, max: .45 + R() * .45, heat: .92, vy: 1.5 + R(), rise: 1.5, drag: 1.5, vx: c.vx * .74, vz: c.vz * .74 }); });
+  every('s', 11, () => { const p = inBay(b, 1, r() * 1.2); puff([p[0], p[1] + .6, p[2] + .6], { size: (.32 + R() * .16) * n, grow: .95 * n, max: 1.2 + R() * .7, heat: .1, vy: 2.1 + R() * .8, rise: 1.8, drag: .9, vx: c.vx * .5, vz: c.vz * .5 }); });
+  every('e', 28, () => { const p = world(inBay(b)); F.sparks(1, p.x, p.y + .2, p.z, 2.8, { vx: c.vx * .55, vz: c.vz * .55, vy: 1.7 }); }); every('g', 12, () => { const p = world([0, b.y1 + .4, mid + .3]); F.glow(p.x, p.y, p.z, 3.4 * n * n * (.8 + R() * .4), .3, .46, { vx: c.vx * .8, vz: c.vz * .8 }); });
 }
 // Benzin brennt am Boden: x, z in der Welt, y Höhe der Strasse
 export function puddle(F, x, y, z, s) { F.emit(LICK, x, y - .05, z, { size: s * (.5 + R() * .3), long: 1.3 + R() * .9, max: .4 + R() * .4, heat: .95 }); }

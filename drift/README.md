@@ -35,7 +35,7 @@ Zurück in die Garage geht es immer: in der Pause mit «Return to garage» in je
 
 R32 (`src/r32.js`): schwarzes Allrad-Coupé mit vier runden Rückleuchten. Damit Schwarz bei Nacht lesbar bleibt, sind seine Fugen heller als der Lack (`seam`), und der Lack spiegelt (`lack` in `src/shell.js`, `carMat` in `src/shader.js`). Er fährt wie der dritte Stern vom Pass: knapp hinter AE86 und RX7, im Regen stark, dafür mit kleinem Driftwinkel.
 
-Reihenfolge in der Garage: wie in `CARS` (`src/physics.js`), zuerst die Strassenautos, dann der Twingo, zuletzt die drei mit Special. Gespeichert wird die `id` des Autos, `carAt` übersetzt ältere Speicherstände mit Nummern.
+Reihenfolge in der Garage: wie in `CARS` (`src/physics.js`), zuerst die Strassenautos bis zum Peel P50, dann der Twingo, zuletzt die drei mit Special. Gespeichert wird die `id` des Autos, `carAt` übersetzt ältere Speicherstände mit Nummern.
 
 Special: DeLorean, MadTruck und MadDemon haben in der Garage neben «Start run» einen zweiten Knopf «Special» mit einem eigenen Level.
 
@@ -62,6 +62,8 @@ Rastplatz (Berg) und Tankstelle (Vorstadt) liegen links und haben eine echte Ein
 An der Tankstelle bremst das Auto des Spielers von selbst (`valet`, `arrive` und `park` in `src/physics.js`): Wer auf den Platz fährt oder kurz davor ohne Drift nach links zieht, wird an der Leitplanke vorbei hineingeführt und steht am Schluss gerade vor den Zapfsäulen.
 
 Wetter (`src/weather.js`): klar, Regen oder «Random». Im Wechsel kommt und geht der Regen entlang der Strecke, Tropfen, nasse Strasse, Geräusch und Grip ändern sich weich.
+
+Peel P50 (`src/peel.js`): drei Räder, ein Scheinwerfer (`solo`), eigene Kameraabstände (`near`), neigt sich stärker (`lean`). `uBox` und `uTwin` im Shader passen Schatten und Lichtkegel an.
 
 Feuer und Explosion (`src/blast.js`): ein eigenes Teilchensystem (`Fire`) mit Flammenzungen, Feuerbällen, die zu Rauch abkühlen, Funken, Schein und Staubring. `bang` ist die Kettenexplosion (Motor, dann Tank mit Feuersäule), im FuryRumble mit weniger Teilchen (`lite`). `burn` ist das Feuer am Auto: Fahrend brennt nur der Motor, `BAYS` sagt je Auto, wo er sitzt (DeLorean hinten, Kei Truck unter der Ladefläche), und der Wind zieht die Flammen als Schweif nach hinten. Das Wrack brennt ganz.
 

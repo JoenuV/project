@@ -2,22 +2,23 @@ import * as THREE from 'three';
 // Ein gemeinsames Licht für die ganze Welt: Mond, Scheinwerferkegel, Rücklichtschein, Nebel.
 export const U = {
   uCar: { value: new THREE.Vector3() }, uF: { value: new THREE.Vector3(0, 0, -1) }, uR: { value: new THREE.Vector3(1, 0, 0) },
+  uBox: { value: new THREE.Vector2(.92, 2) }, uTwin: { value: 1 }, // eigenes Auto: halbe Breite und Länge für Schatten und Rücklicht; uTwin 0: ein einziger Scheinwerfer in der Mitte
   uCam: { value: new THREE.Vector3() }, uBrake: { value: 0 }, uFire: { value: 0 }, uOn: { value: 1 }, uWet: { value: 0 }, uT: { value: 0 }, uBlaze: { value: 0 }, uChar: { value: 0 }, // uBlaze: Feuerschein um das Auto, uChar: verkohlt
   uFace: { value: 0 }, // 1 im Fotomodus: Bilder von Bäumen und Schildern drehen sich zur Kamera
   uDay: { value: 0 }, // 0 Nacht, 1 Tag, dazwischen Abend
   uFog: { value: new THREE.Color(0x0c1630) }, uHaze: { value: 1 }, // uHaze: Dichte des Nebels, im Sandsturm höher
 };
 const common = `
-uniform vec3 uCar,uF,uR,uCam,uFog; uniform float uBrake,uFire,uOn,uWet,uT,uBlaze,uChar,uHaze,uDay; varying vec3 vP;
+uniform vec3 uCar,uF,uR,uCam,uFog; uniform vec2 uBox; uniform float uTwin,uBrake,uFire,uOn,uWet,uT,uBlaze,uChar,uHaze,uDay; varying vec3 vP;
 float h1(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i),h1(i+vec2(1,0)),f.x),mix(h1(i+vec2(0,1)),h1(i+vec2(1,1)),f.x),f.y);}
 float sq(float a){return a*a;}
 float lamp(vec3 p){vec3 L=p-uCar;float z=dot(L,uF),x=dot(L,uR);float s=1.+max(z,0.)*.27;
- float c=exp(-sq((x-.55-z*.05)/s)*2.2)+exp(-sq((x+.55+z*.05)/s)*2.2);
+ float c=exp(-sq((x-(.55+z*.05)*uTwin)/s)*2.2)+exp(-sq((x+(.55+z*.05)*uTwin)/s)*2.2);
  return uOn*min(1.25,c)*smoothstep(2.4,8.,z)*exp(-max(z-8.,0.)/24.)*smoothstep(7.,1.5,abs(L.y+z*.055));}
 float band(float l){float s=l*4.,f=fract(s);return (floor(s)+smoothstep(.35,.65,f))/4.;}
 vec3 litN(vec3 c,vec3 p,float n){float l=band(clamp(lamp(p)+(n-.5)*.14,0.,1.25));
- vec3 L=p-uCar;float z=max(-dot(L,uF),0.),x=dot(L,uR);
+ vec3 L=p-uCar;float z=max(2.-uBox.y-dot(L,uF),0.),x=dot(L,uR);
  float r=uOn*smoothstep(1.9,2.8,z)*exp(-max(z-2.,0.)/(2.6+uBrake*2.5))*exp(-x*x/(2.+z*.8))*smoothstep(3.,.0,abs(L.y));
  c+=c*vec3(3.4,3.2,1.9)*l+vec3(.34,.32,.15)*l*l;
  if(uBlaze>.01)c+=(c*2.4+.05)*vec3(1.,.5,.14)*band(min(1.25,uBlaze*exp(-dot(L,L)/48.)));
@@ -25,8 +26,8 @@ vec3 litN(vec3 c,vec3 p,float n){float l=band(clamp(lamp(p)+(n-.5)*.14,0.,1.25))
 // Am Tag: die dunkel gemalten Farben im Sonnenlicht, Grün wärmer, zu Helles wird weiss
 vec3 sunny(vec3 c){float g=clamp((c.g-max(c.r,c.b)*1.05)/max(c.g,.02)*5.,0.,1.);vec3 x=c*mix(vec3(2.4,2.3,2.15),vec3(2.9,2.65,1.4),g);float m=max(x.r,max(x.g,x.b));x/=max(1.,m);return mix(x,vec3(1.),clamp((m-1.7)*.16,0.,.55))*(1.-.2*uWet);}
 // Schatten des eigenen Autos und Schein von Bremslicht und Feuer am Tag
-vec3 sunlit(vec3 c,vec3 p){vec3 L=p-uCar;vec2 q=L.xz-vec2(.34,-.24);float z=dot(q,uF.xz),x=dot(q,uR.xz),e=max(abs(x)-.92,abs(z)-2.);c*=1.-.58*smoothstep(.16,-.02,e)*step(L.y,.25)*smoothstep(7.,0.,-L.y);
- float b=max(-dot(L,uF),0.);c+=vec3(.5,.03,.03)*uBrake*smoothstep(1.9,2.8,b)*exp(-max(b-2.,0.)/3.)*exp(-dot(L.xz,uR.xz)*dot(L.xz,uR.xz)/3.)*smoothstep(1.,0.,abs(L.y))*.5;
+vec3 sunlit(vec3 c,vec3 p){vec3 L=p-uCar;vec2 q=L.xz-vec2(.34,-.24);float z=dot(q,uF.xz),x=dot(q,uR.xz),e=max(abs(x)-uBox.x,abs(z)-uBox.y);c*=1.-.58*smoothstep(.16,-.02,e)*step(L.y,.25)*smoothstep(7.,0.,-L.y);
+ float b=max(2.-uBox.y-dot(L,uF),0.);c+=vec3(.5,.03,.03)*uBrake*smoothstep(1.9,2.8,b)*exp(-max(b-2.,0.)/3.)*exp(-dot(L.xz,uR.xz)*dot(L.xz,uR.xz)/3.)*smoothstep(1.,0.,abs(L.y))*.5;
  if(uOn>.01){float l=band(clamp(lamp(p),0.,1.25));c+=(c*vec3(.34,.31,.16)+vec3(.13,.12,.05))*l;c+=vec3(.42,.03,.03)*uOn*smoothstep(1.9,2.8,b)*exp(-max(b-2.,0.)/2.2)*exp(-dot(L.xz,uR.xz)*dot(L.xz,uR.xz)/2.5)*smoothstep(1.,0.,abs(L.y))*.4;} // Licht von Hand eingeschaltet
  if(uBlaze>.01)c+=vec3(1.,.5,.14)*.35*min(1.25,uBlaze*exp(-dot(L,L)/48.));return c*mix(vec3(1.),vec3(1.1,.8,.68),4.*uDay*(1.-uDay));} // am Abend golden
 vec3 lit(vec3 c,vec3 p,float n){if(uDay<.002)return litN(c,p,n);vec3 d=sunlit(sunny(c),p);return uDay>.998?d:mix(litN(c,p,n),d,uDay);}

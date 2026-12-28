@@ -157,9 +157,9 @@ test('Gegenverkehr: vier Stufen, beide Fahrbahnen, wer ausweicht wird so gut wie
   assert.ok(per.off === 0 && per.low > .9 && per.low < 2.2 && per.medium > 1.7 * per.low && per.high > 1.7 * per.medium);
   for (const spec of CARS.filter((c) => !c.ram)) for (const lane of [3, 2, 1, -.2, 4.4]) { // absichtlich hinein, danach nur Gas geradeaus auf derselben Spur
     const t = new Track(7), c = newCar(t, { ...spec }, false, lane), F = new Traffic(t, 'low', rng(7)), H = human(.1, true, () => lane); c.s = 6; F.next = 0; F.lead = Infinity; let u, hit = null, hits = 0, after = 0, stuck = 0, room = 9;
-    for (let k = 0; k < 120 * 60 && !(hits && !F.cars.length); k++) { t.ensure(c.s + 500); if (k % 2 === 0) u = H(c); const h = c.harm; step(c, u, 1 / 120); const b = F.step(c, 1 / 120, hits ? null : () => [FLEET[lane === 2 ? 1 : 0], 0]); if (b) { hits++; hit = b; after = c.harm - h; } for (const o of F.cars) if (Math.abs(o.s - c.s) < 3) room = Math.min(room, Math.abs(o.d - c.d) - o.spec.box[1] - spec.box[1]); if (hits) stuck++; assert.ok(Number.isFinite(c.x + c.z + c.v) && Math.abs(c.d) < HALF_W); }
+    for (let k = 0; k < 120 * 60 && !(hits && !F.cars.length); k++) { t.ensure(c.s + 500); if (k % 2 === 0) u = H(c); const h = c.harm; step(c, u, 1 / 120); const b = F.step(c, 1 / 120, hits ? null : () => [FLEET[lane === 2 ? 1 : 0], 0]); if (b) { hits++; hit = b; after = c.harm - h; } for (const o of F.cars) if (Math.abs(o.s - c.s) < o.spec.box[0] + spec.box[0]) room = /* nur solange sie nebeneinander sind */ Math.min(room, Math.abs(o.d - c.d) - o.spec.box[1] - spec.box[1]); if (hits) stuck++; assert.ok(Number.isFinite(c.x + c.z + c.v) && Math.abs(c.d) < HALF_W); }
     console.log(spec.id, lane, 'Treffer', hits, 'Wucht', (hit?.b ?? 0).toFixed(0), 'Schaden', after.toFixed(2), 'vorbei nach', (stuck / 120).toFixed(1) + 's');
-    if (lane === 1 && !hits) assert.ok(room > .1 && room < 9, spec.id + ' fährt durch ein Auto hindurch'); // grob gelenkt und knapp vorbei
+    if ((lane === 1 || (lane === 2 && spec.id === 'peel')) && !hits) assert.ok(room > (spec.id === 'peel' ? 0 : .1) && room < 9, spec.id + ' fährt durch ein Auto hindurch, Abstand ' + room); // grob gelenkt und knapp vorbei, der schmale Peel auch auf Spur 2
     else if (lane !== -.2) assert.ok(hits === 1 && after > .05 && after <= .43 && !F.cars.length && stuck < 120 * 6, spec.id + ' hängt fest auf ' + lane);
     if (lane === 3) assert.ok(outcome({ b: hit.b, before: 0 }, SMOKE) === 'dent' && c.harm >= SMOKE && outcome({ b: hit.b, before: c.harm }, SMOKE) === 'blast', spec.id + ' zweiter Frontalunfall muss explodieren');
   }
@@ -405,7 +405,7 @@ test('Zeitsprung: gleiche Kurven, andere Landschaft, Höhe ohne Knick und wieder
 });
 
 test('Reihenfolge der Autos: die mit Special am Schluss, alte Speicherstände zeigen noch auf dasselbe Auto', () => {
-  assert.deepEqual(CARS.map((c) => c.name), ['AE86', 'RX7', 'R32', 'RX7 FC', 'Impreza', 'Miataaaaaaa', 'Kei Truck', 'Twingo', 'DeLorean', 'MadDemon', 'MadTruck']);
+  assert.deepEqual(CARS.map((c) => c.name), ['AE86', 'RX7', 'R32', 'RX7 FC', 'Impreza', 'Miataaaaaaa', 'Kei Truck', 'Peel P50', 'Twingo', 'DeLorean', 'MadDemon', 'MadTruck']);
   ['hachi', 'kaze', 'oni', 'yuki', 'king', 'miata', 'kei', 'mad', 'delo', 'demon'].forEach((id, i) => { assert.equal(CARS[carAt(i)].id, id); assert.equal(CARS[carAt(id)].id, id); });
   assert.equal(carAt(-1, -1), -1); assert.equal(carAt('weg'), 0); assert.equal(CARS[MAD].id, 'mad');
 });
@@ -502,7 +502,7 @@ test('Eigene Orte: es kommen nur die gewählten zu ihrer Zeit, alle gleich oft, 
 
 test('Perspektiven: jedes Auto hat einen Platz für Fahrer, Haube und Kamera hinten, im Drift dreht der Blick zur Fahrtrichtung', () => {
   assert.deepEqual(VIEWS, ['Chase', 'Fixed', 'Hood', 'Driver']);
-  for (const { id, box } of CARS) { const S = SEATS[id]; assert.ok(S, id); const [x, y, z] = S.eye; assert.ok(x > .2 && x < S.w - .2, id + ' sitzt rechts'); assert.ok(y > S.cut[0] + .1 && y < S.roof[0], id + ' Augen zwischen Brett und Dach'); assert.ok(z > S.roof[1] && z < 1 && S.cut[1] < S.roof[1]);
+  for (const { id, box } of CARS) { const S = SEATS[id]; assert.ok(S, id); const [x, y, z] = S.eye; if (S.solo) assert.equal(x, 0); else assert.ok(x > .2 && x < S.w - .2, id + ' sitzt rechts'); assert.ok(y > S.cut[0] + .1 && y < S.roof[0], id + ' Augen zwischen Brett und Dach'); assert.ok(z > S.roof[1] && z < 1 && S.cut[1] < S.roof[1]);
     for (const port of [false, true]) for (const v of [1, 2, 3]) { const q = seat(v, id, 0, port), l = seat(v, id, .7, port), r = seat(v, id, -.7, port); assert.ok([...q.at, q.yaw, q.pitch, q.fov].every(Number.isFinite)); assert.ok(l.yaw <= q.yaw && r.yaw >= q.yaw && Math.abs(l.yaw) < .7); if (v === 1) { assert.ok(q.at[2] > box[0] && q.at[1] > 2.9, id + ' hinten oben'); if (!port) assert.ok(!l.yaw); } } }
   assert.ok(turnOf({ drift: 1, beta: .7, steer: 0 }) < -1 && turnOf({ drift: 0, beta: 0, steer: 1 }) > 1); // Gegenlenken im Drift
 });
@@ -527,5 +527,5 @@ test('Vorspann: das Auto driftet ohne Sprung ins Bild und steht am Schluss genau
 
 test('Motorbrand: jedes Auto hat seinen Motorraum, vorne vor der Scheibe, beim DeLorean hinten, beim Kei Truck unter der Ladefläche', () => {
   for (const { id, box } of CARS) { const b = BAYS[id]; assert.ok(b, id); assert.ok(b.z0 < b.z1 && b.z0 > -box[0] - .2 && b.z1 < box[0] && b.w < box[1], id); for (let i = 0; i < 200; i++) { const [x, y, z] = inBay(b); assert.ok(Math.abs(x) < box[1] + .1 && y > .4 && y < 2 && z >= b.z0 - .04 && z <= b.z1, id); }
-    if (id === 'delo') assert.ok(b.z0 > 1); else if (id === 'kei') assert.ok(b.under && b.z0 > SEATS[id].eye[2] && b.z1 < 1); else assert.ok(b.z1 <= SEATS[id].cut[1] + .2, id + ' brennt vor der Scheibe'); }
+    if (id === 'delo') assert.ok(b.z0 > 1); else if (id === 'kei') assert.ok(b.under && b.z0 > SEATS[id].eye[2] && b.z1 < 1); else if (b.right) assert.ok(id === 'peel' && b.z0 >= 0); else assert.ok(b.z1 <= SEATS[id].cut[1] + .2, id + ' brennt vor der Scheibe'); }
 });
