@@ -42,7 +42,7 @@ export function zones(seed, all) {
 }
 const KEYS = ['w', 'r1', 'r2', 'l1', 'l2', 'g'];
 // Abwechslung am Berg: jeder 60-m-Abschnitt kann eine Szene haben (src/hill.js), dafür wird das Gelände ebener
-export const SCENE = 60, HILL = { dorf: { w: .1, r1: .1, r2: 14 }, hof: { l1: -.1, l2: -13 }, rast: { l1: -.1, l2: -8 }, galerie: {}, schrein: { w: .1, r1: 1.2, r2: 12 } };
+export const SCENE = 60, HILL = { dorf: { w: .1, r1: .1, r2: 14 }, hof: { l1: -.1, l2: -13 }, rast: { l1: -.1, l2: -8 }, galerie: {}, schrein: { w: .1, r1: 1.2, r2: 12 }, ziel: { w: .1, r1: .1, r2: 14 } };
 // In diesen Orten gibt es Tankstellen, etwa alle 1,2 km eine (Track.station)
 export const TANKS = ['vorort', 'berg', 'sakura', 'bambus', 'reis', 'stadt'];
 const BAG = [['dorf', .17], ['hof', .15], ['rast', .3], ['galerie', .09], ['schrein', .07]]; // Anteile, der Rest bleibt Wald

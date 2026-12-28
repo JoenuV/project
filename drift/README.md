@@ -79,6 +79,8 @@ Garage: der Tofu Shop (`src/tofu.js`, Umwandler `tools/cars/shop.mjs`) steht in 
 
 Häuser (`src/houses.js`, Dateien `src/cars/haus.bin` und `haus.webp`, Umwandler `tools/haus`): 16 Gebäude und ein Torii aus 3D-Dateien für Stadt (`FRONT` in `src/city.js`) und Vorstadt (`HOMES`, `SHOPS`, `BLOCKS` in `src/suburb.js`). `place` stellt ein Haus gerade an die Strasse und rückt es in Kurven zurück. Im Bild sind Wände auf .66 gedämpft, Helles leuchtet nachts; die Deckung sagt, was am Tag wieder Glas wird (.75 Fenster, .88 Schaufenster). Material: `cityMat(…, 2)`.
 
+Schluss von Akina (`valley` in `src/akina.js`, Szene `ziel` in `src/hill.js`): kein Stadtende, sondern Wald, letzte Kurve und das Ziel beim Parkplatz vor dem kleinen Museum am Fuss des Berges, wie es im Manga und an der echten Strasse in Ikaho liegt. `guests` sind die Autos der Zuschauer. Das Ziel blieb bei 8622 m, damit alte Bestzeiten gelten.
+
 Tankstellen gibt es in den Orten aus `TANKS` (`src/biome.js`), etwa alle 1,2 km eine; `Track.station` sucht je Zone den geradesten Abschnitt mit Platz, `profile` macht die linke Seite dort eben.
 
 Tankstelle (`buildTank` in `src/suburb.js`, Dateien `src/cars/tank.bin` und `tank.webp`, Umwandler `tools/tank`): 886 statt 467 868 Dreiecke, die Einzelheiten sind Fotos des Modells. Ecken mit vierfacher Farbe gelten im Material `cityMat(…, 2)` als beleuchtet, Ecken mit Blau 0 sind Boden mit eigener Helligkeit und eigenem Licht. `uDach` wirft das Dachlicht in «Realistic» auf die Autos.

@@ -48,7 +48,7 @@ export class Track {
   roomy(k) { for (let i = 0; i <= SCENE / STEP; i += 3) if (this.room((k * SCENE) / STEP + i, -1).d < WIDE) return false; return true; }
   // So viel weiter links steht die Leitplanke bei Meter s (Rastplatz), sonst 0
   bay(s) {
-    const k = Math.floor(s / SCENE); if (k < 2) return 0; let q = this.lay; if (q?.k !== k) { const e = this.scene(k); q = { k, on: e === 'rast' || e === 'tank' }; if (this.length >= (k + 1) * SCENE) this.lay = q; } return q.on ? bay(s - k * SCENE) : 0;
+    const k = Math.floor(s / SCENE); if (k < 2) return 0; let q = this.lay; if (q?.k !== k) { const e = this.scene(k); q = { k, on: e === 'rast' || e === 'tank' || e === 'ziel' }; if (this.length >= (k + 1) * SCENE) this.lay = q; } return q.on ? bay(s - k * SCENE) : 0;
   }
   land(s) { return this.biome(s); } // Querschnitt neben der Strasse
   profile(s) {
