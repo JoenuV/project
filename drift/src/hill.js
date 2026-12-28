@@ -2,11 +2,12 @@ import { STEP } from './track.js';
 import { rng } from './rng.js';
 import { bay, BAY } from './biome.js';
 import { A, uv, kit, apron, PATH } from './suburb.js';
+import { put } from './houses.js';
 
 // Abwechslung am Berg: Weiler, Hof mit Absperrtonnen, Rastplatz, Steinschlag-Galerie und Schrein, dazu Strommasten und Werbetafeln.
 // Welcher Abschnitt was bekommt, sagt Track.scene(k); das passende Gelände steht in HILL (src/biome.js)
 export function buildHill(o, S) {
-  const { T, r, i0, n, W, gy, board, tube, beam, solid, town, pt, S0 } = o, { level, lot, face, house, wall, crate, g3 } = kit(o), end = i0 + n;
+  const { T, r, i0, n, W, gy, board, tube, beam, solid, town, haus, pt, S0 } = o, { level, lot, face, house, wall, crate, g3 } = kit(o), end = i0 + n;
   const box = (i, u0, u1, d0, d1, h0, h1, col) => { // Quader: u entlang, d quer, h über der Strasse beim Knoten i
     const m = T.node(i), Q = (u, d, h) => { const p = pt(m, d, h); return [p[0] + Math.sin(m.a) * u, p[1], p[2] - Math.cos(m.a) * u]; }, V = [[u0, d0], [u1, d0], [u1, d1], [u0, d1]];
     V.forEach((a, k) => { const b = V[(k + 1) % 4]; solid.quad(Q(...a, h0), Q(...b, h0), Q(...b, h1), Q(...a, h1), undefined, col); }); solid.quad(Q(u0, d0, h1), Q(u1, d0, h1), Q(u1, d1, h1), Q(u0, d1, h1), undefined, col.map((c) => c * 1.1)); };
@@ -47,10 +48,10 @@ export function buildHill(o, S) {
       if ((i - a) % 3 === 0) { box(i, -.32, .32, -W - .95, -W - .4, -3, H, con); beam(i, -W - .9, W + .4, H - .42, H - .42, .42, .22, [.3, .32, .37]); } if (i % 5 === 0) { beam(i, W - 1.6, W - .5, H - .55, H - .55, .12, .16, [6, 5.2, 3.6]); beam(i, -1.2, 1.2, H - .5, H - .5, .1, .12, [6, 5.2, 3.6]); } }
     for (const i of [a, b]) { beam(i, -W - 1, W + .6, H - .1, H - .1, 1, .3, con); beam(i, W + .15, W + 5, 0, 0, H + 1.6, .3, con); for (let k = 0; k < 12; k++) beam(i, -W + .2 + k, -W + .7 + k, H + .18, H + .18, .36, .33, k % 2 ? [.9, .68, .1] : [.05, .05, .07]); }
   }
-  if (S === 'schrein') { // Rotes Tor, Steintreppe mit Laternen, oben der kleine Schrein
-    const m = i0 + 15, red = [.86, .2, .13], ink = [.09, .09, .13], st = [.42, .44, .47], c = W + 2.4; for (const u of [-1.9, 1.9]) { box(m, u - .2, u + .2, c - .2, c + .2, 0, 4.3, red); box(m, u - .28, u + .28, c - .28, c + .28, 0, .45, ink); } box(m, -2.5, 2.5, c - .12, c + .12, 3.35, 3.65, red); box(m, -3, 3, c - .17, c + .17, 4.2, 4.55, red); box(m, -3.3, 3.3, c - .26, c + .26, 4.55, 4.75, ink); box(m, -.25, .25, c - .1, c + .1, 3.65, 4.2, ink);
-    box(m, -2.6, 2.6, W + .7, c + 1, -.2, .06, st); for (let k = 0; k < 16; k++) { const d = c + 1 + k * .42; box(m, -1.4, 1.4, d, d + .5, k * .3 - 1.4, k * .3 + .34, k % 2 ? st : st.map((v) => v * .85)); }
-    for (let k = 0; k < 4; k++) for (const u of [-1.95, 1.95]) { const d = c + 1.2 + k * 2, h = Math.max(.1, (k * 2 + .2) / .42 * .3); box(m, u - .16, u + .16, d - .16, d + .16, h - 1.2, h + .8, st); box(m, u - .24, u + .24, d - .24, d + .24, h + .8, h + 1.2, [5, 3.4, 1.4]); box(m, u - .36, u + .36, d - .36, d + .36, h + 1.2, h + 1.34, ink); }
+  if (S === 'schrein') { // Holztor, Steintreppe mit Laternen, oben der kleine Schrein
+    const m = i0 + 15, ink = [.09, .09, .13], st = [.42, .44, .47], c = W + 2.4; { const p = T.node(m); put(haus, 'torii', pt(p, c - .45, .34), -Math.sin(p.a), Math.cos(p.a), 4.9, [1.6, 1.38, 1.2]); } // Tor aus einer 3D-Datei, schaut zur Strasse
+    box(m, -3.1, 3.1, W + 1.1, c + 1, -.4, .36, st.map((v) => v * .9)); box(m, -1.5, 1.5, W + .72, W + 1.1, -.4, .18, st); for (let k = 0; k < 16; k++) { const d = c + 1 + k * .42; box(m, -1.4, 1.4, d, d + .5, Math.min(0, k * .1), k * .3 + .4, k % 2 ? st : st.map((v) => v * .85)); }
+    for (let k = 0; k < 4; k++) for (const u of [-1.95, 1.95]) { const d = c + 1.2 + k * 2, h = Math.max(.1, (k * 2 + .2) / .42 * .3); box(m, u - .16, u + .16, d - .16, d + .16, h - 3, h + .8, st); box(m, u - .24, u + .24, d - .24, d + .24, h + .8, h + 1.2, [5, 3.4, 1.4]); box(m, u - .36, u + .36, d - .36, d + .36, h + 1.2, h + 1.34, ink); }
     const e = c + 7.8, Y = 4.95; box(m, -4, 4, e - .3, e + 6, 1, Y, [.34, .35, .38]); box(m, -2, 2, e + 1.6, e + 4.6, Y, Y + 2.3, [.42, .16, .11]); box(m, -1.3, 1.3, e + 1.52, e + 1.6, Y + .3, Y + 1.9, [5, 3.6, 1.7]); for (const u of [-1.3, -.45, .4, 1.25]) box(m, u - .05, u + .05, e + 1.44, e + 1.5, Y + .3, Y + 1.9, ink);
     const q = T.node(m), R = (u, d, h) => { const p = pt(q, d, h); return [p[0] + Math.sin(q.a) * u, p[1], p[2] - Math.cos(q.a) * u]; }, y = Y + 2.1; for (const [d, col] of [[e + .7, [.22, .26, .3]], [e + 5.5, [.15, .18, .21]]]) solid.quad(R(-3, d, y), R(3, d, y), R(2.5, e + 3.1, y + 1.7), R(-2.5, e + 3.1, y + 1.7), undefined, col); box(m, -2.8, 2.8, e + 2.95, e + 3.25, y + 1.6, y + 1.9, ink);
     for (const u of [-1.98, 1.98]) solid.quad(R(u, e + 1.6, Y + 2.2), R(u, e + 4.6, Y + 2.2), R(u, e + 3.1, y + 1.6), R(u, e + 3.1, y + 1.6), undefined, [.42, .16, .11]);

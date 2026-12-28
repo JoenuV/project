@@ -69,7 +69,7 @@ export class World {
   }
   // Der Lauf ist vorbei: hinter dem letzten gebauten Abschnitt führt die Strasse in die Stadt
   goHome(s) { this.track.goHome((Math.max(...this.chunks.keys()) + 1) * SEG * STEP, s); this.paint(); }
-  paint() { if (this.track.zone(0) === 'berg') this.m.town ??= cityMat(suburbTex()); if (this.track.city) this.m.city ??= cityMat(cityTex(), 1); if (this.track.home) { this.m.shop ??= cityMat(shopTex()); this.m.tofu ??= cityMat(tofuTex()); } }
+  paint() { this.houses; if (this.track.zone(0) === 'berg') this.m.town ??= cityMat(suburbTex()); if (this.track.city) this.m.city ??= cityMat(cityTex(), 1); if (this.track.home) { this.m.shop ??= cityMat(shopTex()); this.m.tofu ??= cityMat(tofuTex()); } }
   build(k) {
     const T = this.track, r = rng(k * 7919 + 13), i0 = k * SEG, W = HALF_W, S0 = i0 * STEP, own = T.biome(S0), pinned = !T.fly && T.tight(k), bio = pinned && !PINS[own] && !WEST[own] && own !== 'stadt' ? 'berg' : own /* nach einem Zeitsprung mitten in einer Haarnadel */, scene = bio === 'berg' || bio === 'vorort' ? T.scene(k) : null;
     const road = new Buf(), wall = new Buf(), ground = new Buf(), solid = new Buf(), spr = new Buf(), flora = new Buf(), rice = new Buf(), fence = new Buf(), town = new Buf(), haus = new Buf();
