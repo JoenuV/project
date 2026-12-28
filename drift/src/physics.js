@@ -29,17 +29,10 @@ export const CARS = [
   // fährt auf Rädern, fly: kann auf Knopfdruck abheben (glide). Zeitsprung bei 88 Meilen pro Stunde: main.js (flux) und time.js
   { id: 'delo', box: [2.16, 1.03], fly: true, name: 'DeLorean', kind: 'Flying time machine', note: 'Can lift off. Hit 88 mph to jump in time.',
     top: 46, acc: 10.5, grip: 9, slide: 19.4, angle: 0.72, wet: 0.84, brake: 22, calm: 15, stats: [6, 6, 7, 9] },
-  // Endzeit-Auto: rammt wie der MadTruck, aber schnell und ohne Anhänger (tough: Mauern schaden weniger)
-  { id: 'demon', box: [2.72, 1.13], ram: true, tough: 0.65, name: 'MadDemon', kind: 'Wasteland muscle', note: 'Blown V8 with spikes. Rams and drifts.',
-    top: 56, acc: 17.5, grip: 9.4, slide: 21.5, angle: 0.72, wet: 0.84, brake: 24, calm: 16, stats: [10, 10, 6, 9] },
-  // Sattelzug: tow = Anhänger (Kupplung hinter der Mitte, Kupplung bis Achse, bis Heck, halbe Breite), ram = schleudert andere Autos weg, ohne selbst Schaden zu nehmen
-  { id: 'mad', box: [2.8, 1.16], tow: { hitch: 1.5, axle: 4.6, tail: 6.35, w: 1.12 }, ram: true, name: 'MadTruck', kind: 'War machine', note: 'Rams everything off the road.',
-    top: 47, acc: 11, grip: 10, slide: 19, angle: 0.4, wet: 0.92, brake: 21, calm: 14, stats: [6, 7, 7, 4] },
 ];
 // Bis Dezember 2026 wurde die Nummer in dieser alten Reihenfolge gespeichert
 const OLD = ['hachi', 'kaze', 'oni', 'yuki', 'king', 'miata', 'kei', 'mad', 'delo', 'demon'];
 export const carAt = (v, none = 0) => { const i = CARS.findIndex((c) => c.id === (typeof v === 'number' ? OLD[v] : v)); return i < 0 ? none : i; };
-export const MAD = CARS.findIndex((c) => c.id === 'mad');
 // Womit der Gegenverkehr unterwegs ist: zwei weisse Kastenwagen und zwei blaue Mini-Pritschen, jeder mit eigenem Modell
 const TRUCK = { id: 'truck', box: [2.45, .97] }, KEI = CARS.find((c) => c.id === 'kei');
 export const FLEET = [TRUCK, KEI, TRUCK, KEI];
@@ -48,19 +41,12 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), ramp = (a, b, v) => { co
 const ease = (v, to, rate, dt) => v + (to - v) * (1 - Math.exp(-rate * dt));
 
 // phi = Fahrtrichtung, beta = Driftwinkel (Karosserie = phi + beta), s/d = Lage auf der Strecke
-export const START = 6, LONG = 15; // Startplatz; mit Anhänger weiter vorne, damit er ganz auf der Strecke steht
-export function newCar(track, spec, wet, d = 0, s = spec.tow ? LONG : START) {
+export const START = 6; // Startplatz
+export function newCar(track, spec, wet, d = 0, s = START) {
   const p = track.at(s);
-  return hitch({ track, spec, wet: +wet, x: p.x + Math.cos(p.a) * d, y: p.y, z: p.z + Math.sin(p.a) * d, phi: p.a, beta: 0, v: 0, s, d, steer: 0,
-    drift: 0, driftT: 0, manji: 0, flick: 0, glide: 0, sway: 0, idle: 0, swung: false, peak: 0, fixed: false, spin: 0, whirl: 0, whip: 0, wayL: 9, wayR: 9, spinT: 0, alt: 0, climb: 0, air: 0, spun: 0, back: 0, valet: false, pit: 0, served: -1, flipT: 0, held: 9, sweep: 0, side: 0, aim: 0, turn: 0, boost: 0, hit: 0, braking: false, k: 0, gap: 9, touch: 0, touchAt: 0, harm: 0, rest: 0 });
+  return { track, spec, wet: +wet, x: p.x + Math.cos(p.a) * d, y: p.y, z: p.z + Math.sin(p.a) * d, phi: p.a, beta: 0, v: 0, s, d, steer: 0,
+    drift: 0, driftT: 0, manji: 0, flick: 0, glide: 0, sway: 0, idle: 0, swung: false, peak: 0, fixed: false, spin: 0, whirl: 0, whip: 0, wayL: 9, wayR: 9, spinT: 0, alt: 0, climb: 0, air: 0, spun: 0, back: 0, valet: false, pit: 0, served: -1, flipT: 0, held: 9, sweep: 0, side: 0, aim: 0, turn: 0, boost: 0, hit: 0, braking: false, k: 0, gap: 9, touch: 0, touchAt: 0, harm: 0, rest: 0 };
 }
-// Anhänger: psi = seine Richtung, c.tow.b = sein Rechteck für Zusammenstösse. hitch() stellt ihn gerade hinter das Auto
-export function hitch(c) {
-  if (!c.spec.tow) return c;
-  c.tow ??= { b: { track: c.track, spec: { box: [(c.spec.tow.tail + 0.6) / 2, c.spec.tow.w] }, beta: 0 } }; c.tow.psi = c.tow.kin = c.phi + c.beta; tow(c, 0, true); return c;
-}
-// Die Achse folgt der Kupplung wie an einer Schnur (kin). Dazu schleudert das Heck nach aussen (out): die Fliehkraft zieht,
-// eine weiche Feder hält dagegen, darum schwingt es nach und schlägt beim Richtungswechsel um. Das Heck bleibt zwischen den Mauern
 // Wohin die Nase zeigt: Fahrtrichtung, Driftwinkel und Pirouette
 export const head = (c) => c.phi + c.beta + (c.spin || 0);
 
@@ -157,7 +143,7 @@ function fixed(c, input, dt, w, swipe) {
 }
 
 // Pirouette: ohne Drift den Lenker abrupt von einem Anschlag zum anderen reissen dreht das Auto einmal ganz herum (360). Wer den Lenker
-// dort hält, bleibt bei 180 Grad stehen und rutscht rückwärts, beim Loslassen dreht das Auto fertig. Mit Anhänger geht das nicht.
+// dort hält, bleibt bei 180 Grad stehen und rutscht rückwärts, beim Loslassen dreht das Auto fertig.
 // Zählt nur mit dem Daumen oder der Maus (input.thumb), Tasten springen immer. Taste E löst es dort direkt aus
 const RIP = 0.2; // so viele Sekunden darf der Weg von Anschlag zu Anschlag höchstens dauern
 const TAU = Math.PI * 2, WHIRL = 4.3; // WHIRL: Drehtempo in rad/s, ein 360 dauert so gut anderthalb Sekunden
@@ -167,7 +153,7 @@ function twirl(c, input, dt) {
   if (rip) c.whip = rip; else if (u * c.whip < 0.55) c.whip = 0;
   const press = !!input.spin || !!c.whip, fresh = press && !c.pressed; c.pressed = press;
   if (!c.spin) {
-    if (!fresh || c.spec.tow || c.v < 11 || c.pit || c.rest) return;
+    if (!fresh || c.v < 11 || c.pit || c.rest) return;
     c.whirl = (c.whip || c.drift || Math.sign(c.steer) || 1) * 0.5; c.back = c.spinT = 0; c.halfway = c.foul = c.undo = false;
   }
   c.spinT += dt; if (input.drift && c.spinT < 0.2) c.undo = true; // gleich darauf Drift gedrückt: es war nur der Schwung in die Kurve
@@ -228,7 +214,7 @@ export function step(c, input, dt) {
   // Auf dem Rastplatz bis zum Stillstand gebremst: das Auto bleibt geparkt, bis man nach dem Loslassen wieder lenkt oder Drift drückt
   if (c.rest) {
     const go = input.drift || Math.abs(input.steer) > 0.4; if (!input.brake && !go) c.rest = 2;
-    if (c.rest === 2 && go) c.rest = 0; else { c.turn = c.aim = c.v = c.drift = c.touch = c.boost = 0; c.beta = ease(c.beta, 0, 5, dt); if (c.track.scene(Math.floor(c.s / SCENE)) === 'tank') c.harm = Math.max(0, c.harm - dt / 3.5); tow(c, dt); return; } // an der Tankstelle wird repariert
+    if (c.rest === 2 && go) c.rest = 0; else { c.turn = c.aim = c.v = c.drift = c.touch = c.boost = 0; c.beta = ease(c.beta, 0, 5, dt); if (c.track.scene(Math.floor(c.s / SCENE)) === 'tank') c.harm = Math.max(0, c.harm - dt / 3.5); return; } // an der Tankstelle wird repariert
   }
 
   arrive(c); if (c.pit) park(c, dt); else {
@@ -283,11 +269,11 @@ export function step(c, input, dt) {
       const impact = c.v * Math.sin(Math.min(1.5, Math.abs(rel))) * (c.touch < 0 && track.bay(at) ? 0.4 : 1); // Leitplanke an Ein- und Ausfahrt ist gutmütig
       c.phi = along - rel * 0.25;
       c.v *= 1 - clamp(impact * 0.075, 0.005, 0.6);
-      if (impact > 2.2) { c.hit = impact; harm(c, impact * 0.012 * (spec.tough ?? 1)); c.drift = 0; c.boost = 0; c.beta *= 0.3; c.turn = c.aim = 0; }
+      if (impact > 2.2) { c.hit = impact; harm(c, impact * 0.012); c.drift = 0; c.boost = 0; c.beta *= 0.3; c.turn = c.aim = 0; }
       push(); // der Aufprall dreht das Auto, die Ecken nochmals prüfen
     } else c.v *= 1 - 0.35 * dt; // Heck streift nur
   }
-  c.k = p.k; c.y = p.y + c.alt; tow(c, dt); if (c.braking && c.v < 0.3 && c.d < -HALF_W - 1 && track.bay(c.s) > 3) c.rest = 1;
+  c.k = p.k; c.y = p.y + c.alt; if (c.braking && c.v < 0.3 && c.d < -HALF_W - 1 && track.bay(c.s) > 3) c.rest = 1;
 }
 
 // Schaden 0..1: ab SMOKE raucht der Motor, bei 1 ist das Auto kaputt und muss in die Garage

@@ -1,7 +1,6 @@
 import { settle } from './physics.js';
 import * as THREE from 'three';
 import { rng } from './track.js';
-import { roll } from './race.js';
 
 // Der kleine Laden in der Stadt: hier wohnen die Autos und hier endet jeder Drift-Lauf.
 // Masse in Metern: u entlang der Strasse ab T.home, d quer (rechts +), h hoch. Der Laden steht rechts, der Parkplatz direkt davor.
@@ -98,9 +97,3 @@ export class Parking {
   }
 }
 
-// Mit Anhänger passt niemand auf den Parkplatz: am Strassenrand vor dem Laden ausrollen
-export class Halt {
-  constructor(c) { this.c = c; this.halt = true; this.phase = 0; this.end = c.track.home + 28; }
-  get done() { return this.phase === 4; }
-  step(dt) { const c = this.c; if (this.phase === 4) { c.braking = true; return; } roll(c, -3.4, this.end, dt); this.phase = c.v > 6 ? 0 : c.v > 0 ? 1 : 4; }
-}

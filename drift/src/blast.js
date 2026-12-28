@@ -69,7 +69,6 @@ export const BAYS = {
   hachi: { z0: -1.8, z1: -.85, y0: .75, y1: .86, w: .6 }, kaze: { z0: -1.8, z1: -1.0, y0: .61, y1: .78, w: .62 }, r32: { z0: -1.85, z1: -1.0, y0: .78, y1: .91, w: .64 },
   oni: { z0: -1.8, z1: -1.0, y0: .7, y1: .85, w: .62 }, yuki: { z0: -1.85, z1: -1.05, y0: .73, y1: .92, w: .62 }, miata: { z0: -1.6, z1: -.75, y0: .7, y1: .88, w: .58 },
   kei: { z0: -.3, z1: .55, y0: .62, y1: .62, w: .7, under: true }, king: { z0: -1.5, z1: -1.0, y0: .8, y1: 1.0, w: .6 }, delo: { z0: 1.25, z1: 1.95, y0: 1.0, y1: .95, w: .6 },
-  demon: { z0: -1.75, z1: -1.0, y0: 1.12, y1: 1.12, w: .62 }, mad: { z0: -2.6, z1: -1.35, y0: 1.62, y1: 1.7, w: .6 },
 };
 // Ein Punkt im Motorraum. u: 0 vorn bis 1 hinten
 export function inBay(b, u = R(), side = r() * 2) { return b.under ? (R() < .45 ? [side * .62, .98, b.z0 - .03] : [Math.sign(side) * (b.w + .06), b.y0 + r() * .2, b.z0 + (b.z1 - b.z0) * u]) : [side * b.w, b.y0 + (b.y1 - b.y0) * u + .02, b.z0 + (b.z1 - b.z0) * u]; }
@@ -93,14 +92,13 @@ export function burn(F, dt, c) {
 // Benzin brennt am Boden: x, z in der Welt, y Höhe der Strasse
 export function puddle(F, x, y, z, s) { F.emit(LICK, x, y - .05, z, { size: s * (.5 + R() * .3), long: 1.3 + R() * .9, max: .4 + R() * .4, heat: .95 }); }
 // Kettenexplosion. k: Grösse, vx/vz: Schwung, calm: ohne grellen Blitz, floor: Höhe der Strasse. Gibt zurück, wie stark und wann es nochmals knallt: [Sekunden, Stärke]
-export function bang(F, x, y, z, { k = 1, vx = 0, vz = 0, calm = false, floor = y - .7, lite = false } = {}) { // lite: weniger Teilchen, wenn viele Autos auf einmal explodieren
+export function bang(F, x, y, z, { k = 1, vx = 0, vz = 0, calm = false, floor = y - .7} = {}) {
   const put = (n, f) => { for (let i = 0; i < Math.round(n); i++) f(i); };
   const flash = (s, max, heat, wait = 0) => { if (!calm || heat < .7) F.glow(x, y + .4, z, s * k, max, heat, { wait, vx: vx * .4, vz: vz * .4 }); };
   // quellender Feuerball: Bälle schiessen auseinander, bremsen ab und steigen
   const ball = (n, v, s, max, wait = 0, o = {}) => put(n, () => { const a = R() * 6.28, b = R(), h = v * (.35 + R() * .75) * k; F.emit(BALL, x + r() * .7 * k, y + R() * .5 * k, z + r() * .7 * k, { size: s * (.6 + R() * .6) * k, grow: s * 2.6 * k, max: max * (.7 + R() * .6), wait: wait + R() * .06, heat: .8 + R() * .22, drag: 3, rise: 2.3 * k, vx: vx * .5 + Math.cos(a) * h * Math.sqrt(1 - b * b * .7), vy: b * h * .95 + 1.2, vz: vz * .5 + Math.sin(a) * h * Math.sqrt(1 - b * b * .7), ...o }); });
   const soot = (n, s, max, wait, up = 2.6) => put(n, () => F.emit(BALL, x + r() * 1.7 * k, y + .5 + R() * 1.5 * k, z + r() * 1.7 * k, { size: s * (.7 + R() * .6) * k, grow: s * 1.0, max: max * (.7 + R() * .6), wait: wait + R() * .5, heat: .16, vy: up + R() * 1.6, rise: up * .6, drag: .5, vx: vx * .2 + r() * 1.3, vz: vz * .2 + r() * 1.3, style: 1 }));
   const comet = (n, v, tail, o = {}) => put(n, (i) => { const a = i / n * 6.28 + r() * .7, up = .45 + R() * .75, s = v * (.75 + R() * .5); F.emit(SPARK, x, y + .2, z, { size: .07 * k, max: .85 + R() * .7, g: 9.5, drag: .35, vx: vx * .3 + Math.cos(a) * s, vy: s * up, vz: vz * .3 + Math.sin(a) * s, tail: tail * k, floor, ...o }); });
-  if (lite) { flash(12, .18, 1); ball(9, 6.4, .9, 1.15); put(8, (i) => F.emit(BALL, x + r() * .7 * k, y + .3, z + r() * .7 * k, { size: (.6 + R() * .4) * k, grow: 1.3 * k, max: .8 + R() * .6, wait: .1 + i * .03, heat: 1, drag: 1.5, rise: 3 * k, vy: (12 - i * .7) * k, vx: vx * .3 + r() * 1.6, vz: vz * .3 + r() * 1.6 })); flash(9, .3, .8, .22); ball(5, 7.5, .6, .8, .22); comet(3, 9 * k, .22); soot(5, 1, 1.9, .45, 3); F.sparks(16, x, y, z, 14 * k, { vx: vx * .4, vz: vz * .4, floor }); F.emit(RING, x, floor + .12, z, { size: 1.2 * k, grow: 22 * k, max: .5, heat: .6 }); return []; }
   // Kettenexplosion: erst der Motor, dann der Tank mit einer Feuersäule, am Schluss regnet Glut
   flash(9, .16, .9); ball(9, 5.2, .62, .9); F.sparks(24 * k, x, y, z, 11 * k, { floor }); const second = .22, third = .52; // die ersten 0,4 s laufen in Zeitlupe
   flash(17, .2, 1, second); flash(9, 1, .7, second); ball(17, 7.2, .95, 1.3, second); put(20, (i) => F.emit(BALL, x + r() * .8 * k, y + .3, z + r() * .8 * k, { size: (.62 + R() * .4) * k, grow: 1.35 * k, max: 1 + R() * .7, wait: second + i * .026, heat: 1.05, drag: 1.5, rise: 3.2 * k, vy: (15 - i * .38) * k, vx: r() * 1.6, vz: r() * 1.6 })); F.emit(RING, x, floor + .12, z, { size: 1.2 * k, grow: 25 * k, max: .6, heat: .7, wait: second });

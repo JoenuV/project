@@ -12,15 +12,12 @@ export const BIOMES = {
   strand: { name: 'Beach', w: 0, r1: .2, r2: 2.4, l1: -.5, l2: -2.2, g: 0, hard: true, day: true, fog: [.05, .13, .24], sky: [1, 1.05, 1.1] },
   stadt: { name: 'City', w: 0, r1: .1, r2: .1, l1: -.1, l2: -.1, g: .3, hard: true, fog: [.05, .085, .19], sky: [1, 1, 1] },
 };
-// Ödland, nur im Special der Endzeit-Autos (src/waste.js), darum nicht in BIOMES und nicht wählbar
-export const WASTE = {
-  ruine: { name: 'Dead city', w: 0, r1: 0, r2: 0, l1: 0, l2: 0, g: .2, hard: true, fog: [.5, .24, .13], sky: [1, .92, .9] },
-  wueste: { name: 'Dune sea', w: 0, r1: .9, r2: 4.5, l1: .6, l2: 3.6, g: .3, fog: [.78, .43, .2], sky: [1.05, 1.02, 1] },
-  sturm: { name: 'Sandstorm', w: 0, r1: .1, r2: .3, l1: .1, l2: .3, g: .2, hard: true, fog: [.6, .35, .17], sky: [.9, .85, .8] },
+// Wilder Westen, nur nach dem Zeitsprung ins Jahr 1885 (src/west.js), darum nicht in BIOMES und nicht wählbar
+export const WEST = {
+  wueste: { name: 'Desert', w: 0, r1: .9, r2: 4.5, l1: .6, l2: 3.6, g: .3, fog: [.78, .43, .2], sky: [1.05, 1.02, 1] },
   schlucht: { name: 'Red canyon', w: 0, r1: .1, r2: .2, l1: .1, l2: .2, g: .4, hard: true, fog: [.62, .28, .15], sky: [1, .9, .86] },
-  oel: { name: 'Oil fields', w: 0, r1: 0, r2: 0, l1: 0, l2: 0, g: .2, hard: true, fog: [.4, .19, .12], sky: [.82, .7, .7] },
 };
-export const LAND = { ...BIOMES, ...WASTE }, HEAT = { fog: [.52, .26, .14], sky: [1, .95, .92] }; // HEAT: Reisfelder nach der Druckwelle
+export const LAND = { ...BIOMES, ...WEST };
 // Luft am Tag: Nebel und Farbe des Himmels, GOLD: Abendrot auf dem Heimweg
 export const DAY = { strand: { fog: [.7, .91, .97], sky: [1, 1, 1] }, reis: { fog: [.74, .9, .92], sky: [1, 1, .99] }, vorort: { fog: [.76, .89, .96], sky: [1, 1, 1] } }, GOLD = [.98, .56, .34];
 // Jeder Ort geht am Tag und in der Nacht. Eine Wahl heisst «strand:tag» oder «strand:nacht», ein Name allein nimmt die übliche Zeit (day)

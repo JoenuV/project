@@ -15,8 +15,6 @@ export const SEATS = {
   kei: { cut: [.95, -1.56], roof: [1.66, -1.06], w: .7, eye: [.32, 1.4, -.42], dash: 1.14, hood: [1.12, -1.74] },
   king: { cut: [1.0, -1.02], roof: [1.37, -.35], w: .74, eye: [.36, 1.22, .22], hood: [1.19, -.72] },
   delo: { cut: [.77, -1.2], roof: [1.19, -.32], w: .78, eye: [.36, 1.04, .26], hood: [1.06, -1.1] },
-  demon: { cut: [1.1, -.98], roof: [1.5, -.12], w: .78, eye: [.4, 1.38, .34], hood: [1.95, -.3] },
-  mad: { cut: [1.72, -1.06], roof: [2.23, -.98], w: .82, eye: [.42, 2.08, -.2], dash: 1.84, hood: [2.5, -1.0], back: [5.2, 9.4] },
 };
 const BACK = [3.15, 3.3];
 // Kamera im Auto: Ort, Blick (yaw nach rechts, pitch nach unten) und Öffnung. Im Drift schaut sie etwas dorthin, wohin das Auto rutscht, hochkant mehr, dort ist das Bild schmal

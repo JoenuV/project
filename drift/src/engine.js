@@ -15,8 +15,6 @@ export const ENGINES = {
   kei: { idle: 1050, red: 7800, hits: even(3, [1, .84, .93]), tone: [[205, 1, .009], [520, .85, .005], [1240, .75, .0024]], rasp: .3, crack: .25, mass: .6, gain: .85 }, // Dreizylinder, knattert
   king: { idle: 1000, red: 8800, hits: even(4, [1, .84, 1.04, .78]), tone: [[126, 1.1, .014], [330, 1, .008], [790, .8, .0044], [1900, .5, .002]], rasp: .34, turbo: 1.3, crack: 1.3, mass: .55, gain: 1.05 },
   delo: { idle: 800, red: 6600, hits: [[0, 1], [.15, .8], [.333, .96], [.483, .82], [.667, 1], [.817, .78]], tone: [[108, 1, .015], [280, .8, .008], [660, .45, .004]], rasp: .15, crack: .3, mass: .9, gain: .95, hum: 1 }, // V6, in der Luft summt der Fluxkompensator
-  demon: { idle: 700, red: 6400, hits: [[0, 1], [.11, .72], [.25, 1.05], [.375, .8], [.51, .95], [.61, .7], [.75, 1], [.88, .84]], tone: [[72, 1.2, .022], [176, 1, .013], [430, .7, .006], [1000, .4, .0028]], rasp: .3, whine: 1, crack: 1.2, mass: 1, gain: 1.1 }, // V8 mit Kompressor
-  mad: { idle: 550, red: 3900, hits: [[0, 1], [.12, .8], [.25, 1], [.37, .74], [.5, 1.05], [.62, .8], [.75, .95], [.87, .78]], tone: [[54, 1.3, .03], [128, 1.1, .018], [330, .7, .008], [860, .42, .003]], rasp: .4, whine: .6, turbo: .6, crack: .6, mass: 1.7, gain: 1.15 },
   truck: { idle: 620, red: 3600, hits: even(4, [1, .9, .97, .86]), tone: [[88, 1, .02], [240, .8, .01], [900, .6, .0022], [2300, .45, .0008]], rasp: .3, turbo: .4, crack: 0, mass: 1.5, gain: 1 }, // Diesel, nagelt
 };
 export const engine = (id) => ENGINES[id] ?? ENGINES.miata;

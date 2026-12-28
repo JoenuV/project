@@ -77,10 +77,6 @@ export const sandMat = () => mat(`
  vec3 N=normalize(vN); if(!gl_FrontFacing)N=-N; if(N.y<0.)N=-N; float m=vn(vP.xz*.09),D=distance(vP,uCam),w=vn(vP.xz*.3)*5.,rp=step(.55,fract(dot(vP.xz,vec2(.42,.9))*.55+w*.22)),n=vn(vP.xz*2.3);
  vec3 c=mix(vec3(.33,.185,.1),vec3(.43,.255,.135),m)*vC; c*=mix(1.,.84,rp*smoothstep(70.,20.,D)); c*=mix(.74,1.12,step(.86,dot(N,normalize(vec3(-.3,.93,.2))))); c*=1.-.3*step(.83,n)*smoothstep(40.,10.,D);
  gl_FragColor=vec4(fog(lit(c,vP,n)*.72+c*.34,vP),1.);`);
-// Rostige Autos im Ödland: die Farbe des Modells schimmert nur noch durch
-export const rustMat = () => new THREE.ShaderMaterial({ uniforms: U, vertexShader: 'attribute vec3 color;varying vec3 vP,vC,vN,vL;void main(){vec4 w=modelMatrix*vec4(position,1.);vP=w.xyz;vL=position;vC=color;vN=normalize(mat3(modelMatrix)*normal);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader: `precision highp float;${common} varying vec3 vC,vN,vL;void main(){vec3 N=normalize(vN);float l=dot(N,normalize(vec3(-.45,.8,.3))),b=.46+.26*step(-.1,l)+.3*step(.45,l),g=dot(vC,vec3(.3,.59,.11)),n=vn(vL.zy*vec2(2.1,3.4)+vL.x*2.),m=vn(vL.zy*8.+vL.x*5.);
-  vec3 c=mix(vec3(g),vC,.45)*.62; c=mix(c,mix(vec3(.45,.21,.1),vec3(.29,.13,.08),step(.5,m)),step(.4,n+m*.18-vL.y*.12)*step(.07,g)); gl_FragColor=vec4(fog(c*b*1.1,vP),1.);}` });
 // Reisfeld: Wasser spiegelt Himmel und Mond, dazwischen Dämme; uv = quer, Strecke in Metern
 export const riceMat = () => mat(`
  float a=abs(vU.x)-7.4,s=vU.y; vec3 V=vP-uCam; float D=length(V),fr=pow(1.-abs(V.y)/D,2.5),n=vn(vec2(vU.x*1.3,s*1.3+uT*.5)),m=vn(vec2(vU.x*.35+uT*.12,s*.35));
@@ -107,12 +103,6 @@ export const cityMat = (map, pale = 0) => mat(`
   vec3 d=mix(mix(sunny(c),min(vec3(1.),sunny(c)*1.25+vec3(.17,.165,.15)*smoothstep(.03,.12,l)),uPale),min(c,1.),smoothstep(.62,.8,l)); // die dunkle Stadt wird am Tag heller
   d=mix(d,mix(vec3(.38,.64,.80),vec3(.72,.90,.98),y),w); e=mix(e,fog(d,vP),uDay);}
  gl_FragColor=vec4(e,1.);`, { uniforms: { tMap: { value: map }, uPale: { value: pale } }, head: 'uniform sampler2D tMap;uniform float uPale;' });
-// Zerstörte Stadt: dieselben Fassaden, aber russig, die meisten Fenster schwarz, in einzelnen brennt es
-export const ruinMat = (map) => mat(`
- vec4 t=texture2D(tMap,vU); float l=max(t.r,max(t.g,t.b)),w=smoothstep(.5,.62,l),y=vU.y*80.; vec2 q=vec2(floor(vU.x*48.),floor(y/3.2)); float h=h1(q+floor(vC.g*97.)*3.1),n=vn(vec2(vP.x+vP.z,y)*.35),m=vn(vec2(vP.x-vP.z,y)*1.7);
- vec3 c=mix(vec3(dot(t.rgb,vec3(.33))),t.rgb,.35)*vC*1.25; c*=mix(1.,.45,smoothstep(.45,.75,n+m*.2)); c=mix(c,vec3(.36,.2,.12),.35*step(.62,m)); vec3 o=lit(mix(c,vec3(.035,.022,.03),w),vP,m);
- float g=step(.86,h)*w; vec3 f=mix(vec3(1.,.36,.06),vec3(1.,.72,.22),step(.5,vn(vec2(vU.x*300.,y*1.3-uT*2.5))))*(.8+.2*sin(uT*9.+h*40.));
- gl_FragColor=vec4(mix(fog(o,vP),mix(f,fog(f,vP),.5),g),1.);`, { uniforms: { tMap: { value: map } }, head: 'uniform sampler2D tMap;' });
 export const wallMat = () => mat(`
  float s=vU.y,h=vU.x; float n=vn(vec2(s*.5,h*7.)); vec3 c=mix(vec3(.17,.19,.23),vec3(.27,.29,.33),smoothstep(.2,2.6,h));
  c*=mix(1.,.6,smoothstep(.66,.74,n)); c*=mix(1.,.72,smoothstep(.6,.7,vn(vec2(s*3.,h*.6)))*step(1.2,h));
@@ -196,7 +186,3 @@ export function arcade(m, kind) {
       }`);
   }; return m;
 }
-// Ausgebrannt: schwarz mit etwas Glut, die Form bleibt lesbar
-export const wreckMat = () => mat(`
- vec3 N=normalize(vN); float l=dot(N,normalize(vec3(-.45,.8,.3))); float b=.5+.3*step(-.1,l)+.45*step(.45,l);
- vec3 c=vec3(.075,.075,.095)*b; c+=vec3(.55,.17,.03)*step(.72,vn(vP.xz*2.3+vP.y*3.+uT*.7))*.6; gl_FragColor=vec4(fog(c,vP),1.);`, { side: THREE.FrontSide });

@@ -3,7 +3,7 @@ const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 // So weit darf die Kamera links und rechts von der Strassenmitte stehen, dahinter kommen Häuser, Felswand oder Bäume
 export const SPACE = { strand: [-14, 8.5], reis: [-14, 14], stadt: [-9.5, 6.2], vorort: [-7.4, 6.6], himmel: [-60, 60], wueste: [-14, 14] }, NARROW = [-8, 5.6];
 // Frei herumfliegen: so weit seitlich, zwischen Häusern bleibt es bei SPACE
-export const ROAM = { strand: [-60, 22], reis: [-32, 32], stadt: SPACE.stadt, vorort: SPACE.vorort, himmel: [-90, 90], berg: [-26, 18], sakura: [-24, 18], bambus: [-20, 16] }, WASTELAND = [-24, 24], CEIL = 30;
+export const ROAM = { strand: [-60, 22], reis: [-32, 32], stadt: SPACE.stadt, vorort: SPACE.vorort, himmel: [-90, 90], berg: [-26, 18], sakura: [-24, 18], bambus: [-20, 16] }, WILD = [-24, 24], CEIL = 30;
 // Meter entlang der Strecke und quer dazu für einen Punkt, gesucht ab s
 export function locate(track, x, z, s) { for (let i = 0; i < 5; i++) { const q = track.at(Math.max(0, s)), u = (x - q.x) * Math.sin(q.a) - (z - q.z) * Math.cos(q.a); s = Math.max(0, s + u); if (Math.abs(u) < .02) break; } const q = track.at(s); return { s, d: (x - q.x) * Math.cos(q.a) + (z - q.z) * Math.sin(q.a), q }; }
 // Boden neben der Strasse über der Fahrbahn, gleicher Querschnitt wie in world.js
@@ -25,7 +25,7 @@ export class Eye {
   shift(dx, dy) { const k = this.dist * .0022; this.todo[0] -= dx * k; this.todo[1] += dy * k; }
   axes(h) { const F = [Math.sin(h), -Math.cos(h)], R = [Math.cos(h), Math.sin(h)], a = Math.cos(this.turn), b = Math.sin(this.turn); return [F[0] * a + R[0] * b, F[1] * a + R[1] * b]; } // waagrecht vom Punkt zur Kamera
   // Grenzen quer zur Strasse: am Auto eng, unterwegs weiter
-  wide(track, s) { const b = track.biome(s), n = SPACE[b] ?? NARROW, w = track.fly ? SPACE.himmel : ROAM[b] ?? WASTELAND, u = clamp(this.moved / 7, 0, 1), k = u * u * (3 - 2 * u); if (track.fly) return [w[0], w[1]]; const i = Math.round(s / 2), L = track.room?.(i, -1).d ?? 99, R = track.room?.(i, 1).d ?? 99; return [Math.max(n[0] + (w[0] - n[0]) * k, -L), Math.min(n[1] + (w[1] - n[1]) * k, R)]; } // in der Haarnadel nur bis zur Mitte, dahinter beginnt die andere Seite
+  wide(track, s) { const b = track.biome(s), n = SPACE[b] ?? NARROW, w = track.fly ? SPACE.himmel : ROAM[b] ?? WILD, u = clamp(this.moved / 7, 0, 1), k = u * u * (3 - 2 * u); if (track.fly) return [w[0], w[1]]; const i = Math.round(s / 2), L = track.room?.(i, -1).d ?? 99, R = track.room?.(i, 1).d ?? 99; return [Math.max(n[0] + (w[0] - n[0]) * k, -L), Math.min(n[1] + (w[1] - n[1]) * k, R)]; } // in der Haarnadel nur bis zur Mitte, dahinter beginnt die andere Seite
   // Ein Bild weiter: schieben, Schwung, Tasten go = [rechts, hoch, vor] je -1..1. hold: Finger liegen auf, span = erlaubte Meter der Strecke
   roam(dt, go, hold, car, track, h, span = [0, 1e9]) {
     const [dx, dz] = this.axes(h), S = Math.sin(this.tilt), C = Math.cos(this.tilt), T = this.todo.map((v, i) => v + go[i] * (i === 1 ? 6 : 13) * dt); this.todo = [0, 0, 0]; const some = Math.hypot(...T) > 1e-5, u = go[1] ? 0 : S, w = go[1] ? 1 : C; // Tasten heben senkrecht

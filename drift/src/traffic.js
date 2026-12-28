@@ -53,7 +53,7 @@ export class Traffic {
   }
   contact(c, me, dt) { // Zusammenstoss mit dem Spieler
     let hit = null, touch = false;
-    for (let i = me.spec.ram ? 3 : 0; i < 3; i++) { // wer rammt, bekommt seine Treffer aus rumble.js und nie einen normalen Unfall
+    for (let i = 0; i < 3; i++) {
       const b = c.crashed ? bump(me, c, .1, .12) : bump(me, c, .4); if (b === null) break; touch = true; hold(me); hold(c); this.pushed(c);
       if (b > 1 && !c.crashed) { hit = { car: c, b, before: me.harm }; c.crashed = dt; c.skew = clamp((me.d - c.d) * .16, -.4, .4); c.v *= .5; harm(me, b * .009, .42); me.drift = 0; me.boost = 0; me.hit = b; }
     }
