@@ -24,10 +24,13 @@ const door = (wheel) => paint(384, 176, (x, w, h) => { base(x, w, h, '#2c3c64', 
 // Schmale Scheinwerfer: aussen das Abblendlicht, innen das Fernlicht, ganz aussen klares Standlicht (u = 0 innen)
 const headTex = () => paint(384, 80, (x, w, h) => { x.fillStyle = '#4a546c'; x.fillRect(0, 0, w, h); x.fillStyle = '#8894b0'; x.fillRect(5, 5, 300, 70); const c = (cx, r, f) => { x.fillStyle = f; x.beginPath(); x.arc(cx, 40, r, 0, 7); x.fill(); };
   for (const [cx, k] of [[74, .86], [212, 1]]) { c(cx, 36 * k, '#2b3246'); c(cx, 32 * k, '#d6def0'); c(cx, 24 * k, '#fff3b0'); c(cx, 13 * k, '#ffffff'); } x.fillStyle = '#2b3246'; x.fillRect(302, 0, 7, h); x.fillStyle = '#c2cce2'; x.fillRect(309, 5, 70, 70); x.fillStyle = 'rgba(40,50,76,.4)'; for (let i = 318; i < 384; i += 13) x.fillRect(i, 0, 3, h); poly(x, 'rgba(255,255,255,.32)', [0, 0], [384, 0], [384, 9], [0, 16]); });
-// Zwei runde Rückleuchten je Seite in einem schwarzen Feld
-const lampTex = (on) => paint(480, 197, (x, w, h) => { x.fillStyle = '#0b0c13'; x.fillRect(0, 0, w, h); const c = (cx, r, f) => { x.fillStyle = f; x.beginPath(); x.arc(cx, 98, r, 0, 7); x.fill(); };
-  for (const [cx, k] of [[120, 1.04], [358, 1.12]]) { if (on) c(cx, 87 * k, 'rgba(255,40,40,.32)'); c(cx, 80 * k, '#4b536a'); c(cx, 75 * k, '#19070b'); c(cx, 70 * k, on ? '#ff2b2b' : '#c01f29'); c(cx, 47 * k, on ? '#8f1019' : '#5c0d15'); c(cx, 41 * k, on ? '#ff5a3c' : '#a81a24'); c(cx, 22 * k, on ? '#fff0cc' : '#e2473a');
-    x.strokeStyle = 'rgba(12,5,9,.3)'; x.lineWidth = 3; for (let d = -60; d <= 60; d += 20) { const q = Math.sqrt(Math.max(0, (70 * k) ** 2 - d * d)); x.beginPath(); x.moveTo(cx - q, 98 + d); x.lineTo(cx + q, 98 + d); x.stroke(); } x.strokeStyle = 'rgba(255,225,225,.5)'; x.lineWidth = 6; x.beginPath(); x.arc(cx, 98, 58 * k, 3.6, 4.6); x.stroke(); } });
+// Eine runde Rückleuchte nach dem Original: dünner Rand, dunkelroter Ring mit feinen Rillen, in der Mitte die hellrote Linse
+const lampTex = (on) => paint(256, 256, (x) => { const c = (r, f) => { x.fillStyle = f; x.beginPath(); x.arc(128, 128, r, 0, 7); x.fill(); }; x.fillStyle = '#0a0b10'; x.fillRect(0, 0, 256, 256); c(127, '#6b748a'); c(119, '#0d070a');
+  const g = x.createLinearGradient(0, 14, 0, 242); for (const [p, k] of on ? [[0, '#c4141c'], [.45, '#ff2a2c'], [1, '#e81a22']] : [[0, '#5e0e13'], [.38, '#8f1319'], [.5, '#b3161e'], [1, '#a5141b']]) g.addColorStop(p, k); c(113, g);
+  x.lineWidth = 2; for (let r = 62; r < 112; r += 7) { x.strokeStyle = on ? 'rgba(120,0,8,.28)' : 'rgba(40,0,5,.38)'; x.beginPath(); x.arc(128, 128, r, 0, 7); x.stroke(); }
+  c(54, on ? '#8e0d14' : '#6a0c12'); c(49, on ? '#ff6a50' : '#ee222b'); if (on) c(27, '#ffe9d0'); x.fillStyle = on ? 'rgba(255,240,225,.3)' : 'rgba(255,190,190,.26)'; x.beginPath(); x.ellipse(94, 70, 44, 15, -.62, 0, 7); x.fill(); });
+const turnTex = () => paint(64, 104, (x, w, h) => { x.fillStyle = '#0c0d13'; x.fillRect(0, 0, w, h); x.fillStyle = '#4d3a2a'; x.fillRect(6, 6, w - 12, h - 12); x.fillStyle = '#c56a20'; x.beginPath(); x.ellipse(w / 2, 58, 17, 24, 0, 0, 7); x.fill(); x.fillStyle = 'rgba(20,12,8,.35)'; for (let y = 12; y < h - 8; y += 9) x.fillRect(6, y, w - 12, 3); });
+const backTex = () => paint(64, 128, (x, w, h) => { x.fillStyle = '#0c0d13'; x.fillRect(0, 0, w, h); const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#565c6c'); g.addColorStop(.55, '#8f97a8'); g.addColorStop(.72, '#eef1f7'); g.addColorStop(1, '#7c8496'); x.fillStyle = g; x.fillRect(5, 5, w - 10, h - 10); x.fillStyle = 'rgba(30,34,46,.3)'; for (let i = 10; i < w - 6; i += 8) x.fillRect(i, 5, 2, h - 10); });
 // Ladeluftkühler hinter dem grossen Einlass
 const cooler = () => paint(512, 128, (x, w, h) => { base(x, w, h, '#3c4356', '#6d768c'); x.fillStyle = '#20242f'; for (let y = 8; y < h; y += 17) x.fillRect(0, y, w, 6); x.fillStyle = 'rgba(12,14,20,.4)'; for (let i = 0; i < w; i += 9) x.fillRect(i, 0, 3, h); x.fillStyle = '#8b94a8'; x.fillRect(0, 0, 46, h); x.fillRect(w - 46, 0, 46, h); base2(x, w, h); });
 const base2 = (x, w, h) => { const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(5,6,10,.75)'); g.addColorStop(.5, 'rgba(5,6,10,0)'); x.fillStyle = g; x.fillRect(0, 0, w, h); };
@@ -49,12 +52,15 @@ export function buildR32() {
   const mu = (s) => .465 - .012 * ss(.4, .52, Math.abs(s)), ml = (s) => .222 + .05 * ss(.4, .52, Math.abs(s)); strip(false, -.535, .535, (s) => ml(s) - .008, (s) => mu(s) + .008, .006, basic(SEAM), 26); strip(false, -.525, .525, ml, mu, .008, inner, 26);
   strip(false, -.47, .47, () => .242, () => .442, .01, cooler(), 20, (s, f) => [(s + .47) / .94, f]); strip(false, -.53, .53, () => .345, () => .361, .014, basic(BLACK), 20); for (const s of [-.24, .24]) strip(false, s - .01, s + .01, ml, mu, .014, basic(BLACK), 1);
   for (const x of X2) { box(false, x, .6, .86, .412, .47, .007, gloss, undefined, 12); box(false, x, .61, .77, .419, .463, .011, amber); box(false, x, .775, .85, .419, .463, .011, clear); pill(false, x, .6, .85, .24, .335, .007, inner); }
-  // Heck: Leuchtenfeld, Kennzeichenmulde in der Stossstange, Schürze
-  const dim = lampTex(false), hot = lampTex(true), tail = dim.clone(), a0 = .345, a1 = .9, t0 = .612, t1 = .84;
-  strip(true, -.925, .925, (s) => t0 - .012 + .012 * ss(.84, .925, Math.abs(s)), (s) => t1 + .012 - .012 * ss(.84, .925, Math.abs(s)), .006, gloss, 50);
-  for (const x of X2) { box(true, x, a0, a1, t0, t1, .011, tail, (s, f) => [(Math.abs(s) - a0) / (a1 - a0), f], 22); pill(true, x, .56, .82, .4, .435, .008, deep); }
-  strip(true, -.325, .325, () => t0 + .004, () => t1 - .004, .01, dark, 14);
-  strip(true, -.27, .27, () => .385, () => .575, .005, basic(SEAM), 14); strip(true, -.262, .262, () => .393, () => .567, .008, dark, 14);
+  // Heck nach dem Original: je Seite ein Feld in Wagenfarbe, innen rund, darin zwei Leuchten und hochkant der Blinker. Kennzeichenmulde mit Rückfahrlichtern, Schürze
+  const dim = lampTex(false), hot = lampTex(true), tail = dim.clone(), LY = .727, LR = .094, LI = .428, LO = .698, CR = .119;
+  for (const x of X2) {
+    for (const c of [LI, LO]) { const q = [], uv = [], N = 28, P = (a, r) => back(x * c + Math.cos(a) * LR * r, LY + Math.sin(a) * LR * r, .012), T = (a, r) => [.5 + Math.cos(a) * r * .5, .5 + Math.sin(a) * r * .5]; for (let i = 0; i < N; i++) { const a = i / N * 6.28319, b = (i + 1) / N * 6.28319; for (const [r, e] of [[.01, .5], [.5, 1]]) { q.push([P(a, r), P(b, r), P(b, e), P(a, e)]); uv.push([T(a, r), T(b, r), T(b, e), T(a, e)]); } } body.add(patch(q, tail, uv)); }
+    box(true, x, (LI + LO) / 2 - .026, (LI + LO) / 2 + .026, LY - .045, LY + .045, .011, turnTex(), (s, f) => [(Math.abs(s) - (LI + LO) / 2 + .026) / .052, f], 3);
+    seam([[.985, LY + CR - .012], [.9, LY + CR], ...range(Math.PI / 2, Math.PI * 1.5, 16).map((a) => [LI + Math.cos(a) * CR, LY + Math.sin(a) * CR]), [.9, LY - CR], [.985, LY - CR + .006]], .011, (s, y) => back(x * s, y, .007));
+  }
+  seam([[-LI + CR, LY], [LI - CR, LY]], .011, (s, k) => back(s, LY + k, .007)); // Unterkante des Kofferraumdeckels
+  strip(true, -.27, .27, () => .385, () => .575, .005, basic(SEAM), 14); strip(true, -.262, .262, () => .393, () => .567, .008, dark, 14); for (const x of X2) box(true, x, .19, .25, .402, .558, .012, backTex(), (s, f) => [(Math.abs(s) - .19) / .06, f], 3);
   strip(true, -.8, .8, () => .232, (s) => .325 - .09 * ss(.6, .8, Math.abs(s)), .006, inner, 32); for (const s of [-.3, -.1, .1, .3]) strip(true, s - .004, s + .004, () => .242, () => .312, .009, bars, 1);
 
   // Anbauteile
@@ -84,21 +90,21 @@ export function buildR32() {
     seam([[-1.72, .42], [-1.2, .5], [-.86, .56]], .008, hd); // Sicken
     seam([[-.8, .08], [-.8, .62]], .02, (z, u) => { const p = hd(z + .05 * u, u); return [p[0], p[1] + .01, p[2]]; }); seam([[-.91, .3], [-.895, .3]], .02, hd);
     if (x > 0) seam([[1.36, .855], [1.52, .855], [1.52, .72], [1.36, .72], [1.36, .855]], .007, fl); // Tankdeckel
-    seam([[1.55, .84], [1.95, .85], [2.12, .8]], .009, hd); seam([[.335, .84], [.34, .91]], .009, (s, y) => back(x * s, y, .006)); // Kofferraumdeckel
+    seam([[1.55, .84], [1.95, .85], [2.12, .8]], .009, hd); seam([[.48, .848], [.468, .915]], .009, (s, y) => back(x * s, y, .006)); // Kofferraumdeckel
     { const q = []; for (let k = 0; k < 4; k++) { const s0 = .62 + k * .052, P = (s, y) => front(x * s, y, .009); q.push([P(s0, .505), P(s0 + .034, .505), P(s0 + .034, .522), P(s0, .522)]); } body.add(patch(q, inner)); }
   }
   seam([[-.88, 0], [.88, 0]], .01, (u, k) => { const p = dz(-1.99 + k - .06 * (1 - u * u), u); return [p[0], p[1] + .008, p[2]]; });
   { const q = [], P = (u, t) => { const p = dz(-2.075 + t * .03, u); return [p[0], p[1] + .009, p[2]]; }; for (const s of X2) for (let k = 0; k < 5; k++) q.push([P(s * (.06 + k * .1), 0), P(s * (.14 + k * .1), 0), P(s * (.14 + k * .1), 1), P(s * (.06 + k * .1), 1)]); body.add(patch(q, inner)); } // Schlitze vor der Haube
-  seam([[-1.1, 0], [1.1, 0]], .01, (s, k) => back(s, .59 + k, .006)); seam([[-1.02, 0], [1.02, 0]], .01, (s, k) => front(s, .538 + .02 * ss(.5, 1, Math.abs(s)) + k, .006));
+  seam([[-1.1, 0], [1.1, 0]], .01, (s, k) => back(s, .592 + k, .006)); seam([[-1.02, 0], [1.02, 0]], .01, (s, k) => front(s, .538 + .02 * ss(.5, 1, Math.abs(s)) + k, .006));
   { const f = (u, v) => roof(v, u, .017), [p, q, w] = [[.12, 5.8], [-.34, 5.25], .018]; body.add(patch([[f(p[0] - w, p[1]), f(q[0] - w * .6, q[1]), f(q[0] + w * .6, q[1]), f(p[0] + w, p[1])]], gloss)); } // Heckwischer
   finish();
 
   // Schriften
   const plate = () => label('峠 32-R', .33, .15, '#1d3a2c', '#eceadb', 'bold 74px sans-serif');
   { const p = back(0, .48, .022); put(plate(), 0, .48, p[2], 0); const q = front(0, .4, .03); put(plate(), 0, .4, q[2] - .004, Math.PI); }
-  { const p = back(.2, .74, .018); put(label('R32', .17, .07, '#f2f4fa', null, 'italic 900 100px Arial,sans-serif'), .2, .74, p[2], .05); const g = front(.17, .608, .024); put(label('R', .06, .06, '#ff3b3b', null, 'italic 900 220px Arial,sans-serif'), .17, .608, g[2] - .004, Math.PI); }
+  { const p = back(.215, .785, .018); put(label('R32', .13, .054, '#f2f4fa', null, 'italic 900 100px Arial,sans-serif'), .215, .785, p[2], .05); const e = back(0, .665, .016); put(label('SKYLINE', .46, .05, '#565c6d', null, '700 24px Arial,sans-serif'), 0, .665, e[2], 0); const g = front(.17, .608, .024); put(label('R', .06, .06, '#ff3b3b', null, 'italic 900 220px Arial,sans-serif'), .17, .608, g[2] - .004, Math.PI); }
   merge(body);
 
   const wheels = []; for (const z of [ZF, ZR]) for (const x of X2) { const st = new THREE.Group(), sp = new THREE.Group(); st.position.set(x * (z < 0 ? .785 : .797), RY, z); st.add(sp); add(sp, wheel(x, { R: RY, W: .108, n: 5, b: .027, face: SILVER, edge: 0x4a5164, lip: 0xc6cddb, hub: 0x14161e }), .009, false, .5); root.add(st); wheels.push({ st, sp, front: z < 0 }); }
-  return { root, body, wheels, tails: [tail], pipes: [[-.52, .222, 2.27, 1.15]], eyes: [.55, .607, -2.14], lamps: X2.map((x) => new THREE.Vector3(x * .62, .727, 2.15)), brake(on) { tail.map = on ? hot.map : dim.map; } };
+  return { root, body, wheels, tails: [tail], pipes: [[-.52, .222, 2.27, 1.15]], eyes: [.55, .607, -2.14], lamps: X2.map((x) => new THREE.Vector3(x * .563, .727, 2.15)), brake(on) { tail.map = on ? hot.map : dim.map; } };
 }

@@ -1,6 +1,7 @@
 // Alles für den Tag: Himmel, Seifenblasen, Lichtflecken der Linse und Schatten unter den Autos
 import * as THREE from 'three';
 import { rng } from './rng.js';
+import { U } from './shader.js';
 
 export const SUN_AT = [.441, -.897]; // Richtung der Sonne (x, z), am Himmel steht sie dort, wo nachts der Mond steht
 // Himmel: tiefes Blau, glänzende Wolken, geschwungene Lichtbänder, grüne Hügel, Glastürme und Ballone am Horizont
@@ -19,9 +20,15 @@ export function daySky() {
   ridge(584, 44, '#c6f07c', '#6cc650', 13, 4);
   for (const [X, Y, z, c] of [[930, 300, 34, '#ff7d3c'], [1190, 380, 20, '#ff4f8e'], [2870, 260, 38, '#28c3d6'], [3120, 370, 22, '#ffc233'], [3890, 330, 27, '#8a6be0']]) { for (let k = 0; k < 5; k++) { x.fillStyle = k % 2 ? '#ffffff' : c; const w = z * (1 - k * .21); x.beginPath(); x.ellipse(X, Y, w, z * 1.12, 0, 0, 7); x.fill(); } x.strokeStyle = '#7a5a3a'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(X - z * .5, Y + z); x.lineTo(X - z * .16, Y + z * 1.62); x.moveTo(X + z * .5, Y + z); x.lineTo(X + z * .16, Y + z * 1.62); x.stroke(); x.fillStyle = '#9a6a3c'; x.fillRect(X - z * .18, Y + z * 1.6, z * .36, z * .28); x.fillStyle = 'rgba(255,255,255,.55)'; x.beginPath(); x.ellipse(X - z * .36, Y - z * .45, z * .22, z * .38, .4, 0, 7); x.fill(); } // Heissluftballone
   const q = x.createLinearGradient(0, 540, 0, 640); q.addColorStop(0, 'rgba(214,244,252,0)'); q.addColorStop(1, 'rgba(208,242,250,1)'); x.fillStyle = q; x.fillRect(0, 540, 4096, 484);
-  const t = new THREE.CanvasTexture(C); t.wrapS = THREE.RepeatWrapping; const m = new THREE.Mesh(new THREE.CylinderGeometry(499, 499, 760, 48, 1, true), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, transparent: true, uniforms: { t: { value: t }, k: { value: 1 }, gold: { value: 0 }, tint: { value: new THREE.Color(1, 1, 1) } },
+  const t = new THREE.CanvasTexture(C); t.wrapS = THREE.RepeatWrapping; const m = new THREE.Mesh(new THREE.CylinderGeometry(499, 499, 760, 48, 1, true), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, transparent: true, uniforms: { uRetro: U.uRetro, uGrit: U.uGrit, t: { value: t }, k: { value: 1 }, gold: { value: 0 }, tint: { value: new THREE.Color(1, 1, 1) } },
     vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', // gold: Abendrot, die Wolken leuchten nach
-    fragmentShader: `uniform sampler2D t;uniform float k,gold;uniform vec3 tint;varying vec2 u;void main(){vec3 c=texture2D(t,u).rgb*tint;float h=clamp((u.y-.45)/.4,0.,1.),w=smoothstep(.55,1.,min(c.r,min(c.g,c.b)));
+    fragmentShader: `uniform sampler2D t,uGrit;uniform float k,gold,uRetro;uniform vec3 tint;varying vec2 u;
+      vec3 real(){float y=(u.y-.447)/.553;vec3 c=mix(vec3(.80,.85,.88),vec3(.33,.48,.70),smoothstep(0.,.7,y)); // 2000er-Look: Himmel mit weichen Wolken, dahinter bewaldete Bergketten im Dunst
+        float z=1./(max(y,0.)+.16),n=texture2D(uGrit,vec2(u.x*5.,z*.22)).a*.62+texture2D(uGrit,vec2(u.x*13.,z*.6+.3)).a*.38;c=mix(c,mix(vec3(.70,.74,.79),vec3(.98),smoothstep(.45,.75,n)),smoothstep(.40,.66,n)*smoothstep(1.,.5,y)*.9);
+        for(int i=0;i<3;i++){float f=float(i),m=(.115-.032*f)*(.35+texture2D(uGrit,vec2(u.x*(2.+f*2.),.13+f*.3)).a*.95+texture2D(uGrit,vec2(u.x*(17.+f*9.),.7+f*.1)).a*.10),b=texture2D(uGrit,vec2(u.x*(34.+f*20.),y*(9.+f*4.))).b;
+          c=mix(c,mix(vec3(.70,.77,.83),vec3(.27,.34,.25)*(.7+.6*b),.24+.26*f),smoothstep(m+.002,m-.002,y));}
+        return mix(c,vec3(.78,.83,.85),smoothstep(.03,-.02,y));}
+      void main(){vec3 c=(uRetro>.5?real():texture2D(t,u).rgb)*tint;float h=clamp((u.y-.45)/.4,0.,1.),w=smoothstep(.55,1.,min(c.r,min(c.g,c.b)));
       vec3 e=mix(mix(vec3(1.,.80,.44),vec3(.98,.45,.36),smoothstep(0.,.3,h)),mix(vec3(.50,.24,.50),vec3(.13,.13,.36),smoothstep(.55,1.,h)),smoothstep(.22,.62,h));gl_FragColor=vec4(mix(c,mix(e,vec3(1.,.70,.52),w*.55),gold),k);}` })); m.renderOrder = -9.5; m.frustumCulled = false; m.visible = false; return m;
 }
 // Seifenblasen: schillernder Rand, zwei Glanzpunkte

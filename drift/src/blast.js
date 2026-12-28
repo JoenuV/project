@@ -7,7 +7,7 @@ const R = Math.random, r = () => Math.random() - .5;
 
 export class Fire {
   constructor(scene, n = 560) {
-    this.n = n; this.i = 0; this.d = Array.from({ length: n }, () => ({ life: 0 })); this.u = { uT: { value: 0 }, uDay: U.uDay, uPix: { value: 0 }, uNear: { value: 1 } }; // uPix: im Pixel-Look weniger Schein, sonst wird der Himmel rosa
+    this.n = n; this.i = 0; this.d = Array.from({ length: n }, () => ({ life: 0 })); this.u = { uT: { value: 0 }, uDay: U.uDay, uPix: { value: 0 }, uRetro: U.uRetro, uNear: { value: 1 } }; // uPix: im Pixel-Look weniger Schein, sonst wird der Himmel rosa
     const g = this.g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.instanceCount = 0;
     this.A = ['p', 'a', 'b', 'x'].map((k) => { const s = k === 'p' || k === 'x' ? 3 : 4, q = new THREE.InstancedBufferAttribute(new Float32Array(n * s), s); q.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, q); return q; });
     // a: Grösse, Leben 1..0, Drehung, Art. b: Streckung, Zufall, Hitze, Stil (0 Benzin, 1 russig: dunkler). x: Achse, der die Flamme oder der Funke folgt
@@ -20,7 +20,7 @@ export class Fire {
        else{float c=cos(a.z),d=sin(a.z);P.xy+=q*s;q=vec2(c*q.x-d*q.y,d*q.x+c*q.y);}
        gl_Position=projectionMatrix*vec4(P,1.);if(P.z>-.35)gl_Position=vec4(2.,2.,2.,1.);
        float n=a.w>4.5?.3:a.w>2.5&&a.w<3.5?.1:min(s*.55,1.6);vec4 k=projectionMatrix*vec4(P.xy,min(P.z+n,-.35),1.);gl_Position.z=k.z/k.w*gl_Position.w;}`, // etwas nach vorn, sonst schneidet die Strasse gerade Kanten hinein
-      fragmentShader: `precision highp float;uniform float uT,uDay,uPix;varying vec2 q;varying vec4 v,w;varying float fa;
+      fragmentShader: `precision highp float;uniform float uT,uDay,uPix,uRetro;varying vec2 q;varying vec4 v,w;varying float fa;
       float h(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
       float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*f*(f*(f*6.-15.)+10.);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
       float fb(vec2 p){float s=0.,a=.5;for(int i=0;i<4;i++){s+=a*vn(p);p=mat2(1.62,1.18,-1.18,1.62)*p+7.3;a*=.5;}return s*1.07;}
@@ -39,7 +39,7 @@ export class Fire {
         vec3 S=mix(vec3(.030,.030,.040),vec3(.115,.120,.150),up);S=mix(S,mix(vec3(.10,.095,.10),vec3(.42,.41,.43),up),uDay);if(st>.5)S*=.52;S+=vec3(.95,.30,.05)*(1.-up)*max(0.,w.z*.62-A*.85)*.9;
         float f=smoothstep(.0,.26,k);vec3 c=mix(S,glut(clamp(k*(st>.5?.86:1.),0.,1.05)),f);float a=d*mix(smoothstep(0.,.36,t)*.93,1.,f*.8)*smoothstep(0.,.10,t)*smoothstep(1.,.965,t);gl_FragColor=vec4(c*a,a)*fa;return;}
        if(v.w<3.5){float d=length(vec2(q.x,max(0.,abs(q.y)-.55)/.45)),k=exp(-d*d*5.)*smoothstep(1.,.75,d);vec3 c=glut(.35+.7*t);gl_FragColor=vec4(c*k*min(1.,t*2.5)*1.25,k*t*.35)*fa;return;}
-       if(v.w<4.5){float d=length(q),g=pow(max(0.,1.-d),2.4);vec3 c=mix(vec3(1.,.30,.05),vec3(1.,.80,.46),w.z);gl_FragColor=vec4(c*g*t*w.z*mix(1.,.6,uDay)*mix(1.,.38*smoothstep(.75,.35,d),uPix),0.);return;}
+       if(v.w<4.5){float d=length(q),g=pow(max(0.,1.-d),2.4);vec3 c=mix(vec3(1.,.30,.05),vec3(1.,.80,.46),w.z);gl_FragColor=vec4(c*g*t*w.z*mix(1.,.6,uDay)*mix(1.,.38*smoothstep(.75,.35,d),uPix)*(1.-.62*uRetro),0.);return;}
        float d=length(q),A=1.-t,n=fb(q*5.+s),n2=fb(q*11.-s),e=smoothstep(.36,.0,abs(d-.80)-(n-.5)*.34)*smoothstep(1.,.93,d),a=e*t*(.35+n2*.7)*w.z,f=smoothstep(.05,.0,abs(d-.94))*t*t; // Staubring mit heller Druckwelle davor
        vec3 c=mix(mix(vec3(.16,.15,.17),vec3(.62,.57,.52),uDay),vec3(1.,.55,.18),max(0.,t*1.6-.75));gl_FragColor=vec4(c*a+vec3(1.,.86,.66)*f*.65,a);}` });
     const o = this.o = new THREE.Mesh(g, this.m); o.frustumCulled = false; o.renderOrder = 5; scene.add(o); this.l = [];

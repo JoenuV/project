@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { lerp } from './carparts.js';
+import { U, skin } from './shader.js';
 // Rauch, Funken, Reifenspuren, Rücklichtbahnen, Regen
 // Jedes Teilchen ist eine kleine Bildfläche zur Kamera (keine Punkte: die kappt das iPhone bei 511 Pixeln, grosse Feuerbälle blieben klein).
 // spark: 0..0.5 Rauch (je höher, desto dunkler), 1 Funke, 2 Feuer, 3 Trümmer, 4 Lichtschein, 5 Druckwelle. Schein und Welle hellen nur auf (Alpha 0)
@@ -8,11 +9,11 @@ export class Puffs {
     this.n = n; this.i = 0; this.d = Array.from({ length: n }, () => ({ life: 0 }));
     const g = this.g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-.5, -.5, 0, .5, -.5, 0, .5, .5, 0, -.5, .5, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.instanceCount = n;
     this.P = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3); this.A = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); g.setAttribute('p', this.P); g.setAttribute('a', this.A);
-    this.m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { uS: { value: 500 } },
-      vertexShader: `attribute vec3 p;attribute vec4 a;varying vec4 v;varying vec2 q;void main(){v=a;q=vec2(position.x,-position.y);vec4 c=modelViewMatrix*vec4(p,1.);if(a.x<=0.||c.z>-.35){gl_Position=vec4(2.,2.,2.,1.);return;}
+    this.m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { uS: { value: 500 }, uRetro: U.uRetro, uDay: U.uDay },
+      vertexShader: `uniform float uRetro;attribute vec3 p;attribute vec4 a;varying vec4 v;varying vec2 q;void main(){v=a;q=vec2(position.x,-position.y);vec4 c=modelViewMatrix*vec4(p,1.);if(a.x<=0.||c.z>-.35){gl_Position=vec4(2.,2.,2.,1.);return;}
         gl_Position=projectionMatrix*c;float b=a.w>3.5?a.x*.6+1.:a.w>1.5&&a.w<2.5?a.x*.35:0.;if(b>0.){vec4 k=projectionMatrix*vec4(c.xy,min(c.z+b,-.35),1.);gl_Position.z=k.z/k.w*gl_Position.w;} // Feuer und Schein etwas nach vorn, sonst schneidet die Strasse sie gerade ab
-        gl_Position.xy+=position.xy*a.x*1.6*vec2(projectionMatrix[0][0]/projectionMatrix[1][1],1.);}`,
-      fragmentShader: `varying vec4 v;varying vec2 q;
+        gl_Position.xy+=position.xy*a.x*(a.w<.5&&uRetro>.5?2.5:1.6)*vec2(projectionMatrix[0][0]/projectionMatrix[1][1],1.);}`,
+      fragmentShader: `uniform float uRetro,uDay;varying vec4 v;varying vec2 q;
         float h(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
         float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
         void main(){vec2 p=q;float r=length(p),t=v.y;
@@ -28,6 +29,8 @@ export class Puffs {
           float e=1.-length(p)*2.2-(n-.2)*(.95+1.05*a)-(1.-smoothstep(0.,.4,t))*.45;if(e<0.)discard;float k=e*(.7+1.15*t);
           vec3 c=k>.72?vec3(1.,.98,.84):k>.47?vec3(1.,.86,.34):k>.27?vec3(1.,.6,.11):k>.13?vec3(.98,.33,.05):k>.045?vec3(.74,.13,.05):vec3(.34,.05,.05);gl_FragColor=vec4(c,1.);return;}
         if(v.w>.5){if(r>.5*(1.-smoothstep(.0,.5,abs(p.y))*.3))discard;gl_FragColor=vec4(mix(vec3(1.,.36,.08),vec3(1.,.9,.6),t)*t,t);return;}
+        if(uRetro>.5){float k=v.z*3.;vec2 w=vec2(cos(k)*p.x-sin(k)*p.y,sin(k)*p.x+cos(k)*p.y);float n=vn(w*5.+k)*.6+vn(w*12.-k)*.4,b=smoothstep(0.,.62,1.-r*2.+(n-.5)*.75*(1.-r*1.6)),l=(.70+.3*n-p.y*.38)*mix(.56,1.02,uDay)*(1.-v.w*1.9),o=b*min(1.,t*1.15)*smoothstep(.5,.38,r); // weicher Reifenrauch
+          gl_FragColor=vec4(vec3(l*.985,l*.99,l)*o,o);return;}
         float a=atan(p.y,p.x)+v.z,e=.36+.085*abs(sin(a*3.5+v.z))+.03*abs(sin(a*6.+v.z*3.));if(r>e)discard;float s=step(.36,length(p+vec2(.1,.16)));
         vec3 c=mix(vec3(.66,.7,.8),vec3(.40,.44,.56),s)*(1.-v.w*2.);if(r>e-.018)c=vec3(.24,.27,.38)*(1.-v.w*1.8);gl_FragColor=vec4(c*t,t);}` });
     const p = new THREE.Mesh(g, this.m); p.frustumCulled = false; p.renderOrder = 5; scene.add(p);
@@ -57,22 +60,25 @@ export class Ribbon { // Leuchtbahn hinter einem Rücklicht
   constructor(scene, n = 34, w = .1) {
     this.n = n; this.w = w; this.h = []; const g = this.g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 6), 3)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 6), 3));
     const ix = []; for (let i = 0; i < n - 1; i++) ix.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); g.setIndex(ix);
-    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide })); m.frustumCulled = false; m.renderOrder = 4; scene.add(m); this.o = m;
+    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide })); m.frustumCulled = false; m.renderOrder = 4; scene.add(m); this.o = m; skin((on) => { this.w = on ? w * .5 : w; this.soft = on ? .45 : 1; });
   }
   clear() { this.h = []; }
   update(p, rx, rz, k) {
     this.h.unshift({ x: p.x, y: p.y, z: p.z, rx, rz, k }); if (this.h.length > this.n) this.h.pop();
     const P = this.g.attributes.position, C = this.g.attributes.color;
-    for (let i = 0; i < this.n; i++) { const e = this.h[Math.min(i, this.h.length - 1)], f = Math.pow(1 - i / (this.n - 1), 1.3) * e.k, w = this.w;
+    for (let i = 0; i < this.n; i++) { const e = this.h[Math.min(i, this.h.length - 1)], f = Math.pow(1 - i / (this.n - 1), 1.3) * e.k * (this.soft ?? 1), w = this.w;
       P.setXYZ(i * 2, e.x - e.rx * w, e.y, e.z - e.rz * w); P.setXYZ(i * 2 + 1, e.x + e.rx * w, e.y + .06, e.z + e.rz * w); C.setXYZ(i * 2, f, f * .1, f * .12); C.setXYZ(i * 2 + 1, f, f * .16, f * .16); }
     P.needsUpdate = C.needsUpdate = true;
   }
 }
+// Reifenabdruck für den 2000er-Look: drei Streifen mit Profil, am Rand weich
+function tread() { const c = document.createElement('canvas'); c.width = 64; c.height = 64; const x = c.getContext('2d'); for (const [a, w, o] of [[4, 56, .28], [8, 13, .75], [25, 14, .75], [43, 13, .75]]) { x.fillStyle = `rgba(16,16,18,${o})`; x.fillRect(a, 0, w, 64); } x.globalCompositeOperation = 'destination-out'; x.fillStyle = 'rgba(0,0,0,.35)'; for (let y = 0; y < 64; y += 8) x.fillRect(0, y, 64, 3); const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return t; }
 export class Skids {
   constructor(scene, n = 420) {
     this.n = n; this.i = 0; this.last = [null, null, null, null]; const g = this.g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 12), 3));
-    const ix = []; for (let i = 0; i < n; i++) { const k = i * 4; ix.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); } g.setIndex(ix);
+    const ix = []; for (let i = 0; i < n; i++) { const k = i * 4; ix.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); } g.setIndex(ix); g.setAttribute('uv', new THREE.Float32BufferAttribute(Array.from({ length: n }, () => [0, 0, 1, 0, 0, 1, 1, 1]).flat(), 2));
     const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0x05070d, transparent: true, opacity: .62, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); m.frustumCulled = false; m.renderOrder = 1; scene.add(m);
+    skin((on) => { if (on) m.material.map ??= this.tread ??= tread(); else m.material.map = null; m.material.opacity = on ? .8 : .62; m.material.color.setHex(on ? 0xffffff : 0x05070d); m.material.needsUpdate = true; });
   }
   clear() { this.g.attributes.position.array.fill(0); this.g.attributes.position.needsUpdate = true; this.last = [null, null, null, null]; }
   add(k, p, rx, rz) {

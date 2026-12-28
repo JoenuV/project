@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { carMat, wreckMat, rustMat } from './shader.js';
-import { INK } from './carparts.js';
+import { INK, inkless } from './carparts.js';
 // Viele Autos auf einmal: jedes Modell wird zu wenigen Netzen verschmolzen und dann geteilt
 const ink = new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide }), line = new THREE.LineBasicMaterial({ color: INK }), plain = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }), coal = new THREE.MeshBasicMaterial({ color: 0x0b0c12, side: THREE.DoubleSide });
-let paint, burnt, rusty;
+let paint, burnt, rusty; inkless(ink, line);
 function bake(m) {
   m.cabin?.show(false); paint ??= carMat(); burnt ??= wreckMat(); rusty ??= rustMat(); m.lights(1); m.brake(false); m.pop?.(0); m.root.updateMatrixWorld(true); const inv = m.root.matrixWorld.clone().invert(), M = new THREE.Matrix4(), sets = { car: [], ink: [], line: [], plain: [] }, tex = new Map();
   const walk = (o) => { if (!o.visible && o !== m.root) return; if (o.geometry) {

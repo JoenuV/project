@@ -63,6 +63,8 @@ An der Tankstelle bremst das Auto des Spielers von selbst (`valet`, `arrive` und
 
 Wetter (`src/weather.js`): klar, Regen oder «Random». Im Wechsel kommt und geht der Regen entlang der Strecke, Tropfen, nasse Strasse, Geräusch und Grip ändern sich weich.
 
+Drei Looks (`localStorage['nightpass.bild']`): `pixel` (`src/pixel.js`), `normal` (Manga) und `retro` (`src/retro.js`), der 2000er-Look wie bei den Rennspielen im Automaten. `uRetro` schaltet in `shader.js` auf Fototexturen, weiches Licht und spiegelnden Lack um, die Muster liegen in einer Kachel (`grit`, `uGrit`). `skin(f)` meldet alles an, was beim Wechsel getauscht wird (Bäume ohne Tusche, Konturen aus, Reifenabdruck). `Film` macht danach Leuchten, Bewegungsunschärfe und matte Farben.
+
 Peel P50 (`src/peel.js`): drei Räder, ein Scheinwerfer (`solo`), eigene Kameraabstände (`near`), neigt sich stärker (`lean`). `uBox` und `uTwin` im Shader passen Schatten und Lichtkegel an.
 
 Feuer und Explosion (`src/blast.js`): ein eigenes Teilchensystem (`Fire`) mit Flammenzungen, Feuerbällen, die zu Rauch abkühlen, Funken, Schein und Staubring. `bang` ist die Kettenexplosion (Motor, dann Tank mit Feuersäule), im FuryRumble mit weniger Teilchen (`lite`). `burn` ist das Feuer am Auto: Fahrend brennt nur der Motor, `BAYS` sagt je Auto, wo er sitzt (DeLorean hinten, Kei Truck unter der Ladefläche), und der Wind zieht die Flammen als Schweif nach hinten. Das Wrack brennt ganz.
