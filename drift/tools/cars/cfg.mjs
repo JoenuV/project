@@ -20,6 +20,12 @@ export const CFG={
    return l>1.05&&!(a<.6&&c[1]<.5&&c[2]>-1.2)&&!(a<.52&&c[1]<.6&&Math.abs(c[2])<1.4)?'p:3f74c8':'p:12141d'}},
  king:{L:3.44,flip:1,cls(m,c,rgb){if(m===0)return'w:14161e';if(m===1)return'w:c9cfdc';if([4,5,6].includes(m))return'w:3a3f4e';if([15,16,17,18,19].includes(m))return'x';if(m===7||m===9)return'p:9fd4fd';if(m===3)return'g';if(m===8)return'p:2b2e39';if(m===13||m===14)return'p:10121a';if(m===2)return'd';if(m===12)return'd';
    if(m===10)return c[2]>1.2?'t':c[2]<-1.2&&c[1]>.4?'h':'d';if(m===11)return c[2]<-1.3?'h':c[2]>1.2?'t':'p:8d97ad';return'p:10121a'}},
+ // b: Grenzen des zusammenhängenden Stücks [x0,x1,y0,y1,z0,z1], x ohne Vorzeichen (weiter innen, weiter aussen). Stossstangen, Schilder und Lampen sind eigene Stücke
+ kaefer:{L:4.03,fine:1,tint:1,wheel:1,cls(m,c,rgb,al,b){const a=Math.abs(c[0]),l=rgb[0]+rgb[1]+rgb[2],z=c[2]<0?-1.265:1.088,q=Math.hypot(c[2]-z,c[1]-.325),big=Math.hypot(b[1]-b[0],b[3]-b[2],b[5]-b[4])>.9&&b[5]-b[4]>.3;
+   if(a>.45&&q<.335)return q>.215?'w:14161e':rgb[0]>rgb[2]*1.08?'w:e6ddc8':'w:c9ced9';
+   if(!big){const lamp=b[0]>.36&&b[1]<.64&&b[2]>.47&&b[3]<.73;if(lamp&&b[5]<-1.5)return'h';if(lamp&&b[4]>1.42)return't';if(b[1]<.17&&(b[5]<-1.95||(b[4]>1.64&&b[2]>.58&&b[3]<.75)))return'd';if(b[5]<-1.75||(b[4]>1.6&&b[3]<.63))return'p:b9c0cf'}
+   if(m===3&&al<.35&&c[1]>.8)return'g';if(big)return l<.9&&rgb[0]<rgb[2]*1.45&&(c[1]>.88||c[1]<.33)?'p:12141d':'p:e6ddc8';
+   return l<1.25&&rgb[0]<rgb[2]*1.45?'p:12141d':rgb[0]<rgb[2]*1.03?'p:b9c0cf':'p:e6ddc8'}},
  delo:{L:4.32,wheel:3,cls(m,c){const z=c[2]<0?-1.242:1.193,y=c[2]<0?.308:.346;if(m===28||m===31)return'w:14161e';if([1,3,9,10].includes(m)&&Math.abs(c[0])>.6&&Math.hypot(c[2]-z,c[1]-y)<.262)return'w:b7bfcf';
    if([0,6,7,8].includes(m))return'x';if(m===9)return'p:aab3c4';if(m===10||m===27||m===5)return'p:12151e';if(m===18)return'g';if(m===4||m===29)return'h';if(m===11||m===30)return'd';if(m>=12&&m<=14)return't';if(m===15||m===16)return'd';if(m===17)return'p:8d97ad';if(m===19)return'p:1b1f2a';if(m===20)return'p:e2701c';if(m===21)return'p:e6eaf2';if(m===22)return'p:2b2f3c';if(m===23)return'p:a8323c';if(m===25)return'p:2f7a3a';if(m===26)return'p:2c5fb8';return'p:c4ccda'}},
 };

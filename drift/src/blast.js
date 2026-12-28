@@ -64,10 +64,11 @@ export class Fire {
   sparks(n, x, y, z, v, o = {}) { for (let i = 0; i < n; i++) { const a = R() * 6.28, b = Math.acos(1 - R() * 1.15), s = v * (.35 + R() * .75); this.emit(SPARK, x, y, z, { size: .022 + R() * .03, max: .5 + R() * 1.1, g: 7.5, drag: .55, vx: Math.cos(a) * Math.sin(b) * s + (o.vx ?? 0), vy: Math.cos(b) * s + (o.vy ?? 0), vz: Math.sin(a) * Math.sin(b) * s + (o.vz ?? 0), floor: o.floor ?? null }); } }
 }
 // Wo der Motor sitzt, in Metern am Auto (vorn ist -z): z0 vorn, z1 hinten, y0/y1 Höhe der Haube dort, w halbe Breite.
-// Beim DeLorean liegt er im Heck, beim Kei Truck unter der Ladefläche: dort schlagen die Flammen seitlich und hinter der Kabine heraus (under)
+// Beim DeLorean und beim Käfer liegt er im Heck, beim Kei Truck unter der Ladefläche: dort schlagen die Flammen seitlich und hinter der Kabine heraus (under)
 export const BAYS = {
   hachi: { z0: -1.8, z1: -.85, y0: .75, y1: .86, w: .6 }, kaze: { z0: -1.8, z1: -1.0, y0: .61, y1: .78, w: .62 }, r32: { z0: -1.85, z1: -1.0, y0: .78, y1: .91, w: .64 },
   oni: { z0: -1.8, z1: -1.0, y0: .7, y1: .85, w: .62 }, yuki: { z0: -1.85, z1: -1.05, y0: .73, y1: .92, w: .62 }, miata: { z0: -1.6, z1: -.75, y0: .7, y1: .88, w: .58 },
+  kaefer: { z0: 1.1, z1: 1.65, y0: 1.22, y1: .82, w: .42 },
   kei: { z0: -.3, z1: .55, y0: .62, y1: .62, w: .7, under: true }, king: { z0: -1.5, z1: -1.0, y0: .8, y1: 1.0, w: .6 }, delo: { z0: 1.25, z1: 1.95, y0: 1.0, y1: .95, w: .6 },
 };
 // Ein Punkt im Motorraum. u: 0 vorn bis 1 hinten

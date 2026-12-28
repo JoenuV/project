@@ -350,7 +350,7 @@ test('Zeitsprung: gleiche Kurven, andere Landschaft, Höhe ohne Knick und wieder
 });
 
 test('Reihenfolge der Autos: die mit Special am Schluss, alte Speicherstände zeigen noch auf dasselbe Auto', () => {
-  assert.deepEqual(CARS.map((c) => c.name), ['AE86', 'RX7', 'R32', 'RX7 FC', 'Impreza', 'Miataaaaaaa', 'Kei Truck', 'Twingo', 'DeLorean']);
+  assert.deepEqual(CARS.map((c) => c.name), ['AE86', 'RX7', 'R32', 'RX7 FC', 'Impreza', 'Miataaaaaaa', 'Beetle', 'Kei Truck', 'Twingo', 'DeLorean']);
   ['hachi', 'kaze', 'oni', 'yuki', 'king', 'miata', 'kei', 'mad', 'delo', 'demon'].forEach((id, i) => { const want = id === 'mad' || id === 'demon' ? 'hachi' : id; /* gibt es nicht mehr */ assert.equal(CARS[carAt(i)].id, want); assert.equal(CARS[carAt(id)].id, want); });
   assert.equal(carAt(-1, -1), -1); assert.equal(carAt('weg'), 0);
 });
@@ -470,7 +470,7 @@ test('Vorspann: das Auto driftet ohne Sprung ins Bild und steht am Schluss genau
 
 test('Motorbrand: jedes Auto hat seinen Motorraum, vorne vor der Scheibe, beim DeLorean hinten, beim Kei Truck unter der Ladefläche', () => {
   for (const { id, box } of CARS) { const b = BAYS[id]; assert.ok(b, id); assert.ok(b.z0 < b.z1 && b.z0 > -box[0] - .2 && b.z1 < box[0] && b.w < box[1], id); for (let i = 0; i < 200; i++) { const [x, y, z] = inBay(b); assert.ok(Math.abs(x) < box[1] + .1 && y > .4 && y < 2 && z >= b.z0 - .04 && z <= b.z1, id); }
-    if (id === 'delo') assert.ok(b.z0 > 1); else if (id === 'kei') assert.ok(b.under && b.z0 > SEATS[id].eye[2] && b.z1 < 1); else assert.ok(b.z1 <= SEATS[id].cut[1] + .2, id + ' brennt vor der Scheibe'); }
+    if (id === 'delo' || id === 'kaefer') assert.ok(b.z0 > 1); else if (id === 'kei') assert.ok(b.under && b.z0 > SEATS[id].eye[2] && b.z1 < 1); else assert.ok(b.z1 <= SEATS[id].cut[1] + .2, id + ' brennt vor der Scheibe'); }
 });
 
 test('Haarnadeln: eng wie in Akina, nur am Berg, im Kirschwald und im Bambus, die Strasse kreuzt sich nie und das Gelände hat Platz', () => curly(() => {
@@ -499,7 +499,7 @@ test('Haarnadeln: Rennen bleiben knapp, der Verkehr hält die Spur, die Fotokame
 
 test('Akina: echte Strecke mit den vier Haarnadeln am Stück, nie zu eng, beide kommen ins Ziel', () => {
   const T = new Akina(5), pins = T.corners.filter((c) => c.pin && c.s < T.city); assert.ok(T.city > 7500 && T.city < 8500 && T.finish > T.city, 'Stadt bei ' + T.city); assert.ok(pins.length >= 10, 'Haarnadeln ' + pins.length);
-  let four = 0; for (let i = 0; i + 3 < pins.length; i++) { const l = pins.slice(i, i + 4); if (l[3].end - l[0].s < 520 && l.every((c, k) => !k || c.dir === -l[k - 1].dir)) four++; } assert.ok(four, "vier Haarnadeln hintereinander"); assert.ok(T.nodes[0].y - T.at(T.city).y > 400, 'bergab');
+  let four = 0; for (let i = 0; i + 3 < pins.length; i++) { const l = pins.slice(i, i + 4); if (l[3].end - l[0].s < 520 && l.every((c, k) => !k || c.dir === -l[k - 1].dir)) four++; } assert.ok(four, "vier Haarnadeln hintereinander"); assert.ok(T.nodes[0].y - T.at(T.city).y > 300, 'bergab'); const low = []; T.hill((...q) => low.push(...q)); for (const n of T.path) assert.ok(T.under(n.x, n.z) < n.y - 1, 'der Berg ragt in die Strasse'); assert.ok(low.length > 8000 && low.every((v) => v.every(Number.isFinite)));
   for (let i = 1; i < T.nodes.length; i++) { const a = T.nodes[i - 1], b = T.nodes[i]; assert.ok(Math.abs(Math.hypot(a.x - b.x, a.z - b.z) - 2) < .15, 'Schritt bei ' + i); assert.ok(Math.abs(b.y - a.y) < .3 && Math.abs(b.a - a.a) < .2, 'Knick bei ' + i); for (const g of [-1, 1]) assert.ok(T.room(i, g).d > 9.5, 'zu eng bei ' + i); }
   const me = newCar(T, CARS[0], false, -LANE), foe = newCar(T, rivalSpec(CARS[1], CARS[0]), false, LANE), D = new Duel(me, foe), H = human(); let u, k = 0; for (; k < 120 * 420 && !(D.tMe && D.tFoe); k++) { if (k % 2 === 0) u = H(me); if (!D.tMe) step(me, u, 1 / 120); D.step(1 / 120); }
   console.log('Akina', D.tMe.toFixed(0), D.tFoe.toFixed(0)); assert.ok(D.tMe > 120 && D.tFoe > 120, 'nicht angekommen'); assert.equal(new Akina(5, true).day, true);

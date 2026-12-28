@@ -20,4 +20,6 @@ export const buildR32 = make('r32', { lack: 1, ink: .012 }, () => ({ pipes: [[-.
 export const buildOni = make('oni', { pivot: [.71, -1.63], hang: [-.35, 1.2, 0] }, () => ({ pipes: [[.53, .27, 2.1, .9]], eyes: [.55, .63, -1.98], lamps: V(.55, .64, 2.04) }));
 export const buildYuki = make('yuki', {}, () => ({ pipes: [[-.345, .28, 2.13, 1.1]], eyes: [.57, .635, -1.98], lamps: V(.62, .71, 2.1) }));
 export const buildKei = make('kei', {}, () => ({ motor: [.85, .1], pipes: [[-.3, .3, 1.68, .8]], eyes: [.5, .8, -1.68], lamps: V(.62, .47, 1.68) }));
+// Käfer: Motor und Auspuff hinten
+export const buildKaefer = make('kaefer', {}, () => ({ motor: [.9, 1.45], pipes: [[-.15, .31, 1.93, .7], [.15, .31, 1.93, .7]], eyes: [.503, .61, -1.62], lamps: V(.53, .6, 1.72) }));
 export const buildKing = make('king', {}, () => ({ pipes: [[-.4, .24, 1.74, 1.45], [.4, .24, 1.74, 1.45]], eyes: [.55, .67, -1.66], lamps: V(.68, .76, 1.66) }));

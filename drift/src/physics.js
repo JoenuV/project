@@ -21,6 +21,9 @@ export const CARS = [
     top: 49, acc: 11.5, grip: 11, slide: 18.8, angle: 0.48, wet: 0.95, stats: [7, 8, 10, 3] },
   { id: 'miata', box: [1.98, .88], name: 'Miataaaaaaa', kind: 'Open-top roadster', note: 'Good at everything, bad at nothing.',
     top: 48.5, acc: 10.6, grip: 9.8, slide: 19.4, angle: 0.64, wet: 0.83, stats: [7, 7, 7, 7] },
+  // Heckmotor: wenig Leistung, dafür kommt das Heck gern und auch bei Nässe greift er gut
+  { id: 'kaefer', box: [2.02, .78], name: 'Beetle', kind: 'Rear-engine classic', note: 'Old, rusty and happy to swing its tail.',
+    top: 45, acc: 9.9, grip: 9.5, slide: 19.8, angle: 0.7, wet: 0.88, stats: [5, 5, 7, 8] },
   { id: 'kei', box: [1.7, .79], name: 'Kei Truck', kind: 'Mid-engine mini truck', note: 'Slow on the straights, slides like a toy.',
     top: 43.5, acc: 9.6, grip: 9.6, slide: 19.8, angle: 0.72, wet: 0.78, stats: [4, 4, 7, 9] },
   // absichtlich viel zu stark. calm = Lenkung bleibt unter diesem Tempo sanft, line = bremst vor Kurven selbst auf fahrbares Tempo
