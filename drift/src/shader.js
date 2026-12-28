@@ -165,19 +165,21 @@ export const shoreMat = () => mat(`
  vec3 p=mix(vec3(.62,.93,.86),vec3(.30,.85,.83),smoothstep(0.,9.,x)); c=mix(mix(p*mix(vec3(.12,.16,.26),vec3(1.),uDay),c,smoothstep(3.,20.,x)),mix(vec3(.3,.34,.42),vec3(1.),uDay),f*smoothstep(24.,12.,x));
  gl_FragColor=vec4(fog(c,vP),1.);`, { head: water });
 // lack = 1: glänzender schwarzer Lack, spiegelt Lichterband am Horizont, Himmel und Kanten
+// Innenseite des Blechs ist schwarz: so sieht man durch Spalten nie durch das Auto hindurch
 export const carMat = (lack = 0) => mat(`
+ if(!gl_FrontFacing){gl_FragColor=vec4(.028,.035,.059,1.);return;}
  vec3 N=normalize(vN); float l=dot(N,normalize(vec3(-.45,.8,.3))); vec3 V=normalize(uCam-vP);
  float b=.46+.26*step(-.1,l)+.3*step(.45,l); float sh=max(vC.r,max(vC.g,vC.b));
  vec3 c=vC*b*vec3(.93,.96,1.06); float sp=pow(max(0.,dot(reflect(-V,N),normalize(vec3(-.35,.8,-.5)))),10.);
  c+=vec3(.34,.38,.5)*step(.42,sp)*mix(.42,.75,uWet)*(.4+sh*.6);
  if(uLack>.5){vec3 R=reflect(-V,N); float w=.02*sin(vP.x*3.+vP.z*2.2); c+=vec3(.03,.034,.05)*step(.5,R.y)+vec3(.25,.27,.33)*step(.05+w,R.y)*step(R.y,.17+w)+vec3(.15,.16,.2)*step(.215+w,R.y)*step(R.y,.245+w)+vec3(.09,.1,.13)*step(.8,1.-max(0.,dot(N,V)));}
  if(uDay>.002){float k=.64+.27*step(-.1,l)+.25*step(.45,l),f=1.-max(0.,dot(N,V));vec3 d=min(vC,1.)*k*vec3(1.13,1.1,1.05)+vec3(.95,.98,1.)*step(.5,sp)*.5*(.35+sh*.65)+vec3(.10,.17,.22)*step(.62,f)*step(0.,N.y+.2);if(uLack>.5)d+=c*.9;c=mix(c,d*(1.-.14*uWet),uDay);}
- if(uRetro>.5){vec3 R=reflect(-V,N);float nv=max(0.,dot(N,V)),F=.05+.62*pow(1.-nv,3.5),gl=.30+.70*smoothstep(.04,.30,sh); if(uLack>.5){gl=1.;F+=.10;} // Lack mit Klarlack: Himmel, Horizont und vorbeiziehende Umgebung spiegeln sich
+ if(uRetro>.5){vec3 R=reflect(-V,N);float nv=max(0.,dot(N,V)),F=.05+.62*pow(1.-nv,3.5),gl=.30+.70*smoothstep(.04,.30,sh); if(uLack>.5){gl=1.;F+=.10;} if(uLack<-.5)gl=.06; /* innen matt */ // Lack mit Klarlack: Himmel, Horizont und vorbeiziehende Umgebung spiegeln sich
   float q=texture2D(uGrit,R.xz/(abs(R.y)+.45)*.13+vP.xz*.012).a,e=smoothstep(-.06,.05,R.y+(q-.5)*.22);
   vec3 dn=mix(vec3(.20,.20,.19),mix(vec3(.86,.88,.88),vec3(.40,.52,.68),smoothstep(0.,.75,R.y))*(.72+.5*q),e), nn=mix(vec3(.022,.024,.032),mix(vec3(.30,.32,.42),vec3(.05,.07,.14),smoothstep(0.,.45,R.y))*(.5+q),e)+vec3(1.,.82,.55)*.55*smoothstep(.70,.80,q)*smoothstep(.15,.5,R.y);
   float w=clamp(l*.5+.5,0.,1.),s1=pow(max(0.,dot(R,normalize(vec3(-.45,.8,.3)))),70.),s2=pow(max(0.,dot(R,normalize(vec3(-.45,.8,.3)))),9.);
   vec3 d=min(vC,1.)*(.34+.78*w*w)*vec3(1.05,1.04,1.)+dn*F*gl+(vec3(1.1)*s1+vec3(.16)*s2)*gl, k=min(vC,1.)*(.30+.62*w*w)*vec3(.86,.92,1.06)+nn*(F*1.35+.05)*gl+(vec3(.75,.8,.9)*s1+vec3(.12,.13,.17)*s2)*gl*(1.+.5*uWet); c=mix(k,d*(1.-.14*uWet),uDay);}
- if(uChar>.01)c=mix(c,vec3(.05,.05,.065)*(.5+b)+vec3(.4,.14,.03)*uBlaze*(1.-b)*.5,uChar*.95*smoothstep(3.1,2.3,distance(vP.xz,uCar.xz))); gl_FragColor=vec4(c,1.);`, { side: THREE.FrontSide, head: 'uniform float uLack;', uniforms: { uLack: { value: lack } } });
+ if(uChar>.01)c=mix(c,vec3(.05,.05,.065)*(.5+b)+vec3(.4,.14,.03)*uBlaze*(1.-b)*.5,uChar*.95*smoothstep(3.1,2.3,distance(vP.xz,uCar.xz))); gl_FragColor=vec4(c,1.);`, { head: 'uniform float uLack;', uniforms: { uLack: { value: lack } } });
 // Ausgebrannt: schwarz mit etwas Glut, die Form bleibt lesbar
 export const wreckMat = () => mat(`
  vec3 N=normalize(vN); float l=dot(N,normalize(vec3(-.45,.8,.3))); float b=.5+.3*step(-.1,l)+.45*step(.45,l);

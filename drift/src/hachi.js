@@ -57,7 +57,7 @@ export function buildHachi() {
     for (const [u, v] of [[-1, -.9], [-.9, -.6], [-.6, -.3], [-.3, 0], [0, .3], [.3, .6], [.6, .9], [.9, 1]]) m.quad(topP(a, u), topP(a, v), topP(b, v), topP(b, u), WHITE, [0, .2, c]);
     dark.push([[-.72, SILL + .01, a], [.72, SILL + .01, a], [.72, SILL + .01, b], [-.72, SILL + .01, b]]);
   }
-  for (const [z, w] of [[-1.995, .72], [2.015, .72]]) dark.push([[-w, SILL, z], [w, SILL, z], [w, top(z) - .004, z], [-w, top(z) - .004, z]]);
+  for (const z of [-1.96, 1.985]) for (let i = 0; i < 12; i++) { const a = topP(z, i / 6 - 1), b = topP(z, (i + 1) / 6 - 1); dark.push([[a[0] * .97, SILL, z], [b[0] * .97, SILL, z], [b[0] * .97, b[1] - .002, z], [a[0] * .97, a[1] - .002, z]]); } // Trennwand vorn und hinten, folgt der Wölbung
   // Kabine
   const U = [-1, -.85, -.6, -.3, 0, .3, .6, .85, 1], co = [0, .9, .5];
   for (let i = 0; i < CAB.length - 1; i++) for (let k = 0; k < U.length - 1; k++) m.quad(cabP(i, U[k]), cabP(i, U[k + 1]), cabP(i + 1, U[k + 1]), cabP(i + 1, U[k]), WHITE, co);
