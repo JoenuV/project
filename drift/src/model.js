@@ -1,0 +1,65 @@
+// Automodelle aus echten 3D-Dateien (Quellen und Lizenzen in cars/README.md). tools/cars macht daraus src/cars/cars.bin:
+// je Auto die Form und ein Rad, dazu ein Bild der Lampen von vorn und hinten
+import * as THREE from 'three';
+import { inflateSync } from 'three/addons/libs/fflate.module.js';
+import data from './cars/cars.bin';
+import hachi from './cars/hachi.webp';
+import kaze from './cars/kaze.webp';
+import r32 from './cars/r32.webp';
+import oni from './cars/oni.webp';
+import yuki from './cars/yuki.webp';
+import miata from './cars/miata.webp';
+import kei from './cars/kei.webp';
+import king from './cars/king.webp';
+import delo from './cars/delo.webp';
+import { coat, paint, basic, poly, INK } from './carparts.js';
+import { arcade } from './shader.js';
+
+const PICS = { hachi, kaze, r32, oni, yuki, miata, kei, king, delo }, Q = 2000, HW = 1.05; // HW: halbe Breite der Lampenbilder in Metern
+export const X2 = [-1, 1], lerp = (a, b, t) => a + (b - a) * t, ss = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); }, range = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => a + (b - a) * i / n);
+let raw, head, base;
+function open() { if (raw) return; raw = inflateSync(data); const n = new DataView(raw.buffer, raw.byteOffset).getUint32(0, true); head = JSON.parse(new TextDecoder().decode(raw.subarray(4, 4 + n))); base = 4 + n + (4 - n % 4) % 4; }
+// Netz aus der Datei: Zahlen liegen als Differenzen da, zuerst alle unteren, dann alle oberen Bytes
+function net(h) {
+  const at = base, n = h.n, m = n * 3, P = new Float32Array(m), N = new Float32Array(m), C = new Float32Array(m), I = new Uint16Array(h.t), pal = h.pal.map((c) => new THREE.Color('#' + c));
+  for (let k = 0; k < 3; k++) for (let i = 0, s = 0; i < n; i++) { const j = k * n + i, z = raw[at + h.p + j] | raw[at + h.p + m + j] << 8; s += (z >>> 1) ^ -(z & 1); P[i * 3 + k] = s / Q; }
+  for (let i = 0; i < n; i++) { let x = (raw[at + h.o + i] << 24 >> 24) / 31, y = (raw[at + h.o + n + i] << 24 >> 24) / 31, z = 1 - Math.abs(x) - Math.abs(y); if (z < 0) { const a = (1 - Math.abs(y)) * (x < 0 ? -1 : 1); y = (1 - Math.abs(x)) * (y < 0 ? -1 : 1); x = a; } const l = Math.hypot(x, y, z) || 1; N[i * 3] = x / l; N[i * 3 + 1] = y / l; N[i * 3 + 2] = z / l; pal[raw[at + h.k + i]].toArray(C, i * 3); }
+  for (let i = 0, hi = 0; i < h.t; i++) { const v = hi - (raw[at + h.i + i] | raw[at + h.i + h.t + i] << 8); I[i] = v; if (v === hi) hi++; }
+  return { P, N, C, I };
+}
+// Ein Teil als eigene Geometrie. uv: Bild von vorn oder hinten, bei Scheiben längs und in der Höhe
+function piece(s, from, n, uv, move) {
+  const p = new Float32Array(n * 9), q = new Float32Array(n * 9), c = new Float32Array(n * 9), u = new Float32Array(n * 6);
+  for (let i = 0; i < n * 3; i++) { const v = s.I[from + i]; for (let k = 0; k < 3; k++) { p[i * 3 + k] = s.P[v * 3 + k]; q[i * 3 + k] = s.N[v * 3 + k]; c[i * 3 + k] = s.C[v * 3 + k]; } if (uv) uv(p[i * 3], p[i * 3 + 1], p[i * 3 + 2], u, i * 2); if (move) for (let k = 0; k < 3; k++) p[i * 3 + k] -= move[k]; }
+  const g = new THREE.BufferGeometry(); for (const [k, a, w] of [['position', p, 3], ['normal', q, 3], ['color', c, 3], ['uv', u, 2]]) g.setAttribute(k, new THREE.BufferAttribute(a, w)); return g;
+}
+const join = (l) => { if (l.length < 2) return l[0]; const g = new THREE.BufferGeometry(); for (const k of Object.keys(l[0].attributes)) { const w = l[0].attributes[k].itemSize, a = new Float32Array(l.reduce((s, x) => s + x.attributes[k].array.length, 0)); let o = 0; for (const x of l) { a.set(x.attributes[k].array, o); o += x.attributes[k].array.length; } g.setAttribute(k, new THREE.BufferAttribute(a, w)); } return g; };
+// Scheiben: dunkel getönt, mit schrägem Lichtstreifen
+let pane; const glass = () => (pane ??= paint(256, 128, (x, w, h) => { x.canvas.pane = true; const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#34466e'); g.addColorStop(1, '#0f1628'); x.fillStyle = g; x.fillRect(0, 0, w, h); poly(x, 'rgba(160,188,240,.30)', [120, 0], [168, 0], [92, h], [44, h]); poly(x, 'rgba(160,188,240,.17)', [184, 0], [196, 0], [120, h], [108, h]); }));
+// Lampenbild: einmal normal und einmal mit Bremslicht (Rot glüht)
+function pictures(id) {
+  const make = () => { const c = document.createElement('canvas'); c.width = c.height = 4; const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return t; }, dim = make(), hot = make(), im = new Image();
+  im.onload = () => { const w = im.width, h = im.height; for (const t of [dim, hot]) { const c = t.image, x = c.getContext('2d', { willReadFrequently: true }); t.dispose(); c.width = w; c.height = h; x.drawImage(im, 0, 0); if (t === hot) { const d = x.getImageData(0, 0, w, h), a = d.data; for (let i = 0; i < a.length; i += 4) { const r = a[i], g = a[i + 1], b = a[i + 2], k = Math.max(0, Math.min(1, (r - Math.max(g * 1.15, b)) / 60)); if (k > 0) { a[i] = r + (255 - r) * k; a[i + 1] = g + (Math.min(120, r * .42) - g) * k * .7; a[i + 2] = b + (Math.min(96, r * .3) - b) * k * .7; } } x.putImageData(d, 0, 0); } t.needsUpdate = true; } };
+  im.src = PICS[id]; return { dim, hot };
+}
+
+// C: lack (Spiegelung), ink (Dicke der Kontur), pivot je Klappe [y, z] und Winkel hang (offen gebaut, klappt zu) oder lift (geschlossen gebaut, klappt auf)
+export function buildModel(id, C = {}) {
+  open(); const h = head[id], root = new THREE.Group(), body = new THREE.Group(), pic = pictures(id), crop = h.crop, H = crop.map((c) => c[1] - c[0]), share = H[0] / (H[0] + H[1]); root.add(body);
+  const face = (x, y, z, u, i) => { const f = z < 0 ? 0 : 1, v = Math.min(1, Math.max(0, (crop[f][1] - y) / H[f])); u[i] = ((f ? x : -x) + HW) / (2 * HW); u[i + 1] = 1 - (f ? share + v * (1 - share) : v * share); }, shine = (x, y, z, u, i) => { u[i] = Math.abs(x) * .5 + z * .32 + .7; u[i + 1] = (y - .72) / .5; };
+  const lamp = (map, kind) => arcade(new THREE.MeshBasicMaterial({ map, side: THREE.DoubleSide }), kind), tail = lamp(pic.dim, 'lamp'), plate = lamp(pic.dim, 'lamp'), front = lamp(pic.dim, 'lamp'); front.userData.head = true;
+  const mats = { g: glass(), t: tail, d: plate, h: front, n: basic(0x7fdcff) }, s = net(h.body), groups = [body, null, null];
+  const pods = C.pivot ? [1, 2].map((k) => { const g = new THREE.Group(); g.position.set(0, ...C.pivot); body.add(g); groups[k] = g; return g; }) : [];
+  for (const pod of [0, 1, 2]) for (const kind of ['p', 'g', 't', 'd', 'h', 'n']) {
+    let o = 0; const list = []; for (const [k, q, n] of h.body.parts) { if (k === kind && (groups[1] ? q : 0) === pod) list.push(piece(s, o, n, k === 'g' ? shine : 'htd'.includes(k) ? face : null, pod ? [0, ...C.pivot] : null)); o += n * 3; } if (!list.length) continue; const g = join(list);
+    if (kind === 'p') coat(groups[pod], g, { t: C.ink ?? .013, lack: C.lack ?? 0, lines: C.lines ?? 34 }); else groups[pod].add(new THREE.Mesh(g, mats[kind]));
+  }
+  // Räder: alle vier aus einem, links gedreht
+  const rad = net(h.wheel), wg = piece(rad, 0, h.wheel.t / 3), wheels = h.w.map(([x, y, z]) => { const st = new THREE.Group(), sp = new THREE.Group(), q = new THREE.Group(); st.position.set(x, y, z); st.add(sp); sp.add(q); if (x < 0) q.rotation.y = Math.PI; coat(q, wg, { t: .004, lines: 0 }); const cap = new THREE.Mesh(inner, basic(0x0a0c12)); cap.scale.setScalar(h.R * .8); cap.position.x = -h.W * .3; cap.rotation.y = -Math.PI / 2; q.add(cap); (C.air ? body : root).add(st); return { st, sp, front: z < 0 }; });
+  const m = { root, body, pivot: C.pivot, wheels, tails: [tail], R: h.R, plate, pods, brake(on) { tail.map = on ? pic.hot : pic.dim; } };
+  if (C.hang) m.pop = (k) => { for (const g of pods) { g.rotation.x = lerp(C.hang[0], 0, k); g.scale.z = lerp(C.hang[1], 1, k); g.position.y = C.pivot[0] + lerp(C.hang[2], 0, k); } };
+  if (C.lift) m.pop = (k) => { for (const g of pods) { g.rotation.x = lerp(0, C.lift, k); g.children.forEach((o) => { if (o.userData.lamp) o.visible = k > .03; }); } };
+  return m;
+}
+const inner = new THREE.CircleGeometry(1, 20);
+export { INK };

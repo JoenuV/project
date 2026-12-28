@@ -41,7 +41,7 @@ function boot() {
   // Was beim Rammen durch die Luft fliegt: alle Autos ausser dem Truck selbst, dazu der Kastenwagen
   const KINDS = [...CARS.keys()].concat(CARS.length), crowd = new Crowd(scene, KINDS.map((i) => models[i])), kindOf = (i) => KINDS.findIndex((k) => (CARS[k] ?? FLEET[k - CARS.length]).id === (CARS[i] ?? FLEET[i - CARS.length]).id);
   let sel = carAt(store.get('auto', 0)), wet = false, mode = 'garage', track, car, run, model, acc = 0, last = 0, cama = 0, roll = 0, shake = 0, count = 0, orb = 5.6, tilt = .19, spin = 0, idle = 9, held = null, burn = 0, launch = 0, fire = 0, blast = 0, flared = false, slow = 0, frames = 0, ratio = Math.min(devicePixelRatio || 1, 2), smokeT = 0, rumble = 0, gear = 1, boosted = false;
-  const pixel = new Pixel(); const ZENIT = new THREE.Color(), BILDER = { pixel: 'Pixel', normal: 'Normal', retro: '2000s' }; let bild = store.get('bild', 'pixel'), film = null; if (!BILDER[bild]) bild = 'pixel'; let px = bild === 'pixel', fein = false /* Foto in voller Schärfe */; if (bild === 'retro') retro(true); let popK = 0;
+  const pixel = new Pixel(); const ZENIT = new THREE.Color(), BILDER = { pixel: 'Pixel', normal: 'Realistic', retro: '2000s' }; let bild = store.get('bild', 'pixel'), film = null; if (!BILDER[bild]) bild = 'pixel'; let px = bild === 'pixel', fein = false /* Foto in voller Schärfe */; if (bild === 'retro') retro(true); let popK = 0;
   // Rennen: vs = eingeschaltet, foeSel = gewählter Gegner (-1 zufällig), foe/foeM = sein Auto und Modell, duel = laufendes Rennen
   let vs = store.get('rennen', false), free = store.get('endlos', false), // free = ohne Uhr
      foeSel = carAt(store.get('gegner', -1), -1), foe = null, foeI = -1, foeM = null, duel = null, orbE = 0, foeSmoke = 0, pair = 0;
@@ -481,6 +481,7 @@ function boot() {
   const pickOrte = (l) => { if (!l.length) { snd.hit(300, .08, .4); return; } want.places = chosen(l); snd.start(); snd.blip([520], .08); if (mode === 'garage') garage(); else options(); };
   for (const b of TILES) b.onclick = () => { const o = b.dataset.ort; pickOrte(want.places.includes(o) ? want.places.filter((p) => p !== o) : [...want.places, o]); };
   const allOf = (v) => Object.keys(BIOMES).map((b) => code(b, v)); for (const [id, v] of [['tags', true], ['nachts', false]]) $(id).onclick = () => { const l = allOf(v), rest = want.places.filter((p) => !l.includes(p)); pickOrte(l.every((p) => want.places.includes(p)) ? rest : [...rest, ...l]); };
+  $('cred').onclick = () => { document.body.dataset.panel = 'credits'; }; $('zurueck').onclick = () => { options(); document.body.dataset.panel = 'settings'; };
   $('place').onclick = () => { snd.start(); snd.blip([520], .08); options(); document.body.dataset.panel = 'orte'; }; const back = () => { tip = mode !== 'garage' && later() ? 'Your places change with the next run.' : ''; options(); document.body.dataset.panel = 'settings'; }; $('ortok').onclick = back;
   change('rival', () => { do foeSel = foeSel >= CARS.length - 1 ? -1 : foeSel + 1; while (foeSel === sel); });
   for (const [id, v] of [['smooth', 'normal'], ['pixel', 'pixel'], ['retro', 'retro']]) change(id, () => { paintAs(v); draw(); });

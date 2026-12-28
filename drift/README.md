@@ -31,7 +31,7 @@ Tempo: in den Einstellungen unter «Speed» km/h oder mph, lange Strecken stehen
 
 Zurück in die Garage geht es immer: in der Pause mit «Return to garage» in jeder Spielart (die Punkte bis dahin zählen, ein Rennen verfällt) und beim Ausrollen oder Einparken mit dem gleichen Knopf oben rechts. «Drive home» fährt ausser im Rennen selbst zur Garage.
 
-R32 (`src/r32.js`): schwarzes Allrad-Coupé mit vier runden Rückleuchten. Damit Schwarz bei Nacht lesbar bleibt, sind seine Fugen heller als der Lack (`seam`), und der Lack spiegelt (`lack` in `src/shell.js`, `carMat` in `src/shader.js`). Er fährt wie der dritte Stern vom Pass: knapp hinter AE86 und RX7, im Regen stark, dafür mit kleinem Driftwinkel.
+R32: schwarzes Allrad-Coupé mit vier runden Rückleuchten, der Lack spiegelt (`lack` in `src/fleet.js`, `carMat` in `src/shader.js`). Er fährt wie der dritte Stern vom Pass: knapp hinter AE86 und RX7, im Regen stark, dafür mit kleinem Driftwinkel.
 
 Reihenfolge in der Garage: wie in `CARS` (`src/physics.js`), zuerst die Strassenautos, dann der Twingo, zuletzt der DeLorean mit seinem Special (Knopf «Special» neben «Start run»). Gespeichert wird die `id` des Autos, `carAt` übersetzt ältere Speicherstände mit Nummern.
 
@@ -73,12 +73,12 @@ Lichtknopf (`flick`): neben der Pause, in der Garage und im Fotomodus, am Comput
 
 Ton (`src/engine.js` rechnet, `src/audio.js` klingt): Jedes Auto hat seinen eigenen Motor (`ENGINES`: Zündfolge, Auspuff, Turbo, Kompressor), aus einzelnen Zündungen berechnet. `Motor` schaltet durch fünf Gänge und reagiert auf Gas, Steigung, Drift und Bremse, die Anzeige im Spiel zeigt dieselbe Drehzahl. `Tyres` macht aus Winkel, Tempo, Nässe und Untergrund Quietschen, Schaben, Zischen oder Knirschen. In der Stadt und in der Galerie hallt es, am Strand nicht.
 
+Automodelle (`src/model.js`, `src/fleet.js`, `src/miata.js`, `src/delo.js`): Form und Lampen kommen aus 3D-Modellen von Sketchfab. Autoren und Lizenzen stehen in `src/cars/README.md` und im Spiel unter «Settings / Credits». `tools/cars` macht aus den GLB-Dateien `src/cars/cars.bin`: `cfg.mjs` ordnet jedes Material einem Teil und einer Farbe zu, `cull.mjs` wirft weg, was man von aussen nie sieht, `conv.mjs` verkleinert auf rund 8000 Dreiecke, `pack.mjs` packt alles in eine Datei. Die Lampen vorn und hinten sind Bilder der Originale (`lampen.js`, `lamps.py`), beim Bremsen glüht das Rot (`pictures`). Klappscheinwerfer sind eigene Teile (`pods`).
+
 Verkehr (`src/traffic.js`, Modelle in `src/truck.js`, Plakate auf dem Kastenwagen in `src/img/ads.webp`): Autos kommen rechts entgegen und fahren links langsamer in die gleiche Richtung, nicht im Rennen. Zwei von fünf sind weisse Kastenwagen, dazu blaue Mini-Pritschen (`FLEET` in `src/physics.js`) und die anderen Autos aus der Garage, der DeLorean nie. Unter «Settings / Traffic» Off, Low (knapp 2 Autos pro Kilometer), Medium (gut 4) oder High (gut 7, bis zu fünf zugleich). Es bleibt immer eine Fahrbahn frei (`fair`). Nur bei High gibt es selten, etwa alle 4 km, einen Stau auf einer der beiden Fahrbahnen (`JAM`, gezeichnet von `src/crowd.js`), die Warnung oben sagt die freie Seite. Ein harter Zusammenstoss macht bis 42 % Schaden, danach raucht der Motor. Raucht er schon vorher, explodiert das Auto bei einem Frontalunfall und der Lauf ist zu Ende. Bei einem leichteren Unfall fängt es Feuer und fährt brennend zur Garage.
 
 Schaden: Aufpralle summieren sich (`harm` in `src/physics.js`). Ab 40 % raucht der Motor, bei 100 % fährt das Auto im Notlauf zur Garage, im Rennen ins Ziel. Gefahren wird links, das Lenkrad ist rechts. Der Miata schliesst bei Regen das Verdeck.
 
-Autowerte stehen in `src/physics.js` (`CARS`), Aussehen in `src/car.js` (jedes Auto in eigener Datei, z. B. `src/miata.js`, gemeinsamer Karosserie-Baukasten in `src/shell.js`, Schrift in `src/font/`), Streckenaufbau in `src/track.js`, Gegner und Rennablauf in `src/race.js`, die Stadt in `src/city.js`. `node test/duel.mjs` zeigt, wie ausgeglichen die Duelle sind.
+Autowerte stehen in `src/physics.js` (`CARS`), Aussehen in `src/car.js` (Schrift in `src/font/`), Streckenaufbau in `src/track.js`, Gegner und Rennablauf in `src/race.js`, die Stadt in `src/city.js`. `node test/duel.mjs` zeigt, wie ausgeglichen die Duelle sind.
 
 Der Zeitsprung des DeLorean geht nur auf Rädern (`flux` in `main.js`), nicht in der Luft und nicht im Skyway. `thrust(k)` in `src/delo.js` lässt Licht aus den Düsen schiessen.
-
-`edge` in `SHAPE` (0 bis 1, `src/shell.js`) sagt, wie kantig ein Auto ist: Ecken des Umrisses, Schulterkante, Dachlinie und Schattierung. RX7 und Miataaaaaaa bleiben rund (0), der DeLorean ist am kantigsten (1). Vorbilder für Form und Lichter sind Fotos der echten Autos.

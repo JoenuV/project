@@ -53,51 +53,6 @@ const wall = (x, z0, z1, y0, y1) => [[x, y0, z0], [x, y0, z1], [x, y1, z1], [x, 
 const plate = (body, text, y, z, turn = 0, w = .34, bg = '#f4f4ee', ink = '#14161f') => { const p = label(text, w, w * .5, ink, bg, 'bold 62px sans-serif'); p.position.set(0, y, z); p.rotation.y = turn; body.add(p); };
 const shell = () => { const root = new THREE.Group(), body = new THREE.Group(); root.add(body); return { root, body }; };
 
-export function buildKei() {
-  const { root, body } = shell(), BLUE = 0x628fdc, DEEP = 0x4a72bd, ZF = -.99, ZR = .93, R = .275, W = .74;
-  const gloss = basic(TRIM), inner = basic(INNER), grey = basic(0x2b2e39), amber = basic(0xe2701c), silver = basic(0x9aa1b3);
-  const C = cab(body, { col: BLUE, w: W, belt: 1.02, tum: .1, r: .075, bow: .1, zc: -1.36, arch: { z: ZF, y: R, R: .325 },
-    prof: [[-1.66, .27], [-1.665, .42], [-1.665, .6], [-1.65, .78], [-1.6, .93], [-1.53, 1.02], [-1.36, 1.3], [-1.19, 1.57], [-1.1, 1.7], [-.9, 1.755], [-.62, 1.76], [-.46, 1.745], [-.385, 1.68], [-.37, 1.5], [-.365, .9], [-.365, .34]] });
-  // Frontscheibe, Wischer, schwarzes Band unter der Scheibe
-  C.field(-.62, .62, 1.035, 1.655, .004, gloss, 10, 6); C.field(-.585, .585, 1.075, 1.62, .008, screen(), 10, 6); C.field(-.5, .5, .985, 1.03, .006, grey, 8, 1);
-  for (const [a, b] of [[-.1, -.5], [.42, .02]]) { const q = []; for (let i = 0; i < 5; i++) { const f = (t, d) => C.front(lerp(a, b, t), lerp(1.045, 1.17, t) + d, .016); q.push([f(i / 5, 0), f((i + 1) / 5, 0), f((i + 1) / 5, .016), f(i / 5, .016)]); } body.add(patch(q, gloss)); }
-  // Gesicht: Scheinwerfer mit Blinker aussen, Grillschlitz, Stossstange mit Lufteinlass
-  const head = paint(256, 128, (x, w, h) => { x.fillStyle = '#c3cde2'; x.fillRect(0, 0, w, h); x.fillStyle = '#eef2fb'; x.fillRect(0, 0, w, 56); x.fillStyle = '#fff3b0'; x.beginPath(); x.ellipse(128, 68, 72, 46, 0, 0, 7); x.fill(); x.fillStyle = '#fff'; x.beginPath(); x.ellipse(128, 68, 40, 26, 0, 0, 7); x.fill(); x.fillStyle = 'rgba(70,84,118,.35)'; for (let i = 14; i < 256; i += 24) x.fillRect(i, 0, 5, h); }); head.userData.head = true;
-  for (const x of X2) { C.field(x * .345, x * .715, .665, .845, .006, gloss, 8, 2); C.field(x * .36, x * .6, .68, .83, .012, head, 6, 2); C.field(x * .612, x * .703, .68, .83, .012, amber, 4, 2); C.field(x * .625, x * .69, .775, .815, .015, basic(0xf6a04a), 3, 1); C.field(x * .43, x * .56, .4, .47, .02, basic(0xfff0a8), 3, 1); }
-  C.field(-.33, .33, .775, .8, .008, inner, 8, 1); C.field(-.33, .33, .72, .745, .008, inner, 8, 1); C.field(-.05, .05, .82, .875, .012, silver, 2, 1);
-  const bar = new Mesh(), S = 14; { const f = (i, y, e) => C.front(lerp(-.735, .735, i / S), y, e); for (let i = 0; i < S; i++) for (const [a, ea, b, eb] of [[.275, 0, .29, .035], [.29, .035, .55, .042], [.55, .042, .575, .03], [.575, .03, .58, 0]]) bar.quad(f(i, a, ea), f(i + 1, a, ea), f(i + 1, b, eb), f(i, b, eb), BLUE, [0, .43, -1.2]); } add(body, bar, .01, false, .5);
-  C.field(-.34, .34, .33, .39, .046, inner, 8, 1); C.field(-.6, .6, .505, .52, .046, basic(DEEP), 10, 1); plate(body, '峠 660', .46, -1.722, Math.PI, .3, '#f2c230');
-  // Türen
-  const DG = [[-1.36, 1.05], [-1.285, 1.17], [-1.06, 1.56], [-1.0, 1.6], [-.56, 1.61], [-.5, 1.56], [-.49, 1.05]];
-  for (const x of X2) {
-    C.pane(x, grow(DG, .03), .004, gloss); C.pane(x, DG, .008, doorGlass(x > 0, 270)); C.line(x, [[-1.2, 1.05], [-1.2, 1.32]], .011, gloss, .011);
-    C.line(x, [[-1.4, 1.03], [-1.42, .8], [-1.4, .62], [-1.31, .5]]); C.line(x, [[-.455, 1.62], [-.445, 1.0], [-.445, .36], [-.68, .36]]); C.line(x, [[-1.4, .98], [-.45, .98]], .004); C.line(x, [[-1.5, .6], [-1.33, .6]], .005); C.line(x, [[-.67, .6], [-.45, .6]], .005);
-    C.pane(x, [[-.64, .84], [-.5, .84], [-.5, .9], [-.64, .9]], .006, inner); C.pane(x, [[-.63, .865], [-.51, .865], [-.51, .89], [-.63, .89]], .02, gloss); C.pane(x, [[-1.5, .7], [-1.43, .7], [-1.43, .735], [-1.5, .735]], .01, amber);
-  }
-  { const m = new Mesh(); for (const x of X2) { m.box(.035, .035, .1, x * .76, 1.1, -1.36, TRIM); m.box(.12, .19, .06, x * .835, 1.14, -1.38, TRIM, .86); } add(body, m, .009, false, .6); body.add(patch(X2.map((x) => flat(x * .835 - .045, x * .835 + .045, 1.065, 1.215, -1.348)), basic(0x7f93bd))); }
-  // Rückwand: Fenster mit schwarzem Schutzbügel
-  { const z = -.352; body.add(patch([flat(-.54, .54, 1.13, 1.58, z)], gloss)); body.add(patch([flat(-.51, .51, 1.16, 1.55, z + .005)], backGlass())); const m = new Mesh(); m.box(1.3, .035, .035, 0, 1.36, -.29, TRIM); m.box(1.3, .035, .035, 0, 1.12, -.29, TRIM); for (const x of [-.65, -.22, .22, .65]) m.box(.035, .44, .035, x, 1.15, -.29, TRIM); add(body, m, .007, false); }
-
-  // Pritsche: gerippter Boden, drei klappbare Wände mit Sicken, Haken und Scharnieren
-  const bed = new Mesh(), z0 = -.31, z1 = 1.66, H0 = .665, H1 = .985, BX = .745;
-  bed.box(BX * 2, .05, z1 - z0, 0, .665, (z0 + z1) / 2, 0x7d8597); for (let i = -5; i <= 5; i++) bed.box(.05, .016, z1 - z0 - .09, i * .127, .697, (z0 + z1) / 2, 0x9ba3b5);
-  for (const x of X2) bed.box(.035, H1 - H0, z1 - z0, x * BX, (H0 + H1) / 2, (z0 + z1) / 2, BLUE); bed.box(BX * 2 - .03, H1 - H0, .035, 0, (H0 + H1) / 2, z1 - .018, BLUE); bed.box(BX * 2 - .03, H1 - H0 + .02, .035, 0, (H0 + H1) / 2 + .01, z0 + .018, BLUE);
-  for (const x of X2) { bed.box(.055, .028, z1 - z0 + .01, x * BX, H1 + .004, (z0 + z1) / 2, DEEP); for (const z of [z0 + .03, z1 - .03]) bed.box(.06, H1 - H0 + .03, .05, x * BX, (H0 + H1) / 2 + .008, z, DEEP); } bed.box(BX * 2, .028, .055, 0, H1 + .004, z1 - .018, DEEP);
-  add(body, bed, .01, true);
-  for (const x of X2) { const e = x * (BX + .0185), q = [], h = []; for (const y of [.745, .825, .905]) q.push(wall(e, z0 + .1, z1 - .1, y, y + .012)); for (const z of [.02, .5, .98, 1.4]) h.push(wall(e + x * .004, z, z + .07, .66, .74)); body.add(patch(q, basic(0x3f63a8)), patch(h, basic(0x2f4a80))); }
-  { const e = z1 + .001, q = [.745, .825, .905].map((y) => flat(-.62, .62, y, y + .012, e)); body.add(patch(q, basic(0x3f63a8)), patch([-.45, 0, .45].map((x) => flat(x - .035, x + .035, .655, .735, e + .004)), basic(0x2f4a80))); }
-  // Rahmen, Tank, Schutzbleche, Heck mit Leuchten
-  const u = new Mesh(); for (const x of X2) { u.box(.07, .12, 2.9, x * .36, .52, .15, FRAME); u.box(.2, .02, .74, x * .64, .62, ZR, TRIM); u.box(.2, .3, .02, x * .64, .47, ZR + .37, TRIM); }
-  u.box(1.2, .1, 1.05, 0, .42, -.95, FRAME); u.box(.24, .24, .5, -.6, .46, .12, 0x343947); u.box(.2, .18, .36, .6, .49, .1, FRAME); u.box(.62, .3, .5, 0, .44, .42, 0x232733); u.box(1.1, .08, .08, 0, R, ZR, FRAME); u.box(1.42, .13, .05, 0, .53, 1.63, 0x20232e); u.box(1.3, .05, .05, 0, .36, 1.6, TRIM); add(body, u, .009, false);
-  const ex = new Mesh(); ex.box(.07, .07, .5, .3, .33, 1.42, 0x9aa1b3); add(body, ex, .008, false); body.add(patch([flat(.275, .325, .305, .355, 1.672)], inner));
-  const lamp = (on) => paint(256, 96, (x, w, h) => { x.fillStyle = on ? '#ff2b2b' : '#b81d26'; x.fillRect(0, 0, 118, h); x.fillStyle = on ? '#ffd8a0' : '#d8433c'; x.fillRect(16, 18, 86, 26); x.fillStyle = '#e2701c'; x.fillRect(118, 0, 74, h); x.fillStyle = '#f8b04e'; x.fillRect(132, 18, 46, 26); x.fillStyle = '#d5dbe8'; x.fillRect(192, 0, 64, h); x.fillStyle = 'rgba(12,5,9,.8)'; x.fillRect(115, 0, 6, h); x.fillRect(189, 0, 6, h); }), dim = lamp(false), hot = lamp(true), tail = dim.clone();
-  body.add(patch(X2.map((x) => flat(x * .7, x * .36, .47, .59, 1.662)), tail, X2.map(() => [[0, 0], [1, 0], [1, 1], [0, 1]]))); plate(body, '峠 660', .53, 1.668, 0, .27, '#f2c230');
-  merge(body);
-  const wheels = rims(root, { ZF, ZR, R, W: .08, X: W - .092, cap: steelTex(10, '#7d869b') });
-  return { root, body, wheels, tails: [tail], eyes: [.48, .755, -1.66], motor: [.85, .1], pipes: [[.3, .33, 1.67, .8]], lamps: X2.map((x) => new THREE.Vector3(x * .58, .53, 1.67)), brake(on) { tail.map = on ? hot.map : dim.map; } };
-}
-
-// Drei Werbeplakate nebeneinander in einem Bild (1390 x 640); Material nur einmal für alle Kastenwagen
 const AD = [0, 502, 953, 1390], H = 640; let ads;
 const posters = () => { if (ads) return ads; let ctx; ads = paint(AD[3], H, (x, w, h) => { ctx = x; x.fillStyle = '#dfe4f0'; x.fillRect(0, 0, w, h); }); ads.color.set(0xdde1ee); ads.map.anisotropy = 8; const i = new Image(); i.onload = () => { ctx.drawImage(i, 0, 0); ads.map.needsUpdate = true; }; i.src = ADS; return ads; };
 

@@ -50,6 +50,11 @@ export function add(group, m, t = .022, lines = true, crease = 0, lack = 0) {
   const flat = m.geo(), g = crease ? toCreasedNormals(flat, crease) : flat; group.add(new THREE.Mesh(g, carMat(lack))); if (t) { const h = hull(g, t); if (m.bare.includes(true)) h.setIndex(m.bare.flatMap((v, i) => (v ? [] : [i * 3, i * 3 + 1, i * 3 + 2]))); group.add(new THREE.Mesh(h, inkMat)); }
   if (lines) group.add(new THREE.LineSegments(new THREE.EdgesGeometry(g, 24), lineMat));
 }
+// Dasselbe für fertige Netze, gleiche Lacke teilen sich ein Material
+const coats = new Map();
+export function coat(group, g, { t = .013, lack = 0, lines = 34 } = {}) {
+  if (!coats.has(lack)) coats.set(lack, carMat(lack)); group.add(new THREE.Mesh(g, coats.get(lack))); if (t) group.add(new THREE.Mesh(hull(g, t), inkMat)); if (lines) group.add(new THREE.LineSegments(new THREE.EdgesGeometry(g, lines), lineMat));
+}
 export function label(text, w, h, ink, bg, font) {
   const c = document.createElement('canvas'); c.width = 256; c.height = (256 * h) / w; const x = c.getContext('2d');
   if (bg) { x.fillStyle = bg; x.fillRect(0, 0, 256, c.height); x.strokeStyle = ink; x.lineWidth = 10; x.strokeRect(0, 0, 256, c.height); }
