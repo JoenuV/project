@@ -47,7 +47,7 @@ class Buf {
 export class World {
   constructor(scene) {
     this.scene = scene; this.chunks = new Map();
-    this.m = { road: roadMat(), wall: wallMat(), solid: solidMat(), ground: groundMat(), sprite: spriteMat(atlas(), () => atlas(true)), rice: riceMat(), fence: fenceMat(), sand: sandMat() };
+    this.m = { road: roadMat(), wall: wallMat(), solid: solidMat(), ground: groundMat(), sprite: spriteMat(atlas(), () => atlas(true), 1), rice: riceMat(), fence: fenceMat(), sand: sandMat() };
     this.gateMat = [['+ TIME', '#e0222b'], ['CITY', '#1c7a55'], ['FINISH', '#07090f']].map(([s, c]) => new THREE.MeshBasicMaterial({ map: gateTex(s, c), side: THREE.DoubleSide }));
   }
   reset(track, s = 0) { for (const g of this.chunks.values()) this.drop(g); this.chunks.clear(); this.track = track; if (this.hill) { this.drop(this.hill); this.hill = null; } if (track.hill) { const b = new Buf(); track.hill((...q) => b.quad(...q)); this.scene.add(this.hill = b.mesh(this.m.ground)); } this.paint(); this.update(s, 99, BACK); this.warmUp(); }
@@ -64,7 +64,7 @@ export class World {
   sunny() { if (!this.m.aero) { const t = beachTex(); this.m.aero = aeroMat(t, () => inkless(t, [11, 42, 60])); } this.m.beach ??= beachMat(); this.m.sea ??= seaMat(); this.m.shore ??= shoreMat(); }
   // Alle Materialien und Bilder schon beim Start auf die Grafikkarte laden, sonst ruckelt es beim Wechsel der Landschaft
   warmUp() {
-    const w0 = this.warmed ??= {}, key = String(this.track.day), sea = this.track.places.includes('strand'); if ((w0[key] && (w0.sea || !sea)) || !this.track.mixed) return; w0[key] = true; if (sea) { w0.sea = true; this.sunny(); } this.m.flora ??= spriteMat(floraTex(), () => floraTex(true)); this.m.city ??= cityMat(cityTex(), 1); this.m.town ??= cityMat(suburbTex()); this.houses; const w = this.warm = new THREE.Group(); w.n = 4;
+    const w0 = this.warmed ??= {}, key = String(this.track.day), sea = this.track.places.includes('strand'); if ((w0[key] && (w0.sea || !sea)) || !this.track.mixed) return; w0[key] = true; if (sea) { w0.sea = true; this.sunny(); } this.m.flora ??= spriteMat(floraTex(), () => floraTex(true), 2); this.m.city ??= cityMat(cityTex(), 1); this.m.town ??= cityMat(suburbTex()); this.houses; const w = this.warm = new THREE.Group(); w.n = 4;
     for (const m of Object.values(this.m)) { const b = new Buf(); b.quad([0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]); const q = b.mesh(m); q.frustumCulled = false; w.add(q); } this.scene.add(w);
   }
   // Der Lauf ist vorbei: hinter dem letzten gebauten Abschnitt führt die Strasse in die Stadt
@@ -127,7 +127,7 @@ export class World {
     for (const [b, m] of [[road, 'road'], [wall, 'wall'], [ground, dry ? 'sand' : 'ground'], [solid, 'solid'], [rice, 'rice'], [fence, 'fence'], [spr, 'sprite'], [sand, 'beach'], [shore, 'shore'], [sea, 'sea'], [aero, 'aero']]) if (b.i.length) G.add(b.mesh(this.m[m]));
     if (haus.i.length) G.add(haus.mesh(this.houses));
     if (town.i.length) G.add(town.mesh(this.m.town ??= cityMat(suburbTex())));
-    if (flora.i.length) G.add(flora.mesh(this.m.flora ??= spriteMat(floraTex(), () => floraTex(true))));
+    if (flora.i.length) G.add(flora.mesh(this.m.flora ??= spriteMat(floraTex(), () => floraTex(true), 2)));
     this.gate(G, i0, pt); return G;
   }
   // Rand der Landschaft: hinter dem Gelände geht der Boden weiter und fällt dann ab, bis er im weiten Land verschwindet. So sieht die freie Kamera nie ins Leere

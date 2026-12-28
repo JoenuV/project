@@ -1,5 +1,7 @@
 import * as THREE from 'three';
-import { LIGHT, REAL } from './realglsl.js';
+import { LIGHT, REAL, PICK } from './realglsl.js';
+const leer = () => { const t = new THREE.DataTexture(new Uint8Array([128, 128, 128, 0]), 1, 1); t.needsUpdate = true; return { value: t }; };
+export const NATUR = Object.fromEntries(['uBaum', 'uBaumN', 'uBlu', 'uStrA', 'uStrN', 'uGraA', 'uGraN', 'uFelA', 'uFelN', 'uMauA', 'uMauN'].map((k) => [k, leer()]));
 // Ein gemeinsames Licht für die ganze Welt: Mond, Scheinwerferkegel, Rücklichtschein, Nebel.
 export const U = {
   uCar: { value: new THREE.Vector3() }, uF: { value: new THREE.Vector3(0, 0, -1) }, uR: { value: new THREE.Vector3(1, 0, 0) },
@@ -10,6 +12,7 @@ export const U = {
   uDay: { value: 0 }, // 0 Nacht, 1 Tag, dazwischen Abend
   // «Realistic» (real.js): HDRI A und B überblendet, Himmelslicht als Kugelfunktionen, Hauptlicht, Schattenkarte. uBeam: Stärke von Scheinwerfer, Rücklicht, Laterne, Leuchtreklame
   uReal: { value: 0 }, uEnvA: { value: null }, uEnvB: { value: null }, uEnvMix: { value: 0 }, uAir: { value: 1 }, uSH: { value: Array.from({ length: 9 }, () => new THREE.Vector3()) }, uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Vector3() }, uGround: { value: new THREE.Vector3() }, uShadow: { value: null }, uShadowM: { value: new THREE.Matrix4() }, uShadowK: { value: new THREE.Vector4() }, uBeam: { value: new THREE.Vector4(3, .5, 0, 1) }, uScreen: { value: new THREE.Vector2(1, 1) }, uDeep: { value: null },
+  ...NATUR, // echte Bäume und Oberflächen (natur.js)
   uFog: { value: new THREE.Color(0x0c1630) }, uHaze: { value: 1 }, // uHaze: Dichte des Nebels, im Sandsturm höher
 };
 // Was beim Wechsel des Looks ausgetauscht wird (Bilder, Konturen). Spät erzeugte Teile bekommen gleich den aktuellen Stand
@@ -55,7 +58,7 @@ ${o.real ?? REAL.plain('vec3 c=vC;')}
 #else
 ${frag}
 #endif
-}` }); m.userData.real = true; m.userData.leaf = !!o.cut; return m; };
+}` }); m.userData.real = true; m.userData.leaf = !!o.cut; m.userData.art = o.art ?? 0; return m; };
 // Look umschalten: die Materialien werden mit oder ohne REAL neu übersetzt. Fertige Bilder und Lichter von three.js kommen danach in echte Helligkeit
 THREE.ShaderChunk.colorspace_fragment += '\n#ifdef REAL\n#ifndef ARC\ngl_FragColor.rgb=pow(max(gl_FragColor.rgb,vec3(0.)),vec3(2.2))*1.5;\n#endif\n#endif\n';
 let on = false; export function realize(o) { o.traverse((q) => { for (const m of Array.isArray(q.material) ? q.material : q.material ? [q.material] : []) { if (!!m.defines?.REAL === on) continue; m.defines ??= {}; if (on) m.defines.REAL = 1; else delete m.defines.REAL; if (m.isShaderMaterial && !m.userData.real) { m.userData.real = true; m.fragmentShader = m.fragmentShader.replace(/}\s*$/, '\n#ifdef REAL\ngl_FragColor.rgb=pow(max(gl_FragColor.rgb,vec3(0.)),vec3(2.2))*1.5;\n#endif\n}'); } m.needsUpdate = true; } }); }
@@ -144,15 +147,16 @@ export const groundMat = () => mat(`
  gl_FragColor=vec4(fog(o,vP),1.);`, { real: REAL.ground });
 // soft: zweites Bild für den 2000er-Look, wird erst beim ersten Einschalten gemalt
 const pair = (m, map, soft) => { if (soft) skin((on) => { m.uniforms.tMap.value = on ? (m.soft ??= soft()) : map; }); return m; };
-export const spriteMat = (map, soft) => pair(mat(`
+// art: 1 Wald (Baum, Baum, Busch, Pfeile), 2 Blüten und Gräser. In «Realistic» stehen dort echte Bäume (PICK in realglsl.js)
+export const spriteMat = (map, soft, art = 0) => pair(mat(`
  vec4 t=texture2D(tMap,vU); if(t.a<.42)discard; vec3 c=t.rgb*vC; if(uRetro<.5)c*=mix(vec3(1.),vec3(1.5,1.4,.85),uDay*step(t.r,t.g)*step(t.b*.9,t.g)*(1.-smoothstep(.28,.6,t.g))); gl_FragColor=vec4(fog(lit(c,vP,.5),vP),1.);`, // am Tag ist das Laub frischer
 
- { real: REAL.sprite, cut: true, uniforms: { tMap: { value: map } }, head: 'uniform sampler2D tMap;' }), map, soft);
+ { real: REAL.sprite, cut: true, art, uniforms: { tMap: { value: map } }, head: 'uniform sampler2D tMap;\n#define ART ' + art + '\n#ifdef REAL\n' + PICK + '\n#endif\n' }), map, soft);
 // Weites Land unter dem Horizont am Tag: Felder, Hecken und Wäldchen, verschwindet im Dunst. Nachts unsichtbar, dort liegen die Lichter der Stadt
 export const landMat = () => Object.assign(mat(`
  vec2 q=vP.xz*mat2(.94,-.34,.34,.94),g=q/vec2(34.,22.); g.x+=h1(vec2(floor(g.y),3.))*.8; vec2 i=floor(g),f=fract(g); float D=distance(vP,uCam),h=h1(i),w=vn(q*.021+7.),e=min(min(f.x,1.-f.x)*34.,min(f.y,1.-f.y)*22.);
  vec3 c=h<.3?vec3(.50,.76,.26):h<.55?vec3(.40,.66,.22):h<.75?vec3(.62,.80,.30):h<.9?vec3(.80,.80,.38):vec3(.45,.74,.70); c*=1.-.1*step(.5,fract(q.x*.35+h*7.))*smoothstep(140.,50.,D); c=mix(c,vec3(.24,.46,.18),smoothstep(1.6,1.1,e)*.8);
- c=mix(c,mix(vec3(.17,.38,.17),vec3(.26,.50,.20),step(.5,vn(q*.22))),smoothstep(.60,.64,w+.05*vn(q*.3))); if(uRetro>.5)c=mix(vec3(dot(c,vec3(.3,.59,.11))),c,.55)*vec3(.72,.70,.60)*(.7+.6*texture2D(uGrit,q*.02).a); gl_FragColor=vec4(fog(c*(1.-.18*uWet)*mix(vec3(1.),vec3(1.1,.8,.68),4.*uDay*(1.-uDay)),vP),smoothstep(.02,.4,uDay));`, { real: `start();vec2 q=vP.xz*mat2(.94,-.34,.34,.94),g=q/vec2(34.,22.);g.x+=h1(vec2(floor(g.y),3.))*.8;vec2 i=floor(g),f=fract(g);float D=dist(),h=h1(i),w=vn(q*.021+7.),e=min(min(f.x,1.-f.x)*34.,min(f.y,1.-f.y)*22.);vec3 c=h<.3?vec3(.44,.52,.22):h<.55?vec3(.36,.46,.20):h<.75?vec3(.52,.55,.28):h<.9?vec3(.60,.56,.34):vec3(.30,.36,.30);c*=.75+.5*texture2D(uGrit,q*.02).a;c=mix(c,vec3(.17,.25,.12),smoothstep(1.6,1.1,e)*.8);c=mix(c,vec3(.13,.21,.09)*(.7+.7*texture2D(uGrit,q*.09).r),smoothstep(.58,.66,w+.05*vn(q*.3)));gR=.95;gN=vec3(0.,1.,0.);vec3 o=pbr(lin(c),vP);gl_FragColor=vec4(mix(o,haze(o,vP),mix(.70,.86,uWet)),1.);` }), { transparent: true, depthWrite: false });
+ c=mix(c,mix(vec3(.17,.38,.17),vec3(.26,.50,.20),step(.5,vn(q*.22))),smoothstep(.60,.64,w+.05*vn(q*.3))); if(uRetro>.5)c=mix(vec3(dot(c,vec3(.3,.59,.11))),c,.55)*vec3(.72,.70,.60)*(.7+.6*texture2D(uGrit,q*.02).a); gl_FragColor=vec4(fog(c*(1.-.18*uWet)*mix(vec3(1.),vec3(1.1,.8,.68),4.*uDay*(1.-uDay)),vP),smoothstep(.02,.4,uDay));`, { real: `start();vec2 q=vP.xz*mat2(.94,-.34,.34,.94),g=q/vec2(34.,22.);g.x+=h1(vec2(floor(g.y),3.))*.8;vec2 i=floor(g),f=fract(g);float D=dist(),h=h1(i),w=vn(q*.021+7.),e=min(min(f.x,1.-f.x)*34.,min(f.y,1.-f.y)*22.);vec3 c=h<.3?vec3(.44,.52,.22):h<.55?vec3(.36,.46,.20):h<.75?vec3(.52,.55,.28):h<.9?vec3(.60,.56,.34):vec3(.30,.36,.30);c*=.75+.5*texture2D(uGrit,q*.02).a;c=mix(c,vec3(.17,.25,.12),smoothstep(1.6,1.1,e)*.8);c=mix(c,vec3(.13,.21,.09)*(.7+.7*texture2D(uGrit,q*.09).r),smoothstep(.58,.66,w+.05*vn(q*.3)));gR=.95;gN=vec3(0.,1.,0.);vec3 o=pbr(lin(c),vP);gl_FragColor=vec4(mix(mix(o,vec3(dot(o,vec3(.3,.6,.1)))*vec3(1.02,1.04,.92),.35),haze(o,vP)*1.25,mix(.80,.88,uWet)),1.);` }), { transparent: true, depthWrite: false });
 // Strand: Bilder in Tageslichtfarben
 // vC um 2: Haus oder Laterne, das Glas leuchtet nachts warm; um 3: Leuchtreklame und Riesenrad, nachts bunt
 export const aeroMat = (map, soft) => pair(mat(` vec4 t=texture2D(tMap,vU,uRetro*.7); if(t.a<.42)discard; if(uRetro>.5){vec4 g=texture2D(uGrit,vec2(vP.x+vP.z,vP.y)*.2);t.rgb*=.70+.32*g.r+.14*g.a;} float k=step(1.5,vC.r),n=step(2.5,vC.r); vec3 a=t.rgb*(vC-k-n),c=raw(a,vP);

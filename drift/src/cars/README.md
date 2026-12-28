@@ -32,3 +32,7 @@ Die Modelle mit NC dürfen nur ohne kommerziellen Zweck verwendet werden, die mi
 | zeile1, zeile2, ziegel, braun, gelb, creme, gruen, heim1 bis heim3 | [Asian Buildings Set](https://sketchfab.com/3d-models/asian-buildings-set-d3d7c14c576547e8912df310eb1f0476) | golukumar | Sketchfab Standard |
 | haus | [Japanese House Incomplete](https://sketchfab.com/3d-models/japanese-house-incomplete-a6ff36b45def44cab312e5575eb1b66c) | abhayexe | Sketchfab Standard |
 | binbows | [Michaelsoft Binbows Building (low poly)](https://sketchfab.com/3d-models/michaelsoft-binbows-building-low-poly-7f8c147d118c4c07bb76c0ba59e43987) | Jotrain Models | Sketchfab Standard |
+
+## Bäume und Oberflächen
+
+Alles von [Poly Haven](https://polyhaven.com), CC0: Fir Tree 01, Fir Sapling Medium, Island Tree 01, Tree Small 02, Shrub 04, Grass Medium 01, Asphalt 02, Leafy Grass, Rock Face 03, Japanese Stone Wall.

@@ -87,7 +87,7 @@ function boot() {
   let real0 = 0, teile = 0, takt = 0; function shoot3d() {
     if (!echt) { echt = true; looks(true, scene); U.uDeep.value = real.ao.texture; } for (const g of world.chunks.values()) if (!g.userData.echt) { g.userData.echt = true; realize(g); } const kids = scene.children.length + (dressed ? 1e4 : 0) + crowd.used.size * 100; if (kids !== teile || !(++takt % 40)) { teile = kids; realize(scene); } /* später gebaute Teile */
     const b = track.fly ? 'stadt' : track.biome(spot()), t = performance.now(), dt = clamp((t - real0) / 1000, .004, .05), city = b === 'stadt' || b === 'himmel' ? 1 : 0; real0 = t; cityK += (city - cityK) * (photo || mode === 'garage' ? 1 : .03); const boxes = [[car, model], ...(foe ? [[foe, foeM]] : []), ...(flow ? flow.cars.slice(0, 4).map((c) => [c, models[c.model]]) : [])].map(([c, m]) => ({ id: m.root.id, m: m.root.matrixWorld, size: [c.spec.box[1] + .22, 1.35, c.spec.box[0] + .25] }));
-    real.render(gl, scene, cam, { dt, gain: mode === 'garage' ? 2.3 : 1, day: early() ? .5 : sun, wet: rainK, city: cityK, still: !!photo || mode === 'pause' || mode === 'garage' || ink.calm, mirror: rainK > .05 || b === 'reis' || b === 'strand', near: !!city, close: mode === 'garage' || (photo && !photo.free), boxes, chunks: world.chunks.values(), hide: [dome, heaven, times.dusk, shades.o, ghosts.o, ...beams, ...trails.map((q) => q.o)] });
+    real.render(gl, scene, cam, { dt, gain: mode === 'garage' ? 2.3 : 1, day: early() ? .5 : sun, wet: rainK, city: cityK, still: !!photo || mode === 'pause' || mode === 'garage' || ink.calm, mirror: rainK > .05 || b === 'reis' || b === 'strand' || b === 'stadt' || b === 'vorort', near: !!city, close: mode === 'garage' || (photo && !photo.free), boxes, chunks: world.chunks.values(), hide: [dome, heaven, times.dusk, shades.o, ghosts.o, ...beams, ...trails.map((q) => q.o)] });
   }
   const home = {}; // Strecke der Garage, bleibt beim Autowechsel stehen
   function setup(seed) {
@@ -636,7 +636,7 @@ function boot() {
       if (echt) { tempoK += (dt - tempoK) * .04; if (++since > 90) { const f = tempoK > .0215 ? Math.max(.55, fluid - .1) : tempoK < .0175 && fluid < 1 ? Math.min(1, fluid + .05) : fluid; if (f !== fluid) { fluid = f; resize(); } since = 0; } } frames++; slow += dt > .024 ? 1 : 0; if (frames === 120) { if (!px && slow > 70 && ratio > 1) { ratio = Math.max(1, ratio - .4); resize(); } frames = slow = 0; }
     } else { engines(0, false); if (photo) frozen(dt); }
   }
-  const api = { bot: null, kamera: null, brennen: () => ignite(), knall: () => explode(), feuer: () => fire, get state() { return { photo, view, inside: !!dressed, real, fluid, era: ERAS[era].year, leap, cool, mode, car, model, run, foe, duel, track, world, flow, rains, info: gl.info.render }; } }; window.nightpass = api;
+  const api = { bot: null, kamera: null, brennen: () => ignite(), knall: () => explode(), stich: (k) => pops(k), feuer: () => fire, get state() { return { photo, view, inside: !!dressed, real, fluid, era: ERAS[era].year, leap, cool, mode, car, model, run, foe, duel, track, world, flow, rains, info: gl.info.render }; } }; window.nightpass = api;
   addEventListener('resize', resize); resize(); garage(); open(); for (const t of ['pointerdown', 'touchstart']) $('op').addEventListener(t, (e) => { if (e.cancelable) e.preventDefault(); e.stopPropagation(); skip(); }, { passive: false }); requestAnimationFrame(frame);
 }
 // Lichtkegel des Gegners auf der Strasse

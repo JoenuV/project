@@ -39,8 +39,8 @@ uniform vec3 uSH[9],uSunCol;uniform highp sampler2D uDeep;uniform vec2 uScreen;u
         void main(){
 #ifdef REAL
         float soft=clamp((texture2D(uDeep,gl_FragCoord.xy*uScreen).g-vD+.05)/(v.w<.5||v.w>1.5&&v.w<2.5?.55:.12),0.,1.); // vor einer Fläche weich auslaufen
-        if(v.w<.5){vec2 p=q;float r=length(p),t=v.y,k=v.z*3.;vec2 w=vec2(cos(k)*p.x-sin(k)*p.y,sin(k)*p.x+cos(k)*p.y);float n=vn(w*4.+k)*.55+vn(w*10.-k)*.30+vn(w*23.+k)*.15,b=smoothstep(0.,.75,1.-r*2.+(n-.5)*.95*(1.-r*1.4)),o=b*min(1.,t*1.5)*smoothstep(.5,.34,r)*soft*(v.w>.2?.75:.46)*smoothstep(.8,4.6,vD);
-          vec3 N=normalize(vec3(p.x*2.,-p.y*2.+.2,.7)),l=(uSH[0]*1.05+uSunCol*.3183*(.42+.5*max(N.y,0.)+.25*n))*mix(.80,.16,clamp(v.w*2.2,0.,1.))*(.62+.55*n);l+=vec3(1.,.05,.03)*uBrake*.05;gl_FragColor=vec4(l*o,o);return;}
+        if(v.w<.5){vec2 p=q;float r=length(p),t=v.y,k=v.z*3.;vec2 w=vec2(cos(k)*p.x-sin(k)*p.y,sin(k)*p.x+cos(k)*p.y);float n=vn(w*4.+k)*.55+vn(w*10.-k)*.30+vn(w*23.+k)*.15,b=smoothstep(0.,.75,1.-r*2.+(n-.5)*.95*(1.-r*1.4)),o=b*min(1.,t*1.5)*smoothstep(.5,.34,r)*soft*(v.w>.2?.75:.36)*smoothstep(.8,4.6,vD);
+          vec3 N=normalize(vec3(p.x*2.,-p.y*2.+.2,.7)),l=(uSH[0]*1.05+uSunCol*.3183*(.42+.5*max(N.y,0.)+.25*n))*mix(.80,.16,clamp(v.w*2.2,0.,1.))*(.54+.50*n);l+=vec3(1.,.05,.03)*uBrake*.05;gl_FragColor=vec4(l*o,o);return;}
         if(v.w>6.5){float k=v.z+v.y*9.;vec2 p=vec2(cos(k)*q.x-sin(k)*q.y,sin(k)*q.x+cos(k)*q.y);p.x*=1.7+abs(sin(k*1.7))*2.5;float e=length(p*vec2(1.,.8))-.34+.05*abs(p.y);if(e>0.)discard;vec3 c=mix(vec3(.10,.16,.03),vec3(.30,.13,.025),fract(v.z*7.3));gl_FragColor=vec4(c*(uSH[0]+uSunCol*.3183*.7)*soft,soft);return;} // Blatt
         paint();gl_FragColor.rgb=pow(max(gl_FragColor.rgb,vec3(0.)),vec3(2.2))*(v.w>1.5?3.2:7.)*soft;gl_FragColor.a*=soft;
 #else
@@ -134,15 +134,39 @@ export class Air {
   update(dt, want, pos, col) { this.a += (want - this.a) * (1 - Math.exp(-dt * 1.4)); this.u.uA.value = this.a; this.u.uT.value += dt; this.u.uC.value.copy(pos); if (col) this.u.uCol.value.lerp(col, 1 - Math.exp(-dt * 3)); this.o.visible = this.a > .01; }
 }
 
-export class Flame { // Stichflamme aus dem Auspuff: gezackte Hüllen von Dunkelrot bis Weiss, 24 Bilder pro Sekunde
+// Stichflamme aus dem Auspuff wie bei einem Rennauto: ein kurzer, heisser Stoss. Am Rohr bläulich weiss, dann gelb und orange, an der Spitze dunkelrot und zerrissen.
+// Zwei Flächen: eine entlang des Strahls, eine zur Kamera für den Blick genau von hinten. Beide hellen nur auf
+export class Flame {
   constructor(scene) {
-    this.t = 0; this.g = new THREE.Group(); this.g.visible = false; scene.add(this.g); this.N = 14; this.R = [[0, .45], [.08, .8], [.2, 1], [.36, .95], [.52, .8], [.7, .55], [1, .16]];
-    this.L = [[0x7a0f12, 1.13, 1.05], [0xf2541b, 1, 1], [0xffb52e, .72, .8], [0xfff6cf, .42, .55]].map(([color, r, l], i) => { const g = new THREE.BufferGeometry(), n = this.R.length, ix = []; g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * this.N * 3), 3)); for (let k = 0; k < n - 1; k++) for (let j = 0; j < this.N; j++) { const a = k * this.N + j, b = k * this.N + (j + 1) % this.N; ix.push(a, b, a + this.N, b, b + this.N, a + this.N); } g.setIndex(ix);
-      const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, transparent: true, depthWrite: false })); m.renderOrder = 7 + i; m.frustumCulled = false; this.g.add(m); return { g, r, l }; });
+    const g = new THREE.BufferGeometry(), p = [], n = []; for (const a of [0, 1, 2]) for (const [x, y] of [[-1, 0], [1, 0], [1, 1], [-1, 0], [1, 1], [-1, 1]]) { p.push(x, y, a); n.push(0, 0, 1); } g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+    this.u = { P: { value: new THREE.Vector3() }, A: { value: new THREE.Vector3(0, 0, 1) }, K: { value: 0 }, L: { value: 1 }, R: { value: .1 }, S: { value: 0 }, Z: { value: 0 }, uDay: U.uDay }; this.age = 9; this.last = 0; this.t = 0;
+    this.o = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, uniforms: this.u,
+      vertexShader: `uniform vec3 P,A;uniform float L,R,K;varying vec2 q;varying float a,w;void main(){vec3 c=(viewMatrix*vec4(P,1.)).xyz,d=normalize(mat3(viewMatrix)*A),v=normalize(-c);a=position.z;float f=abs(dot(d,v)),x=position.x,y=position.y;q=vec2(x,y);
+        if(a<.5){vec3 s=cross(d,v);s/=max(length(s),.02);c+=d*(y*1.12-.03)*L+s*x*R*3.;w=smoothstep(1.,.80,f);} // Strahl von der Seite
+        else if(a<1.5){c+=d*L*.30+vec3(x,y*2.-1.,0.)*R*3.4;w=smoothstep(.55,.97,f);q=vec2(x,y*2.-1.);} // Blick von hinten hinein
+        else{c+=d*L*.35+v*.12+vec3(x,y*2.-1.,0.)*(R*5.+L*.75);w=1.;q=vec2(x,y*2.-1.);} // Schein in der Luft
+        gl_Position=projectionMatrix*vec4(c,1.);}`,
+      fragmentShader: `uniform float K,S,Z,uDay;varying vec2 q;varying float a,w;
+        float h(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
+        float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+        float fb(vec2 p){return n(p)*.5+n(p*2.1+7.)*.28+n(p*4.4+3.)*.15+n(p*9.+1.)*.07;}
+        // Hitze 0..1 zu Farbe, wie ein glühender Körper: dunkelrot, orange, gelb, fast weiss
+        vec3 glut(float t){return vec3(smoothstep(.0,.42,t),pow(smoothstep(.16,.86,t),1.35)*.86,pow(smoothstep(.52,1.05,t),2.)*.72)*(.15+1.9*t*t);}
+        void main(){vec3 c;if(a>1.5){float r=length(q);c=vec3(1.,.42,.13)*pow(max(0.,1.-r),2.6)*.20*K*mix(1.,.35,uDay);}
+          else if(a<.5){float y=q.y,s=S*31.;float ww=(fb(vec2(y*3.2-Z*9.,s))-.5)*(.25+1.5*y),x=q.x*3.+ww*1.5,
+              form=mix(.30,1.25,smoothstep(0.,.34,y))*mix(1.,.12,smoothstep(.38,1.,y)), // eng am Rohr, dann bauchig, spitz auslaufend
+              riss=fb(vec2(x*1.7+s,y*5.-Z*14.))*1.25-.42,d=abs(x)/max(form,.03),t=1.-d*d*.85-riss*(.25+1.5*y)-smoothstep(.55,1.05,y)*.75;
+            t=clamp(t,0.,1.)*smoothstep(.0,.07,y);c=glut(t*(1.08-.42*y));float kern=exp(-x*x*mix(26.,7.,smoothstep(0.,.2,y)))*smoothstep(.34,.02,y)*smoothstep(.0,.03,y);c+=vec3(.42,.60,1.)*kern*1.5+vec3(.10,.22,.95)*exp(-pow((abs(x)-form*.72)*4.,2.))*smoothstep(.30,.0,y)*.55;}
+          else{float r=length(q)*1.7,an=atan(q.y,q.x),s=S*17.,z=fb(vec2(cos(an),sin(an))*1.9+s+r*.7-Z*5.);float t=clamp(1.12-r*(1.02+1.3*(z-.32)),0.,1.);c=glut(t)*.95+vec3(.45,.62,1.)*exp(-r*r*16.)*1.1;}
+          c*=w*min(1.,K*1.15);
+#ifdef REAL
+          c=pow(c,vec3(1.6))*7.;
+#endif
+          gl_FragColor=vec4(c,0.);}` })); this.o.material.userData.real = true; this.o.frustumCulled = false; this.o.renderOrder = 7; this.o.visible = false; scene.add(this.o);
   }
   update(dt, k, pipe, body) { // k: Stärke 0..1.6, pipe: [x, y, z, Grösse]
-    this.g.visible = !!pipe && k > .05; if (!this.g.visible) return; this.g.matrixAutoUpdate = false; this.g.matrix.copy(body.matrixWorld); this.g.matrixWorldNeedsUpdate = true;
-    if ((this.t -= dt) > 0) return; this.t = 1 / 24; const s = pipe[3] * Math.min(1.25, .45 + k * .6), len = s * (.35 + k * .75) * (.8 + Math.random() * .4), rad = s * .15, bend = (Math.random() - .5) * .1, J = this.R.map(() => Array.from({ length: this.N }, () => .8 + Math.random() * .4)), T = Array.from({ length: this.N }, (_, j) => (j % 2 ? .42 + Math.random() * .2 : .72 + Math.random() * .4)); // T: jede zweite Zunge kurz, das gibt Zacken
-    for (const { g, r, l } of this.L) { const p = g.attributes.position; this.R.forEach(([f, w], a) => { for (let j = 0; j < this.N; j++) { const q = (j / this.N) * 6.2832, e = w * rad * r * (a ? J[a][j] : 1), z = f * len * l * lerp(1, T[j], f * f); p.setXYZ(a * this.N + j, pipe[0] + Math.cos(q) * e + bend * f * f, pipe[1] + Math.sin(q) * e + f * f * len * .16, pipe[2] - .01 + z); } }); p.needsUpdate = true; }
+    this.o.visible = !!pipe && k > .05; if (!this.o.visible) { this.last = 0; return; } const u = this.u, s = pipe[3]; if (k > this.last + .12) { this.age = 0; u.S.value = Math.random(); } this.last = k; this.age += dt; this.t += dt; u.Z.value = this.t % 100;
+    if ((this.f = (this.f ?? 0) - dt) <= 0) { this.f = .035; this.j = .78 + Math.random() * .44; u.S.value = (u.S.value + .07 + Math.random() * .1) % 1; } // flackert
+    u.P.value.set(pipe[0], pipe[1], pipe[2] + .01).applyMatrix4(body.matrixWorld); u.A.value.set(0, .05, 1).transformDirection(body.matrixWorld); const auf = Math.min(1, .45 + this.age * 14); u.K.value = Math.min(1.3, k * 1.25); u.L.value = s * auf * this.j * (.28 + .62 * Math.min(1.3, k)); u.R.value = s * (.050 + .030 * Math.min(1.2, k)) * (.85 + .3 * this.j);
   }
 }
