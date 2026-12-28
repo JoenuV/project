@@ -3,6 +3,7 @@ import { ZONE, SCENE, zones, chosen, timeOf, nameOf, isDay, profile, hill, bay }
 // Endlose Passstrasse. Heading a: 0 = -z, positiv = Rechtskurve.
 // Links (d < 0) liegt das Tal, rechts (d > 0) der Berg.
 export const STEP = 2; // Meter pro Knoten
+export const SCENE_ROOM = SCENE / STEP; // Knoten je Abschnitt
 export const HALF_W = 6; // halbe Strassenbreite
 export const PASS = 2400; // Rennen: so viel Bergstrasse, danach Stadt mit Ziel
 const DUSK = 280; // Meter für Sonnenaufgang und Sonnenuntergang

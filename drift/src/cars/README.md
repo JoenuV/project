@@ -12,7 +12,8 @@ Die Modelle mit NC dürfen nur ohne kommerziellen Zweck verwendet werden, die mi
 | RX7 FC | [Mazda RX-7 FC3S remake](https://sketchfab.com/3d-models/mazda-rx-7-fc3s-akagis-white-comet-remake-de2dd3c49fc8467aa8af0ec934a40c15) | Myedsu | CC BY 4.0 |
 | Impreza | [1998 Subaru Impreza 22B STi](https://sketchfab.com/3d-models/1998-subaru-impreza-22b-sti-version-66bd94bdd92a4b79a39cd0307870b4eb) | OUTPISTON | CC BY-NC-SA 4.0 |
 | Miataaaaaaa | [Mazda Miata MX-5 NA](https://sketchfab.com/3d-models/mazda-miata-mx-5-na-d51fcd44b74f4daf8012c41e0400c041) | Lexyc16 | CC BY 4.0 |
-| Kei Truck | [1984 Suzuki Kei Truck](https://sketchfab.com/3d-models/1984-suzuki-kei-truck-c08fd6d5410b4a4099043033907616bd) | Hubcap1235 | CC BY 4.0 |
+| Kei Truck | [Simple Kei Truck](https://sketchfab.com/3d-models/simple-kei-truck-fb477a6082c5442ca060dfcdf8eae928) | Spookyghostboo | CC BY 4.0 |
 | Twingo | [Renault Twingo](https://sketchfab.com/3d-models/renault-twingo-a96fb412e30f450c864f74e2124ac2de) | GraveDiggerMonsterTruck | CC BY 4.0 |
-| DeLorean | [1985 DeLorean DMC-12 Time Machine](https://sketchfab.com/3d-models/1985-delorean-dmc-12-time-machine-bttf-c6d865257d344523be373f543323ae18) | Ddiaz Design | CC BY-NC-SA 4.0 |
+| DeLorean | [Delorean (highpoly)](https://sketchfab.com/3d-models/delorean-highpoly-18ecd0636aaa4373a903b76f9050c291) | Cristianolop | CC BY 4.0 |
 | Garage (`tofu.bin`, `tofu.webp`, `src/tofu.js`) | [Initial D - Fujiwara Tofu Shop - AE86](https://sketchfab.com/3d-models/initial-d-fujiwara-tofu-shop-ae86-31ab8ab1a8cf454fb59d82ae86ca5bf3) | GabrielPM | CC BY 4.0 |
+| Akina (`src/akina.js`) | [Akina Map Low Poly](https://sketchfab.com/3d-models/akina-map-low-poly-b86e2f7f76514bdf8acd917af01c030f) | Unprofessional Modeler | CC BY 4.0 |

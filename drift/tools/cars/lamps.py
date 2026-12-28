@@ -11,12 +11,16 @@ for id,h in H.items():
                 for x,y in [(-.612,.69),(-.392,.69),(.612,.69),(.392,.69)]:
                     r=.08; d.ellipse([px(x-r),py(y+r),px(x+r),py(y-r)],fill=255)
             elif id=='delo':
-                for s in(-1,1): d.rectangle(sorted([px(s*.36),px(s*.72)])[:1]+[py(.73)]+sorted([px(s*.36),px(s*.72)])[1:]+[py(.60)],fill=255)
+                pass
             else:
                 for s in(-1,1):
                     for x,y in [(.58,.73),(.457,.733)]:
                         r=.048; d.ellipse([px(s*x-r),py(y+r),px(s*x+r),py(y-r)],fill=255)
             g=c.convert('L'); g=g.point(lambda v:min(255,int(60+v*.85)) if id=='kaze' else (0 if v<70 else min(255,v+60)) if id=='delo' else v); red=Image.merge('RGB',(g.point(lambda v:min(255,int(70+v*.72))),g.point(lambda v:int(max(0,v-90)*.35)),g.point(lambda v:int(max(0,v-90)*.35)))); c=Image.composite(red,c,m.filter(ImageFilter.GaussianBlur(1.2)))
+        if i==1 and id=='delo':
+            import numpy as np
+            a=np.asarray(c).astype(float); X=np.abs((np.arange(W)+.5)/R-1.05)[None,:]; Y=(y1-(np.arange(HH)+.5)/R)[:,None]; l=a.max(2); on=(l>95)&(Y>.7)&(Y<.895); k=(l/255)[...,None]
+            red=on&(X>.315)&(X<.578); ora=on&(X>=.578)&(X<.7); a=np.where(red[...,None],k*np.array([205,26,30]),a); a=np.where(ora[...,None],k*np.array([232,128,30]),a); c=Image.fromarray(a.clip(0,255).astype('uint8'))
         st.append(c.resize((840,round(HH*840/W)),Image.LANCZOS))
     a=Image.new('RGB',(840,sum(s.size[1] for s in st))); y=0
     for s in st: a.paste(s,(0,y)); y+=s.size[1]

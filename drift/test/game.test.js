@@ -11,6 +11,7 @@ import { drive, human } from './human.mjs';
 import { Parking, APPROACH, BAY, FRONT, DEEP } from '../src/shop.js';
 import { duel } from './duel.mjs';
 import { buildHill } from '../src/hill.js';
+import { Akina } from '../src/akina.js';
 import { BIOMES, PLACES, WEST, ZONE, bay, placesOf, chosen, timeOf, code } from '../src/biome.js';
 import { Eye, SPACE, NARROW, ROAM, WILD, CEIL, ground, locate } from '../src/photo.js';
 import { SEATS, VIEWS, seat, turnOf } from '../src/cabin.js';
@@ -495,3 +496,11 @@ test('Haarnadeln: Rennen bleiben knapp, der Verkehr hält die Spur, die Fotokame
   let looked = 0; for (let s = 1; s < 7; s++) { const t = new Track(s, false, 'berg'); t.ensure(5000); for (const co of t.corners.filter((q) => q.pin).slice(0, 3)) { const m = (co.s + co.end) / 2, p = t.at(m), car = { s: m, d: 0, x: p.x, z: p.z, alt: 0 }, e = new Eye(s, .3, false), r = (k) => Math.sin(s * 7.7 + k * 31.3); for (let i = 0; i < 300; i++) { if (i % 50 < 30) e.shift(r(i / 50 | 0) * 26, r((i / 50 | 0) + .5) * 26); e.roam(1 / 60, [0, 0, 0], i % 50 < 30, car, t, p.a, [0, 1e9]); const v = e.view(car, t, p.a), q = locate(t, v.x, v.z, e.s ?? m); assert.ok([v.x, v.y, v.z, ...v.at].every(Number.isFinite)); assert.ok(v.y > q.q.y + ground(t, q.s, q.d) - .3, 'Kamera unter dem Boden ' + [v.y - q.q.y, ground(t, q.s, q.d), q.d]); looked++; } } } assert.ok(looked > 2000);
   for (let s = 0; s < 20; s++) { const t = new Track(s, false, 'berg'); t.ensure(5000); const at = 1500, x = t.at(at + 60).x; t.shift(() => 'reis', at - 400, true, true, at + 90); assert.ok(t.corners.every((c) => !c.pin || c.s <= at + 90)); assert.ok(Math.abs(t.at(at + 60).x - x) < 1e-9, 'Strasse springt'); t.ensure(5000); for (let i = 1; i < t.nodes.length; i++) assert.ok(Math.abs(t.nodes[i].a - t.nodes[i - 1].a) < .16 && t.nodes[i].y <= t.nodes[i - 1].y + 1e-9, 'Knick'); }
 }));
+
+test('Akina: echte Strecke mit den vier Haarnadeln am Stück, nie zu eng, beide kommen ins Ziel', () => {
+  const T = new Akina(5), pins = T.corners.filter((c) => c.pin && c.s < T.city); assert.ok(T.city > 7500 && T.city < 8500 && T.finish > T.city, 'Stadt bei ' + T.city); assert.ok(pins.length >= 10, 'Haarnadeln ' + pins.length);
+  let four = 0; for (let i = 0; i + 3 < pins.length; i++) { const l = pins.slice(i, i + 4); if (l[3].end - l[0].s < 520 && l.every((c, k) => !k || c.dir === -l[k - 1].dir)) four++; } assert.ok(four, "vier Haarnadeln hintereinander"); assert.ok(T.nodes[0].y - T.at(T.city).y > 400, 'bergab');
+  for (let i = 1; i < T.nodes.length; i++) { const a = T.nodes[i - 1], b = T.nodes[i]; assert.ok(Math.abs(Math.hypot(a.x - b.x, a.z - b.z) - 2) < .15, 'Schritt bei ' + i); assert.ok(Math.abs(b.y - a.y) < .3 && Math.abs(b.a - a.a) < .2, 'Knick bei ' + i); for (const g of [-1, 1]) assert.ok(T.room(i, g).d > 9.5, 'zu eng bei ' + i); }
+  const me = newCar(T, CARS[0], false, -LANE), foe = newCar(T, rivalSpec(CARS[1], CARS[0]), false, LANE), D = new Duel(me, foe), H = human(); let u, k = 0; for (; k < 120 * 420 && !(D.tMe && D.tFoe); k++) { if (k % 2 === 0) u = H(me); if (!D.tMe) step(me, u, 1 / 120); D.step(1 / 120); }
+  console.log('Akina', D.tMe.toFixed(0), D.tFoe.toFixed(0)); assert.ok(D.tMe > 120 && D.tFoe > 120, 'nicht angekommen'); assert.equal(new Akina(5, true).day, true);
+});

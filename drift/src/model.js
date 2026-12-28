@@ -48,7 +48,7 @@ function pictures(id) {
 export function buildModel(id, C = {}) {
   open(); const h = head[id], root = new THREE.Group(), body = new THREE.Group(), pic = pictures(id), crop = h.crop, H = crop.map((c) => c[1] - c[0]), share = H[0] / (H[0] + H[1]); root.add(body);
   const face = (x, y, z, u, i) => { const f = z < 0 ? 0 : 1, v = Math.min(1, Math.max(0, (crop[f][1] - y) / H[f])); u[i] = ((f ? x : -x) + HW) / (2 * HW); u[i + 1] = 1 - (f ? share + v * (1 - share) : v * share); }, shine = (x, y, z, u, i) => { u[i] = Math.abs(x) * .5 + z * .32 + .7; u[i + 1] = (y - .72) / .5; };
-  const lamp = (map, kind) => arcade(new THREE.MeshBasicMaterial({ map, side: THREE.DoubleSide }), kind), tail = lamp(pic.dim, 'lamp'), plate = lamp(pic.dim, 'lamp'), front = lamp(pic.dim, 'lamp'); front.userData.head = true;
+  const lamp = (map, kind) => arcade(new THREE.MeshBasicMaterial({ map, side: THREE.DoubleSide }), kind), tail = lamp(pic.dim, 'lamp'), plate = lamp(pic.dim, 'lamp'), front = lamp(pic.dim, 'lamp'); front.userData.head = true; front.color.setRGB(1.75, 1.7, 1.55);
   const mats = { g: glass(), t: tail, d: plate, h: front, n: basic(0x7fdcff) }, s = net(h.body), groups = [body, null, null];
   const pods = C.pivot ? [1, 2].map((k) => { const g = new THREE.Group(); g.position.set(0, ...C.pivot); body.add(g); groups[k] = g; return g; }) : [];
   for (const pod of [0, 1, 2]) for (const kind of ['p', 'g', 't', 'd', 'h', 'n']) {
@@ -56,7 +56,7 @@ export function buildModel(id, C = {}) {
     if (kind === 'p') coat(groups[pod], g, { t: C.ink ?? .013, lack: C.lack ?? 0, lines: C.lines ?? 34 }); else groups[pod].add(new THREE.Mesh(g, mats[kind]));
   }
   // Räder: alle vier aus einem, links gedreht
-  const rad = net(h.wheel), wg = piece(rad, 0, h.wheel.t / 3), tg = tyre(...h.tyre, h.R), wheels = h.w.map(([x, y, z]) => { const st = new THREE.Group(), sp = new THREE.Group(), q = new THREE.Group(); st.position.set(x, y, z); st.add(sp); sp.add(q); if (x < 0) q.rotation.y = Math.PI; coat(q, wg, { t: .003, lines: 0 }); coat(q, tg, { t: .008, lines: 0, lack: -.6 }); const cap = new THREE.Mesh(inner, basic(0x0a0c12)); cap.scale.setScalar(h.tyre[2] + .01); cap.position.x = lerp(h.tyre[0], h.tyre[1], .25); cap.rotation.y = -Math.PI / 2; q.add(cap); (C.air ? body : root).add(st); return { st, sp, front: z < 0 }; });
+  const rad = net(h.wheel), wg = piece(rad, 0, h.wheel.t / 3), tg = tyre(...h.tyre, h.R), wheels = h.w.map(([x, y, z]) => { const st = new THREE.Group(), sp = new THREE.Group(), q = new THREE.Group(); st.position.set(x, y, z); st.add(sp); sp.add(q); if (x < 0) q.rotation.y = Math.PI; coat(q, wg, { t: .003, lines: 0 }); coat(q, tg, { t: .008, lines: 0, lack: -.6 }); const cap = new THREE.Mesh(inner, basic(0x0a0c12)); cap.scale.setScalar(h.tyre[2] + .01); cap.position.x = lerp(h.tyre[0], h.tyre[1], .25); cap.rotation.y = -Math.PI / 2; q.add(cap); if (Math.abs(y / h.R - 1) > .03) q.scale.setScalar(y / h.R); (C.air ? body : root).add(st); return { st, sp, front: z < 0 }; });
   const m = { root, body, pivot: C.pivot, wheels, tails: [tail], R: h.R, plate, pods, brake(on) { tail.map = on ? pic.hot : pic.dim; } };
   if (C.hang) m.pop = (k) => { for (const g of pods) { g.rotation.x = lerp(C.hang[0], 0, k); g.scale.z = lerp(C.hang[1], 1, k); g.position.y = C.pivot[0] + lerp(C.hang[2], 0, k); } };
   if (C.lift) m.pop = (k) => { for (const g of pods) { g.rotation.x = lerp(0, C.lift, k); g.children.forEach((o) => { if (o.userData.lamp) o.visible = k > .03; }); } };
