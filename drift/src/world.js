@@ -4,6 +4,8 @@ import { roadMat, wallMat, solidMat, groundMat, spriteMat, cityMat, riceMat, fen
 import { cityTex, buildCity } from './city.js';
 import { shopTex, buildShop } from './shop.js';
 import { tofuTex, tofu } from './tofu.js';
+import { houseTex } from './houses.js';
+import './housefile.js';
 import { suburbTex, buildSuburb } from './suburb.js';
 import { buildHill } from './hill.js';
 import { GATE } from './physics.js';
@@ -49,6 +51,8 @@ export class World {
     this.gateMat = [['+ TIME', '#e0222b'], ['CITY', '#1c7a55'], ['FINISH', '#07090f']].map(([s, c]) => new THREE.MeshBasicMaterial({ map: gateTex(s, c), side: THREE.DoubleSide }));
   }
   reset(track, s = 0) { for (const g of this.chunks.values()) this.drop(g); this.chunks.clear(); this.track = track; if (this.hill) { this.drop(this.hill); this.hill = null; } if (track.hill) { const b = new Buf(); track.hill((...q) => b.quad(...q)); this.scene.add(this.hill = b.mesh(this.m.ground)); } this.paint(); this.update(s, 99, BACK); this.warmUp(); }
+  // Material der Häuser aus 3D-Dateien
+  get houses() { return this.m.haus ??= cityMat(houseTex(), 2); }
   drop(g) { this.scene.remove(g); g.traverse((o) => o.geometry?.dispose()); }
   update(s, budget = 1, back = 25) { // back: so weit bleibt die Strasse hinter dem Auto stehen
     const L = SEG * STEP, a = Math.max(-Math.ceil(BACK / L), Math.floor((s - back) / L)), b = Math.floor((s + 330) / L);
@@ -60,7 +64,7 @@ export class World {
   sunny() { if (!this.m.aero) { const t = beachTex(); this.m.aero = aeroMat(t, () => inkless(t, [11, 42, 60])); } this.m.beach ??= beachMat(); this.m.sea ??= seaMat(); this.m.shore ??= shoreMat(); }
   // Alle Materialien und Bilder schon beim Start auf die Grafikkarte laden, sonst ruckelt es beim Wechsel der Landschaft
   warmUp() {
-    const w0 = this.warmed ??= {}, key = String(this.track.day), sea = this.track.places.includes('strand'); if ((w0[key] && (w0.sea || !sea)) || !this.track.mixed) return; w0[key] = true; if (sea) { w0.sea = true; this.sunny(); } this.m.flora ??= spriteMat(floraTex(), () => floraTex(true)); this.m.city ??= cityMat(cityTex(), 1); this.m.town ??= cityMat(suburbTex()); const w = this.warm = new THREE.Group(); w.n = 4;
+    const w0 = this.warmed ??= {}, key = String(this.track.day), sea = this.track.places.includes('strand'); if ((w0[key] && (w0.sea || !sea)) || !this.track.mixed) return; w0[key] = true; if (sea) { w0.sea = true; this.sunny(); } this.m.flora ??= spriteMat(floraTex(), () => floraTex(true)); this.m.city ??= cityMat(cityTex(), 1); this.m.town ??= cityMat(suburbTex()); this.houses; const w = this.warm = new THREE.Group(); w.n = 4;
     for (const m of Object.values(this.m)) { const b = new Buf(); b.quad([0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]); const q = b.mesh(m); q.frustumCulled = false; w.add(q); } this.scene.add(w);
   }
   // Der Lauf ist vorbei: hinter dem letzten gebauten Abschnitt führt die Strasse in die Stadt
@@ -68,12 +72,12 @@ export class World {
   paint() { if (this.track.zone(0) === 'berg') this.m.town ??= cityMat(suburbTex()); if (this.track.city) this.m.city ??= cityMat(cityTex(), 1); if (this.track.home) { this.m.shop ??= cityMat(shopTex()); this.m.tofu ??= cityMat(tofuTex()); } }
   build(k) {
     const T = this.track, r = rng(k * 7919 + 13), i0 = k * SEG, W = HALF_W, S0 = i0 * STEP, own = T.biome(S0), pinned = !T.fly && T.tight(k), bio = pinned && !PINS[own] && !WEST[own] && own !== 'stadt' ? 'berg' : own /* nach einem Zeitsprung mitten in einer Haarnadel */, scene = bio === 'berg' || bio === 'vorort' ? T.scene(k) : null;
-    const road = new Buf(), wall = new Buf(), ground = new Buf(), solid = new Buf(), spr = new Buf(), flora = new Buf(), rice = new Buf(), fence = new Buf(), town = new Buf();
+    const road = new Buf(), wall = new Buf(), ground = new Buf(), solid = new Buf(), spr = new Buf(), flora = new Buf(), rice = new Buf(), fence = new Buf(), town = new Buf(), haus = new Buf();
     const pt = (n, d, h) => [n.x + Math.cos(n.a) * d, n.y + h, n.z + Math.sin(n.a) * d];
     if (T.fly) { this.m.city ??= cityMat(cityTex(), 1); this.air ??= skyMats(spriteMat); }
     if (bio === 'himmel') { const G = new THREE.Group(); buildSky(T, i0, SEG, G, Buf, this.m, this.air); return G; }
     if (bio === 'stadt') {
-      this.m.city ??= cityMat(cityTex(), 1); const city = new Buf(), G = new THREE.Group(); if (!T.fly) { this.rim(T, i0, pt, ground, () => -.3, undefined, [-1, 1]); for (let i = i0; i < i0 + SEG; i += 2) for (const g of [-1, 1]) solid.quad(pt(T.node(i), g * 7, -.28), pt(T.node(i), g * RIM[0], -.3), pt(T.node(i + 2), g * RIM[0], -.3), pt(T.node(i + 2), g * 7, -.28), undefined, [.17, .19, .25]); G.add(ground.mesh(this.m.ground)); } const shop = S0 === T.home; buildCity(T, i0, SEG, { pt, road, solid, city }, shop);
+      this.m.city ??= cityMat(cityTex(), 1); const city = new Buf(), haus = new Buf(), G = new THREE.Group(); if (!T.fly) { this.rim(T, i0, pt, ground, () => -.3, undefined, [-1, 1]); for (let i = i0; i < i0 + SEG; i += 2) for (const g of [-1, 1]) solid.quad(pt(T.node(i), g * 7, -.28), pt(T.node(i), g * RIM[0], -.3), pt(T.node(i + 2), g * RIM[0], -.3), pt(T.node(i + 2), g * 7, -.28), undefined, [.17, .19, .25]); G.add(ground.mesh(this.m.ground)); } const shop = S0 === T.home; buildCity(T, i0, SEG, { pt, road, solid, city, haus }, shop); if (haus.i.length) G.add(haus.mesh(this.houses));
       if (shop) { const own = new Buf(); buildShop(T, { solid, city: own }); G.add(own.mesh(this.m.shop), tofu(T, this.m.tofu)); }
       G.add(road.mesh(this.m.road), solid.mesh(this.m.solid), city.mesh(this.m.city)); this.gate(G, i0, pt); if (T.fly) buildSky(T, i0, SEG, G, Buf, this.m, this.air); return G;
     }
@@ -115,12 +119,13 @@ export class World {
     const beam = (i, d0, d1, h0, h1, H, t, col, off = 0) => { const n = T.node(i), f = Math.sin(n.a), g = -Math.cos(n.a), P = (d, h, z) => { const o = pt(n, d, h); return [o[0] + f * (z + off), o[1], o[2] + g * (z + off)]; }, dk = col.map((c) => c * .5), lt = col.map((c) => Math.min(1, c * 1.15)); for (const z of [-t, t]) solid.quad(P(d0, h0, z), P(d1, h1, z), P(d1, h1 + H, z), P(d0, h0 + H, z), undefined, col); solid.quad(P(d0, h0, -t), P(d1, h1, -t), P(d1, h1, t), P(d0, h0, t), undefined, dk); solid.quad(P(d0, h0 + H, -t), P(d1, h1 + H, -t), P(d1, h1 + H, t), P(d0, h0 + H, t), undefined, lt); };
     const first = S0 >= 0 && S0 % ZONE === 0, mid = S0 >= 0 && S0 % ZONE === ZONE / 2;
     if (sun && !T.fly) { if (T.biome(S0 - 1) !== 'strand' && S0 > 0) this.coast(T, i0, -1, pt, ground, SEA); if (T.biome(S0 + SEG * STEP + 1) !== 'strand') this.coast(T, i0 + SEG, 1, pt, ground, SEA); }
-    const G = new THREE.Group(), ctx = { T, r, i0, W, S0, gy: T.wide ? (i, d) => (Math.abs(d) > W + 1 ? hy(i, d) : gy(i, d)) : gy, board, any, tint, cell, pic, tube, beam, spr, flora, solid, town, pt, first, mid, prof, scene, n: SEG, aero, sand, shore, sea }; if (dry) buildWest(bio, { ...ctx, ground, Buf }, G); else this[bio](ctx);
+    const G = new THREE.Group(), ctx = { T, r, i0, W, S0, gy: T.wide ? (i, d) => (Math.abs(d) > W + 1 ? hy(i, d) : gy(i, d)) : gy, board, any, tint, cell, pic, tube, beam, spr, flora, solid, town, haus, pt, first, mid, prof, scene, n: SEG, aero, sand, shore, sea }; if (dry) buildWest(bio, { ...ctx, ground, Buf }, G); else this[bio](ctx);
     for (const c of T.corners) if (c.radius < 82 && c.end > S0 && c.s < S0 + SEG * STEP) for (let s = c.s + 12; s < c.end - 4; s += 11) {
       const i = Math.round(s / STEP); if (i < i0 || i >= i0 + SEG) continue; if (scene === 'rast' && c.dir > 0) continue; const u = c.dir > 0 ? [.8755, .9995] : [.7505, .8745], fen = bio === 'bambus' ? .55 : 0;
       board(i, c.dir > 0 ? -W - .5 : W - .12, (c.dir > 0 ? .95 : 1) + fen, .85, 1.35, u, c.dir * .6, [1.05, 1.05, 1.05]);
     }
     for (const [b, m] of [[road, 'road'], [wall, 'wall'], [ground, dry ? 'sand' : 'ground'], [solid, 'solid'], [rice, 'rice'], [fence, 'fence'], [spr, 'sprite'], [sand, 'beach'], [shore, 'shore'], [sea, 'sea'], [aero, 'aero']]) if (b.i.length) G.add(b.mesh(this.m[m]));
+    if (haus.i.length) G.add(haus.mesh(this.houses));
     if (town.i.length) G.add(town.mesh(this.m.town ??= cityMat(suburbTex())));
     if (flora.i.length) G.add(flora.mesh(this.m.flora ??= spriteMat(floraTex(), () => floraTex(true))));
     this.gate(G, i0, pt); return G;

@@ -18,3 +18,17 @@ Die Modelle mit NC dürfen nur ohne kommerziellen Zweck verwendet werden, die mi
 | DeLorean | [Delorean (highpoly)](https://sketchfab.com/3d-models/delorean-highpoly-18ecd0636aaa4373a903b76f9050c291) | Cristianolop | CC BY 4.0 |
 | Garage (`tofu.bin`, `tofu.webp`, `src/tofu.js`) | [Initial D - Fujiwara Tofu Shop - AE86](https://sketchfab.com/3d-models/initial-d-fujiwara-tofu-shop-ae86-31ab8ab1a8cf454fb59d82ae86ca5bf3) | GabrielPM | CC BY 4.0 |
 | Akina (`src/akina.js`) | [Akina Map Low Poly](https://sketchfab.com/3d-models/akina-map-low-poly-b86e2f7f76514bdf8acd917af01c030f) | Unprofessional Modeler | CC BY 4.0 |
+
+## Häuser
+
+`haus.bin` (Formen) und `haus.webp` (ein Bild für alle) entstehen mit `tools/haus`: `fotos.py` fotografiert die Fassaden gerade von vorn, `bild.py` malt fehlende Fenster, Läden und Schilder dazu und setzt alles zusammen, `bau.mjs` baut die Formen. Geändert: stark vereinfacht, Farben gedämpft, Fenster beleuchtet, drei Einfamilienhäuser aus Teilen der Fassaden neu zusammengesetzt. Die Modelle unter «Sketchfab Standard» dürfen als Teil des Spiels verwendet, aber nicht als einzelne Datei weitergegeben werden.
+
+| Haus | Modell | Autor | Lizenz |
+|---|---|---|---|
+| apart | [PSX Japanese Apartment](https://sketchfab.com/3d-models/psx-japanese-apartment-0a12452df55c4e3687759732c81a8437) | DeadFrame Studio | CC BY 4.0 |
+| laden | [Old Japanese Store, Lowpoly](https://sketchfab.com/3d-models/old-japanese-store-lowpoly-baa1a12ed0984143adde52b5e165e288) | Frid.blend | CC BY 4.0 |
+| surya, makmur | [Old Indonesian Shop Buildings](https://sketchfab.com/3d-models/old-indonesian-shop-buildings-ea79a679c6794b46a8e6ba86751317c2) | Frid.blend | CC BY 4.0 |
+| torii | [Japanese Torii](https://sketchfab.com/3d-models/japanese-torii-e551588dd3a7498fa2ca72dda20c3d6e) | Tokuwa | CC BY 4.0 |
+| zeile1, zeile2, ziegel, braun, gelb, creme, gruen, heim1 bis heim3 | [Asian Buildings Set](https://sketchfab.com/3d-models/asian-buildings-set-d3d7c14c576547e8912df310eb1f0476) | golukumar | Sketchfab Standard |
+| haus | [Japanese House Incomplete](https://sketchfab.com/3d-models/japanese-house-incomplete-a6ff36b45def44cab312e5575eb1b66c) | abhayexe | Sketchfab Standard |
+| binbows | [Michaelsoft Binbows Building (low poly)](https://sketchfab.com/3d-models/michaelsoft-binbows-building-low-poly-7f8c147d118c4c07bb76c0ba59e43987) | Jotrain Models | Sketchfab Standard |

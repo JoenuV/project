@@ -21,6 +21,10 @@ import { forecast, dryBeach } from '../src/weather.js';
 import { ENGINES, GEARS, Motor, Tyres, loop, squeal } from '../src/engine.js';
 import { Traffic, outcome } from '../src/traffic.js';
 import { rng } from '../src/rng.js';
+import { readFileSync } from 'node:fs';
+import { load, size } from '../src/houses.js';
+import { buildCity, WALK } from '../src/city.js';
+import { buildSuburb, PATH } from '../src/suburb.js';
 
 export function play(seed, spec, wet, input = makeBot(), max = 400) {
   const track = new Track(seed), c = newCar(track, spec, wet), run = newRun(wet);
@@ -504,3 +508,14 @@ test('Akina: echte Strecke mit den vier Haarnadeln am Stück, nie zu eng, beide 
   const me = newCar(T, CARS[0], false, -LANE), foe = newCar(T, rivalSpec(CARS[1], CARS[0]), false, LANE), D = new Duel(me, foe), H = human(); let u, k = 0; for (; k < 120 * 420 && !(D.tMe && D.tFoe); k++) { if (k % 2 === 0) u = H(me); if (!D.tMe) step(me, u, 1 / 120); D.step(1 / 120); }
   console.log('Akina', D.tMe.toFixed(0), D.tFoe.toFixed(0)); assert.ok(D.tMe > 120 && D.tFoe > 120, 'nicht angekommen'); assert.equal(new Akina(5, true).day, true);
 });
+
+test('Häuser aus 3D-Dateien: Stadt und Vorstadt lückenlos bebaut, nichts ragt auf die Strasse, wenige Dreiecke', () => curly(() => {
+  load(readFileSync(new URL('../src/cars/haus.bin', import.meta.url)), '');
+  const buf = () => ({ p: [], u: [], c: [], i: [], quad(a, b, c, d) { const n = this.p.length / 3; this.p.push(...a, ...b, ...c, ...d); this.i.push(n, n + 1, n + 2, n, n + 2, n + 3); } }), pt = (n, d, h) => [n.x + Math.cos(n.a) * d, n.y + h, n.z + Math.sin(n.a) * d], no = () => {}, uv = () => [0, 0, 1, 0, 1, 1, 0, 1];
+  let most = 0, low = 1e9; for (const place of ['stadt:nacht', 'vorort:tag']) for (let seed = 1; seed < 7; seed++) {
+    const T = new Track(seed, false, place); T.ensure(2600);
+    for (let k = 2; k < 36; k++) { const i0 = k * 30, haus = buf(), solid = buf(), town = buf(), r = rng(k * 7919 + 13); if (place[0] === 's') buildCity(T, i0, 30, { pt, road: buf(), solid, city: buf(), haus }); else buildSuburb({ T, r, i0, n: 30, W: HALF_W, board: no, any: () => i0 + ((r() * 30) | 0), tint: () => [1, 1, 1], cell: uv, pic: uv, tube: no, beam: no, spr: buf(), flora: buf(), solid, town, haus, pt, first: k % 10 === 0, mid: false, scene: null });
+      most = Math.max(most, haus.i.length / 3); low = Math.min(low, haus.i.length / 3); assert.ok(haus.p.every(Number.isFinite)); assert.equal(haus.p.length, haus.c.length); assert.equal(haus.p.length / 3 * 2, haus.u.length);
+      for (let v = 0; v < haus.p.length; v += 3) { const [x, y, z] = haus.p.slice(v, v + 3); let b = null, best = 1e9; for (let i = i0 - 12; i < i0 + 42; i++) { const q = T.node(i), e = (q.x - x) ** 2 + (q.z - z) ** 2; if (e < best) { best = e; b = q; } } if (y - b.y < 2.7) assert.ok(Math.sqrt(best) > HALF_W + .55, place + ' ' + seed + ' Abschnitt ' + k + ': ' + Math.sqrt(best).toFixed(2)); } } }
+  console.log('Häuser je 60 m: Dreiecke', low, 'bis', most); assert.ok(low > 200 && most < 5200); assert.ok(size('binbows').w > 15 && WALK > PATH);
+}));

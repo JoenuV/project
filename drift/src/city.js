@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { STEP, HALF_W, rng } from './track.js';
+import { place, size } from './houses.js';
 
 // Die Stadt am Ziel. Ein gemalter Atlas: oben Fassaden (12 x 40 m), dann Läden (12 x 4.5 m), unten Leuchtschilder.
 const INK = '#06080f', LIT = ['#ffe9a8', '#ffd98a', '#fff6d8', '#ffc877'], NEON = ['#ff3d4a', '#f6e98a', '#58d6ff', '#ff7ac8', '#7dffb0', '#ffb347'];
@@ -38,9 +39,11 @@ export function cityTex() {
   paint(); document.fonts?.load('64px Nightpass', 'RAMEN').then(paint, () => {}); return t;
 }
 
+// Häuser der vorderen Zeile: Name, Breite in Knoten zu 2 m, Häufigkeit
+const FRONT = [['zeile1', 8, 3], ['zeile2', 8, 3], ['ziegel', 4, 2.4], ['braun', 4, 2.4], ['gelb', 5, 2], ['creme', 8, .7], ['gruen', 5, 1.4], ['haus', 5, 1.6], ['laden', 3, 2.2], ['apart', 3, 2.4], ['surya', 3, .8], ['makmur', 4, .8], ['binbows', 9, 1.5]];
 export const WALK = HALF_W + 3.6; // hier beginnen die Häuser
 // Ein Abschnitt Stadt. h: Werkzeuge aus der Welt {pt, Buf}
-export function buildCity(T, i0, n, { pt, road, solid, city }, shop = false) {
+export function buildCity(T, i0, n, { pt, road, solid, city, haus }, shop = false) {
   const r = rng(i0 * 613 + 5), W = HALF_W, UV = 1 / 2048, e = 3;
   const cell = (a, b, w, h) => [(a + e) * UV, 1 - (b + h - e) * UV, (a + w - e) * UV, 1 - (b + e) * UV];
   const quad = (a, b, y0, y1, [u0, v0, u1, v1], col) => city.quad([a[0], a[1] + y0, a[2]], [b[0], b[1] + y0, b[2]], [b[0], b[1] + y1, b[2]], [a[0], a[1] + y1, a[2]], [u0, v0, u1, v0, u1, v1, u0, v1], col);
@@ -61,19 +64,20 @@ export function buildCity(T, i0, n, { pt, road, solid, city }, shop = false) {
     }
   }
   for (const g of [-1, 1]) for (const far of [0, 1]) { if (shop && g > 0 && !far) continue; // vordere Häuserzeile, dahinter Hochhäuser
-    let i = i0; const end = i0 + n;
+    let i = i0, last = ''; const end = i0 + n;
     while (i < end) {
-      let w = far ? 8 + ((r() * 4) | 0) : 5 + ((r() * 3) | 0); if (end - i - w < 4) w = end - i;
-      const H = far ? 34 + r() * 34 : 9 + r() * r() * 24, D = g * (far ? WALK + 17 : WALK), B = D + g * (far ? 16 : 13), j = Math.min(end, i + w - (far ? 1 : 0)), a = pt(T.node(i), D, .1), b = pt(T.node(j), D, .1), c = pt(T.node(i), B, .1), v = .82 + r() * .4, col = far ? [.62, .68, .86] : [v, v, v * 1.04], side = col.map((q) => q * .62);
+      if (!far) { // vorne Häuser aus 3D-Dateien, so gewählt, dass der Rest der Zeile aufgeht; nie zweimal dasselbe nebeneinander
+        const rest = end - i, L = FRONT.filter(([n, q]) => n !== last && (n !== 'binbows' || (i0 / 30 + g * 2) % 4 === 0) && (q === rest || rest - q >= 3)), sum = L.reduce((s, q) => s + q[2], 0); let z = r() * sum, m = L[0]; for (const q of L) { m = q; if ((z -= q[2]) < 0) break; } const [name, w] = m, j = i + w, v = .86 + r() * .28, D = g * WALK; last = name; place(haus, T, name, i, j, g, WALK + .05, 1, [v, v * (.96 + r() * .06), v * (.93 + r() * .12)]);
+        if (size(name).h > 10 && r() < .8) { const m = r() < .5 ? i : j - 1, k = (r() * 16) | 0, h = 5 + r() * 2.5, z = 1.1 + r() * .4, u = cell(k * 128, 1536, 128, 512), e0 = g < 0 ? D + .1 : D - .1 - z, A = pt(T.node(m), e0, 0), E = pt(T.node(m), e0 + z, 0); quad(A, E, h, h + z * 3.6, u, [1.1, 1.1, 1.1]); const f = (o) => [o[0] + Math.sin(T.node(m).a) * .08, o[1], o[2] - Math.cos(T.node(m).a) * .08]; quad(f(E), f(A), h, h + z * 3.6, u, [1.1, 1.1, 1.1]); } // Leuchtschild quer zur Fassade
+        i = j; continue;
+      }
+      let w = 8 + ((r() * 4) | 0); if (end - i - w < 4) w = end - i;
+      const H = 34 + r() * 34, D = g * (WALK + 17), B = D + g * 16, j = Math.min(end, i + w - 1), a = pt(T.node(i), D, .1), b = pt(T.node(j), D, .1), c = pt(T.node(i), B, .1), col = [.62, .68, .86], side = col.map((q) => q * .62);
       const l = g < 0 ? [a, b] : [b, a], f = (r() * 8) | 0, tow = (h) => { const q = cell(f * 256, 0, 256, 1024); q[1] = q[3] - Math.min(1, h / 40) * (q[3] - q[1]); return q; };
-      const y = far ? 0 : 4.5; if (!far) { const k = (r() * 8) | 0; quad(...l, 0, 4.5, cell((k % 4) * 512, 1024 + (k >> 2) * 256, 512, 256), [1, 1, 1]); }
-      for (let h = y; h < H; h += 40) quad(...l, h, Math.min(H, h + 40), tow(Math.min(40, H - h)), col);
+      for (let h = 0; h < H; h += 40) quad(...l, h, Math.min(H, h + 40), tow(Math.min(40, H - h)), col);
       const sd = g < 0 ? [c, a] : [a, c]; for (let h = 0; h < H; h += 40) quad(...sd, h, Math.min(H, h + 40), tow(Math.min(40, H - h)), side); // Stirnseite zum Fahrer
       const z = pt(T.node(j), B, .1), at = (o, y) => [o[0], o[1] + y, o[2]]; for (const [m, n] of g < 0 ? [[b, z], [z, c]] : [[z, b], [c, z]]) for (let h = 0; h < H; h += 40) quad(m, n, h, Math.min(H, h + 40), tow(Math.min(40, H - h)), side); // andere Seite und Rückwand, von der Strasse unsichtbar, aber nicht für die freie Kamera
-      solid.quad(at(a, H - .02), at(b, H - .02), at(z, H - .02), at(c, H - .02), undefined, far ? [.17, .19, .25] : [.2, .22, .27]); for (const [m, n] of [[a, b], [b, z], [z, c], [c, a]]) solid.quad(at(m, H - .1), at(n, H - .1), at(n, H + .5), at(m, H + .5), undefined, [.11, .13, .18]);
-      if (!far) { quad(...l, H, H + .5, [.002, .497, .003, .4975], [.5, .5, .5]);
-        if (r() < .75) { const m = Math.min(j - 1, i + 1 + ((r() * (w - 1)) | 0)), k = (r() * 16) | 0, h = 4.8 + r() * 2.5, z = 1.2 + r() * .5, u = cell(k * 128, 1536, 128, 512), e0 = g < 0 ? D + .1 : D - .1 - z, A = pt(T.node(m), e0, 0), E = pt(T.node(m), e0 + z, 0); quad(A, E, h, h + z * 3.6, u, [1.1, 1.1, 1.1]); const f = (o) => [o[0] + Math.sin(T.node(m).a) * .08, o[1], o[2] - Math.cos(T.node(m).a) * .08]; quad(f(E), f(A), h, h + z * 3.6, u, [1.1, 1.1, 1.1]); }
-        if (r() < .3) { const k = (r() * 16) | 0, u = cell(k * 128, 1536, 128, 512); const m = i + 1, A = pt(T.node(m), D - g * .12, 0), E = pt(T.node(Math.min(j, m + 1)), D - g * .12, 0); if (H > 13) quad(...(g < 0 ? [A, E] : [E, A]), H - 8, H - 1.4, u, [1.1, 1.1, 1.1]); } }
+      solid.quad(at(a, H - .02), at(b, H - .02), at(z, H - .02), at(c, H - .02), undefined, [.17, .19, .25]); for (const [m, n] of [[a, b], [b, z], [z, c], [c, a]]) solid.quad(at(m, H - .1), at(n, H - .1), at(n, H + .5), at(m, H + .5), undefined, [.11, .13, .18]);
       i += w;
     }
   }

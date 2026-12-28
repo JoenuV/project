@@ -115,12 +115,14 @@ export const fenceMat = () => mat(`
  float b=min(min(abs(h-.28),abs(h-.82)),abs(h-1.3)); c=mix(c,vec3(.03,.035,.03),smoothstep(.085,.075,b)); c=mix(c,vec3(.55,.50,.27)*(.8+.3*step(.0,q)),smoothstep(.058,.05,b));
  c*=mix(.3,1.,smoothstep(.0,.03,1.5-h)); if(uRetro>.5){vec4 g=texture2D(uGrit,vec2(s*.5,h*.12));c=mix(vec3(dot(c,vec3(.3,.59,.11))),c,.7)*(.42+.5*g.r+.3*g.a);} gl_FragColor=vec4(fog(lit(c,vP,.5),vP),1.);`, { real: `start();float h=vU.x,s=vU.y,D=dist(),k=floor(s*8.),q=fract(s*8.)-.5,f=smoothstep(34.,9.,D);vec4 g=texture2D(uGrit,vec2(s*.5,h*.12));vec3 c=mix(vec3(.50,.50,.24),vec3(.62,.54,.30),h1(vec2(k,3.)))*(.6+.4*g.r+.25*g.a);float o=fract(h*1.3+h1(vec2(k,9.)));c*=1.-.4*f*smoothstep(.05,.02,abs(o-.5));vec3 X=normalize(cross(vec3(0.,1.,0.),gN));gN=normalize(gN+X*q*1.7*f);gA=mix(1.,smoothstep(.5,.30,abs(q)),f*.7);gR=.45+.2*g.a;gT=.15;gl_FragColor=vec4(haze(pbr(lin(c),vP),vP),1.);` });
 // Häuser: helle Farben im Bild leuchten selbst, dunkle bekommen Licht von der Strasse
+// pale: 0 Vorstadt, 1 Stadt, 2 Fassaden aus Fotos (houses.js)
 export const cityMat = (map, pale = 0) => mat(`
  vec4 t=texture2D(tMap,vU,uRetro*1.1); if(uRetro>.5){vec4 g=texture2D(uGrit,vec2(vP.x+vP.z,vP.y)*.16),g2=texture2D(uGrit,vec2(vP.x-vP.z,vP.y*.4)*.05);t.rgb=min(vec3(1.),t.rgb*(.74+.3*g.r+.22*g2.a)+.012);} float l=max(t.r,max(t.g,t.b)); vec3 c=t.rgb*vC,o=lit(c,vP,.5),e=mix(fog(o,vP),mix(o,fog(c,vP),.45),smoothstep(.62,.8,l));
  if(uDay>.002){float w=step(.93,t.r)*step(.74,t.g)*step(.16,t.g-t.b)*step(.42,t.b),y=step(.5,fract((vP.x+vP.z)*.22+vP.y*.3)); // am Tag spiegeln die Fenster den Himmel
   vec3 d=mix(mix(sunny(c),min(vec3(1.),sunny(c)*1.25+vec3(.17,.165,.15)*smoothstep(.03,.12,l)),uPale),min(c,1.),smoothstep(.62,.8,l)); // die dunkle Stadt wird am Tag heller
-  d=mix(d,mix(vec3(.38,.64,.80),vec3(.72,.90,.98),y),w); e=mix(e,fog(d,vP),uDay);}
- gl_FragColor=vec4(e,1.);`, { real: REAL.city, uniforms: { tMap: { value: map }, uPale: { value: pale } }, head: 'uniform sampler2D tMap;uniform float uPale;' });
+  if(uPale>1.5){d=min(c*mix(vec3(1.62,1.58,1.50),vec3(.86,.83,.78),smoothstep(.60,.78,l)),1.);float k=LAMP;d=mix(d,mix(vec3(.22,.30,.36),vec3(.52,.64,.70),y*.6+.4*t.b)*(l*1.2-.2),k*.92);} // echte Fassadenfotos: im Bild auf .66 gedämpft
+  d=mix(d,mix(vec3(.38,.64,.80),vec3(.72,.90,.98),y),w*(uPale>1.5?.0:1.)); e=mix(e,fog(d,vP),uDay);}
+ gl_FragColor=vec4(e,1.);`, { real: REAL.city, uniforms: { tMap: { value: map }, uPale: { value: pale } }, head: 'uniform sampler2D tMap;uniform float uPale;\n#define LAMP smoothstep(.98,.78,t.a)\n' });
 export const wallMat = () => mat(`
  float s=vU.y,h=vU.x; float n=vn(vec2(s*.5,h*7.)); vec3 c=mix(vec3(.17,.19,.23),vec3(.27,.29,.33),smoothstep(.2,2.6,h));
  c*=mix(1.,.6,smoothstep(.66,.74,n)); c*=mix(1.,.72,smoothstep(.6,.7,vn(vec2(s*3.,h*.6)))*step(1.2,h));
