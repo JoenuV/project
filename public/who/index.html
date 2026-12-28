@@ -37,7 +37,7 @@ ol{margin:8px 0 0;padding-left:1.3em}li{margin-bottom:6px}
 dialog{border:0;border-radius:18px;padding:22px;width:min(420px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;color:var(--ink)}
 dialog::backdrop{background:rgba(12,34,42,.6)}
 dialog h2{margin:0 0 14px;font-size:24px;line-height:1.2}
-#crop{display:block;margin:0 auto 12px;width:168px;height:280px;border-radius:8px;touch-action:none;background:var(--mist)}
+#crop{display:block;margin:0 auto 12px;width:168px;height:280px;border-radius:8px;touch-action:none;background:var(--mist);outline:2px solid var(--line)}
 #crop.photo{cursor:grab}
 label{display:block;font-weight:700;margin-bottom:4px}
 input[type=text]{font:inherit;width:100%;padding:11px 12px;border:2px solid var(--line);border-radius:10px;margin-bottom:14px;color:inherit;background:#fff}
@@ -78,7 +78,7 @@ input[type=range]{width:100%;height:32px;margin:0 0 8px;accent-color:var(--board
 <dialog id="edit" aria-labelledby="editTitle">
   <h2 id="editTitle">Person</h2>
   <canvas id="crop" width="504" height="840"></canvas>
-  <div id="zoomBox"><label for="zoom">Grösse (Foto zum Verschieben ziehen)</label><input type="range" id="zoom" min="1" max="4" step="0.01"></div>
+  <div id="zoomBox"><label for="zoom">Grösse (Foto zum Verschieben ziehen)</label><input type="range" id="zoom" min="-1" max="1" step="0.01"></div>
   <label for="name">Name</label>
   <input type="text" id="name" maxlength="14" autocomplete="off">
   <div class="stack" style="margin-bottom:0">
@@ -159,7 +159,7 @@ function drawFigure(c, i, w, h) {
   if (has('m')) { fill('#c23f28', () => { c.moveTo(13, 33); c.bezierCurveTo(12, 13, 48, 13, 47, 33); }); fill('#fff', () => { c.roundRect(11.5, 29, 37, 6, 3); oval(30, 16.5, 4, 4); }); }
   c.restore();
 }
-function drawPhoto(c, p, w, h) { // Ausschnitt so, dass die Fläche immer gefüllt ist
+function drawPhoto(c, p, w, h) { // Zoom 1 füllt die Fläche genau, darunter bleibt rundherum Weiss
   const k = Math.max(w / p.img.width, h / p.img.height) * p.zoom, iw = p.img.width * k, ih = p.img.height * k;
   c.fillStyle = '#fff'; c.fillRect(0, 0, w, h);
   c.drawImage(p.img, -(iw - w) * p.cx, -(ih - h) * p.cy, iw, ih);
@@ -234,18 +234,18 @@ for (let i = 0; i < N; i++) {
   b.onclick = () => { open = i; $('name').value = nameOf(i); showCrop(); $('edit').showModal(); }; $('sheet').append(b);
 }
 function showCrop() {
-  const p = people[open], c = $('crop').getContext('2d'); $('crop').classList.toggle('photo', !!p.img); $('zoomBox').hidden = $('drawn').hidden = !p.img; $('zoom').value = p.zoom;
+  const p = people[open], c = $('crop').getContext('2d'); $('crop').classList.toggle('photo', !!p.img); $('zoomBox').hidden = $('drawn').hidden = !p.img; $('zoom').value = Math.log(p.zoom) / Math.log(p.zoom < 1 ? 5 : 4);
   $('editTitle').textContent = `Person ${open + 1}`; $('oneLabel').textContent = p.img ? 'Anderes Foto wählen' : 'Foto wählen';
   c.setTransform(1, 0, 0, 1, 0, 0); if (p.img) drawPhoto(c, p, 504, 840); else drawFigure(c, open, 504, 840);
 }
 $('name').oninput = () => { people[open].name = $('name').value.trim(); };
-$('zoom').oninput = () => { people[open].zoom = +$('zoom').value; showCrop(); };
+$('zoom').oninput = () => { const v = +$('zoom').value; people[open].zoom = (v < 0 ? 5 : 4) ** v; showCrop(); }; // Mitte füllt genau, links bis 1/5, rechts bis 4-fach
 let drag = null;
 $('crop').onpointerdown = (e) => { if (people[open].img) { drag = [e.clientX, e.clientY]; $('crop').setPointerCapture(e.pointerId); } };
 $('crop').onpointermove = (e) => {
   if (!drag) return; const p = people[open], r = $('crop').getBoundingClientRect(), k = Math.max(r.width / p.img.width, r.height / p.img.height) * p.zoom;
   const free = [p.img.width * k - r.width, p.img.height * k - r.height], hold = (v) => Math.min(1, Math.max(0, v));
-  if (free[0] > .5) p.cx = hold(p.cx - (e.clientX - drag[0]) / free[0]); if (free[1] > .5) p.cy = hold(p.cy - (e.clientY - drag[1]) / free[1]);
+  if (Math.abs(free[0]) > .5) p.cx = hold(p.cx - (e.clientX - drag[0]) / free[0]); if (Math.abs(free[1]) > .5) p.cy = hold(p.cy - (e.clientY - drag[1]) / free[1]);
   drag = [e.clientX, e.clientY]; showCrop();
 };
 $('crop').onpointerup = $('crop').onpointercancel = () => { drag = null; };
