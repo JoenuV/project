@@ -12,6 +12,7 @@ import miata from './cars/miata.webp';
 import kei from './cars/kei.webp';
 import king from './cars/king.webp';
 import delo from './cars/delo.webp';
+import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { coat, paint, basic, poly, INK } from './carparts.js';
 import { arcade } from './shader.js';
 
@@ -55,11 +56,17 @@ export function buildModel(id, C = {}) {
     if (kind === 'p') coat(groups[pod], g, { t: C.ink ?? .013, lack: C.lack ?? 0, lines: C.lines ?? 34 }); else groups[pod].add(new THREE.Mesh(g, mats[kind]));
   }
   // Räder: alle vier aus einem, links gedreht
-  const rad = net(h.wheel), wg = piece(rad, 0, h.wheel.t / 3), wheels = h.w.map(([x, y, z]) => { const st = new THREE.Group(), sp = new THREE.Group(), q = new THREE.Group(); st.position.set(x, y, z); st.add(sp); sp.add(q); if (x < 0) q.rotation.y = Math.PI; coat(q, wg, { t: .004, lines: 0 }); const cap = new THREE.Mesh(inner, basic(0x0a0c12)); cap.scale.setScalar(h.R * .8); cap.position.x = -h.W * .3; cap.rotation.y = -Math.PI / 2; q.add(cap); (C.air ? body : root).add(st); return { st, sp, front: z < 0 }; });
+  const rad = net(h.wheel), wg = piece(rad, 0, h.wheel.t / 3), tg = tyre(...h.tyre, h.R), wheels = h.w.map(([x, y, z]) => { const st = new THREE.Group(), sp = new THREE.Group(), q = new THREE.Group(); st.position.set(x, y, z); st.add(sp); sp.add(q); if (x < 0) q.rotation.y = Math.PI; coat(q, wg, { t: .003, lines: 0 }); coat(q, tg, { t: .008, lines: 0, lack: -.6 }); const cap = new THREE.Mesh(inner, basic(0x0a0c12)); cap.scale.setScalar(h.tyre[2] + .01); cap.position.x = lerp(h.tyre[0], h.tyre[1], .25); cap.rotation.y = -Math.PI / 2; q.add(cap); (C.air ? body : root).add(st); return { st, sp, front: z < 0 }; });
   const m = { root, body, pivot: C.pivot, wheels, tails: [tail], R: h.R, plate, pods, brake(on) { tail.map = on ? pic.hot : pic.dim; } };
   if (C.hang) m.pop = (k) => { for (const g of pods) { g.rotation.x = lerp(C.hang[0], 0, k); g.scale.z = lerp(C.hang[1], 1, k); g.position.y = C.pivot[0] + lerp(C.hang[2], 0, k); } };
   if (C.lift) m.pop = (k) => { for (const g of pods) { g.rotation.x = lerp(0, C.lift, k); g.children.forEach((o) => { if (o.userData.lamp) o.visible = k > .03; }); } };
   return m;
 }
-const inner = new THREE.CircleGeometry(1, 20);
+const inner = new THREE.CircleGeometry(1, 24);
+// Reifen: rund gedreht, a innen, b aussen, r Felgenrand, R aussen. Flanke gewölbt, Lauffläche mit zwei Rillen
+function tyre(a, b, r, R) {
+  const N = 40, s = (R - r) * .5, L = [[b - .006, r - .012], [b, r + .004], [b + .004, r + s], [b - .004, R - .022], [b - .02, R - .005], [lerp(a, b, .7), R], [lerp(a, b, .68), R - .007], [lerp(a, b, .62), R - .007], [lerp(a, b, .6), R], [lerp(a, b, .4), R], [lerp(a, b, .38), R - .007], [lerp(a, b, .32), R - .007], [lerp(a, b, .3), R], [a + .02, R - .005], [a + .004, R - .022], [a - .004, r + s], [a, r + .004], [a + .006, r - .012]], P = [], C = [], col = [new THREE.Color(0x1b1d25), new THREE.Color(0x14161d), new THREE.Color(0x08090d)], G = new THREE.BufferGeometry();
+  for (let i = 0; i < N; i++) for (let k = 0; k < L.length - 1; k++) { const p = ([x, q], t) => [x, Math.sin(t) * q, Math.cos(t) * q], u = i / N * 6.28319, v = (i + 1) / N * 6.28319, A = p(L[k], u), B = p(L[k + 1], u), D = p(L[k + 1], v), E = p(L[k], v), c = col[k < 4 || k > 12 ? 0 : k === 6 || k === 10 ? 2 : 1]; for (const q of [A, D, B, A, E, D]) { P.push(...q); C.push(c.r, c.g, c.b); } }
+  G.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); G.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); G.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(P.length / 3 * 2), 2)); G.computeVertexNormals(); return toCreasedNormals(G, .7);
+}
 export { INK };

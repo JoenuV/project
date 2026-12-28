@@ -15,3 +15,4 @@ Die Modelle mit NC dürfen nur ohne kommerziellen Zweck verwendet werden, die mi
 | Kei Truck | [1984 Suzuki Kei Truck](https://sketchfab.com/3d-models/1984-suzuki-kei-truck-c08fd6d5410b4a4099043033907616bd) | Hubcap1235 | CC BY 4.0 |
 | Twingo | [Renault Twingo](https://sketchfab.com/3d-models/renault-twingo-a96fb412e30f450c864f74e2124ac2de) | GraveDiggerMonsterTruck | CC BY 4.0 |
 | DeLorean | [1985 DeLorean DMC-12 Time Machine](https://sketchfab.com/3d-models/1985-delorean-dmc-12-time-machine-bttf-c6d865257d344523be373f543323ae18) | Ddiaz Design | CC BY-NC-SA 4.0 |
+| Garage (`tofu.bin`, `tofu.webp`, `src/tofu.js`) | [Initial D - Fujiwara Tofu Shop - AE86](https://sketchfab.com/3d-models/initial-d-fujiwara-tofu-shop-ae86-31ab8ab1a8cf454fb59d82ae86ca5bf3) | GabrielPM | CC BY 4.0 |

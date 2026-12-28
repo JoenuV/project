@@ -3,6 +3,7 @@ import { STEP, HALF_W, PINS, rng } from './track.js';
 import { roadMat, wallMat, solidMat, groundMat, spriteMat, cityMat, riceMat, fenceMat, sandMat, aeroMat, beachMat, seaMat, shoreMat } from './shader.js';
 import { cityTex, buildCity } from './city.js';
 import { shopTex, buildShop } from './shop.js';
+import { tofuTex, tofu } from './tofu.js';
 import { suburbTex, buildSuburb } from './suburb.js';
 import { buildHill } from './hill.js';
 import { GATE } from './physics.js';
@@ -63,7 +64,7 @@ export class World {
   }
   // Der Lauf ist vorbei: hinter dem letzten gebauten Abschnitt führt die Strasse in die Stadt
   goHome(s) { this.track.goHome((Math.max(...this.chunks.keys()) + 1) * SEG * STEP, s); this.paint(); }
-  paint() { if (this.track.zone(0) === 'berg') this.m.town ??= cityMat(suburbTex()); if (this.track.city) this.m.city ??= cityMat(cityTex(), 1); if (this.track.home) this.m.shop ??= cityMat(shopTex()); }
+  paint() { if (this.track.zone(0) === 'berg') this.m.town ??= cityMat(suburbTex()); if (this.track.city) this.m.city ??= cityMat(cityTex(), 1); if (this.track.home) { this.m.shop ??= cityMat(shopTex()); this.m.tofu ??= cityMat(tofuTex()); } }
   build(k) {
     const T = this.track, r = rng(k * 7919 + 13), i0 = k * SEG, W = HALF_W, S0 = i0 * STEP, own = T.biome(S0), pinned = !T.fly && T.tight(k), bio = pinned && !PINS[own] && !WEST[own] && own !== 'stadt' ? 'berg' : own /* nach einem Zeitsprung mitten in einer Haarnadel */, scene = bio === 'berg' || bio === 'vorort' ? T.scene(k) : null;
     const road = new Buf(), wall = new Buf(), ground = new Buf(), solid = new Buf(), spr = new Buf(), flora = new Buf(), rice = new Buf(), fence = new Buf(), town = new Buf();
@@ -72,7 +73,7 @@ export class World {
     if (bio === 'himmel') { const G = new THREE.Group(); buildSky(T, i0, SEG, G, Buf, this.m, this.air); return G; }
     if (bio === 'stadt') {
       this.m.city ??= cityMat(cityTex(), 1); const city = new Buf(), G = new THREE.Group(); if (!T.fly) { this.rim(T, i0, pt, ground, () => -.3, undefined, [-1, 1]); for (let i = i0; i < i0 + SEG; i += 2) for (const g of [-1, 1]) solid.quad(pt(T.node(i), g * 7, -.28), pt(T.node(i), g * RIM[0], -.3), pt(T.node(i + 2), g * RIM[0], -.3), pt(T.node(i + 2), g * 7, -.28), undefined, [.17, .19, .25]); G.add(ground.mesh(this.m.ground)); } const shop = S0 === T.home; buildCity(T, i0, SEG, { pt, road, solid, city }, shop);
-      if (shop) { const own = new Buf(); buildShop(T, { solid, city: own, spr }); G.add(own.mesh(this.m.shop), spr.mesh(this.m.sprite)); }
+      if (shop) { const own = new Buf(); buildShop(T, { solid, city: own }); G.add(own.mesh(this.m.shop), tofu(T, this.m.tofu)); }
       G.add(road.mesh(this.m.road), solid.mesh(this.m.solid), city.mesh(this.m.city)); this.gate(G, i0, pt); if (T.fly) buildSky(T, i0, SEG, G, Buf, this.m, this.air); return G;
     }
     const dry = !!WEST[bio], sun = bio === 'strand', aero = new Buf(), sand = new Buf(), shore = new Buf(), sea = new Buf(); if (sun) this.sunny(); // dry: Wilder Westen

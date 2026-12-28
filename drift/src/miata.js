@@ -8,7 +8,7 @@ const RED = 0xcf2420, CLOTH = 0x232733, SUIT = 0x2c56b8;
 const roof = (t, u, off = 0) => { const k = t / 3, a = Math.abs(u); return [lerp(.7, .56, k) * u, lerp(.815, 1.17 - .035 * u * u, k) + off, lerp(-.73 + .22 * a * a, -.15 + .07 * a * a, k)]; };
 const dz = (z, x, off = 0) => [x * .775, (z < .5 ? .8 : z < 1.2 ? lerp(.8, .87, (z - .5) / .7) : .87) + off, z];
 export function buildMiata() {
-  const m = box(buildModel('miata', { pivot: [.735, -1.44], lift: .66 }), { x: .515, w: .235, h: .125, z: -1.74, y: .63, d: .2, col: RED }), { body } = m, ink = basic(INK);
+  const m = box(buildModel('miata', { pivot: [.735, -1.44], lift: .52 }), { x: .515, w: .235, z: -1.755, y: .625, lift: .52, col: RED }), { body } = m, ink = basic(INK);
   const tube = (m, P, col, n = 12) => { for (let i = 0; i < P.length - 1; i++) for (let j = 0; j < n; j++) { const f = (p, t) => [p[0] + Math.cos(t) * p[3], p[1], p[2] + Math.sin(t) * (p[4] ?? p[3])], a = (j / n) * 6.2832, b = ((j + 1) / n) * 6.2832; m.quad(f(P[i], a), f(P[i], b), f(P[i + 1], b), f(P[i + 1], a), col, [(P[i][0] + P[i + 1][0]) / 2, (P[i][1] + P[i + 1][1]) / 2, (P[i][2] + P[i + 1][2]) / 2]); } };
   const fig = new Mesh(), crew = new THREE.Group();
   { const x = .33; tube(fig, [[x, .5, .42, .16, .1], [x, .66, .46, .185, .11], [x, .8, .5, .2, .105], [x, .87, .51, .13, .08], [x, .9, .51, .065, .06], [x, .95, .505, .06, .06]], SUIT, 14);
