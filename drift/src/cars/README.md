@@ -17,7 +17,6 @@ Die Modelle mit NC dürfen nur ohne kommerziellen Zweck verwendet werden, die mi
 | Twingo | [Renault Twingo](https://sketchfab.com/3d-models/renault-twingo-a96fb412e30f450c864f74e2124ac2de) | GraveDiggerMonsterTruck | CC BY 4.0 |
 | DeLorean | [Delorean (highpoly)](https://sketchfab.com/3d-models/delorean-highpoly-18ecd0636aaa4373a903b76f9050c291) | Cristianolop | CC BY 4.0 |
 | Garage (`tofu.bin`, `tofu.webp`, `src/tofu.js`) | [Initial D - Fujiwara Tofu Shop - AE86](https://sketchfab.com/3d-models/initial-d-fujiwara-tofu-shop-ae86-31ab8ab1a8cf454fb59d82ae86ca5bf3) | GabrielPM | CC BY 4.0 |
-| Akina (`src/akina.js`) | [Akina Map Low Poly](https://sketchfab.com/3d-models/akina-map-low-poly-b86e2f7f76514bdf8acd917af01c030f) | Unprofessional Modeler | CC BY 4.0 |
 
 ## Häuser
 

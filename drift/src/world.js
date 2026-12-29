@@ -51,7 +51,7 @@ export class World {
     this.m = { road: roadMat(), wall: wallMat(), solid: solidMat(), ground: groundMat(), sprite: spriteMat(atlas(), () => atlas(true), 1), rice: riceMat(), fence: fenceMat(), sand: sandMat() };
     this.gateMat = [['+ TIME', '#e0222b'], ['CITY', '#1c7a55'], ['FINISH', '#07090f']].map(([s, c]) => new THREE.MeshBasicMaterial({ map: gateTex(s, c), side: THREE.DoubleSide }));
   }
-  reset(track, s = 0) { for (const g of this.chunks.values()) this.drop(g); this.chunks.clear(); this.track = track; if (this.hill) { this.drop(this.hill); this.hill = null; } if (track.hill) { const b = new Buf(); track.hill((...q) => b.quad(...q)); this.scene.add(this.hill = b.mesh(this.m.ground)); } this.paint(); this.update(s, 99, BACK); this.warmUp(); }
+  reset(track, s = 0) { for (const g of this.chunks.values()) this.drop(g); this.chunks.clear(); this.track = track; if (this.hill) { this.drop(this.hill); this.hill = null; } if (track.hill) { const T = new Map(); track.hill((...q) => { const k = Math.floor(q[0][0] / 384) + ',' + Math.floor(q[0][2] / 384); if (!T.has(k)) T.set(k, new Buf()); T.get(k).quad(...q); }); this.hill = new THREE.Group(); for (const b of T.values()) this.hill.add(b.mesh(this.m.ground)); this.scene.add(this.hill); } /* in Kacheln, gezeichnet wird nur, was im Bild ist */ this.paint(); this.update(s, 99, BACK); this.warmUp(); }
   // Material der Häuser aus 3D-Dateien
   get houses() { return this.m.haus ??= cityMat(houseTex(), 2); }
   get tank() { return this.m.tank ??= cityMat(houseTex('tank'), 2); }
@@ -162,11 +162,13 @@ export class World {
     for (let k = 0; k < D.length - 1; k++) for (let q = 0; q < L.length - 1; q++) { const [f0, h0] = L[q], [f1, h1] = L[q + 1]; ground.quad(P(D[k], f0, h0), P(D[k + 1], f0, h0), P(D[k + 1], f1, h1), P(D[k], f1, h1)); }
   }
   berg(o) {
-    const { r, W, gy, board, any, tint, cell, prof, i0, scene } = o, near = { dorf: 13.5, hof: -11, rast: -17, tank: -31, ziel: -31 }[scene] ?? 0, in_ = (i) => i > i0 + 2 && i < i0 + SEG - 2; // near: so weit bleibt der Wald von den Häusern weg
+    const { T, r, W, gy, board, any, tint, cell, prof, i0, scene } = o, near = { dorf: 13.5, hof: -11, rast: -17, tank: -31, ziel: -31 }[scene] ?? 0, in_ = (i) => i > i0 + 2 && i < i0 + SEG - 2; // near: so weit bleibt der Wald von den Häusern weg
     for (let j = 0; j < 40; j++) { const i = any(), z = 8 + r() * 6; let d = W + 3.5 + r() * 20; if (near > 0 && in_(i)) d = Math.max(d, W + near + r() * 6); if (scene === 'galerie') d = Math.max(d, W + 1.8 + z * .55); if (scene === 'schrein' && Math.abs(i - i0 - 15) < 5) { if (d < W + 17) continue; } board(i, d, gy(i, d) - 1.2, z, z, cell(r() < .5 ? 0 : 1), -.35 + r() * .3, tint()); } // Bergwald
     for (let j = 0; j < 26; j++) { const i = any(), z = 3 + r() * 2, d = W + 1.6 + r() * 2; if ((near > 0 && in_(i)) || (scene === 'galerie' && in_(i)) || (scene === 'schrein' && Math.abs(i - i0 - 15) < 4)) continue; board(i, d, Math.min(gy(i, d), prof[i - i0].w) - .3, z, z * .9, cell(2), -.3, tint()); }
-    for (let j = 0; j < 24; j++) { const i = any(), z = 7 + r() * 4, f = Math.min(1, prof[i - i0].l1 / -7); let d = -W - 3.2 - r() * 16; if (near < 0 && in_(i)) { d = Math.min(d, -W + near - r() * 5); board(i, d, gy(i, d) - 1, z, z, cell(r() < .5 ? 0 : 1), .3, tint()); } else board(i, d, (d * .78 + 3) * f - z * .42 - r() * 2, z, z, cell(r() < .5 ? 0 : 1), .3, tint()); } // Talseite, Kronen unterhalb der Strasse
+    for (let j = 0; j < 24; j++) { const i = any(), z = 7 + r() * 4, f = Math.min(1, prof[i - i0].l1 / -7); let d = -W - 3.2 - r() * 16; if (near < 0 && in_(i)) { d = Math.min(d, -W + near - r() * 5); board(i, d, gy(i, d) - 1, z, z, cell(r() < .5 ? 0 : 1), .3, tint()); } else board(i, d, T.akina ? gy(i, d) - 1 : (d * .78 + 3) * f - z * .42 - r() * 2, z, z, cell(r() < .5 ? 0 : 1), .3, tint()); } // Talseite, Kronen unterhalb der Strasse
     for (let j = 0; j < 14; j++) { const i = any(), z = 2 + r() * 1.4; if (near < 0 && in_(i)) continue; board(i, -W - 1.9 - r() * 1.5, -1.6, z, z * .9, cell(2), .3, tint()); }
+    // Akina: Wald auch weiter weg am Hang
+    if (T.akina) for (let j = 0; j < 44; j++) { const i = any(), g = j % 2 ? 1 : -1, d = g * (W + 30 + r() * 70), z = 9 + r() * 6, n = T.node(i); board(i, d, T.under(n.x + Math.cos(n.a) * d, n.z + Math.sin(n.a) * d) - n.y - 1, z, z, cell(r() < .5 ? 0 : 1), r() - .5, tint()); }
     buildHill(o, scene);
   }
   // Kirschblüten: Bäume beidseits, Lampions an der Schnur, rote Tore über der Strasse
