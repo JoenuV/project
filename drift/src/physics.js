@@ -77,6 +77,8 @@ function leave(c, input) {
   }
 }
 
+// Leicht bremsen legt Gewicht auf die Vorderräder: das Auto dreht williger ein, auch quer. Vollbremsung hilft beim Lenken nicht mehr
+const lastig = (c) => 1 + 0.42 * Math.max(0, Math.sin(Math.PI * Math.min(1, (c.druck ?? 0) * 1.15))) ** 1.2;
 function free(c, input, dt, w) {
   const { spec, track } = c;
   // Freier Drift: der Daumen gibt den Winkel stufenlos vor, von ganz links bis ganz rechts. Die Seite wechselt von selbst,
@@ -102,8 +104,8 @@ function free(c, input, dt, w) {
   const sway = c.sway, away = c.drift ? ramp(0, 0.35, -s * Math.sign(c.k)) * (1 - even) : 0, soft = Math.max(even, away);
   const wide = c.drift ? spec.slide * pull(s) * (1 - c.glide) * (1 - 0.75 * soft) : s * spec.grip * (1 + (track.fly ? 1.4 : 0.9) * c.air);
   const lat = wide + (s * Math.min(5, spec.slide * 0.3) - wide) * sway;
-  let rate = (lat * w) / Math.max(c.v, spec.calm ?? 9);
-  rate = clamp(rate, -1.1, 1.1) * Math.min(1, c.v / 6);
+  let rate = (lat * w * lastig(c)) / Math.max(c.v, spec.calm ?? 9);
+  rate = clamp(rate, -1.1 * lastig(c), 1.1 * lastig(c)) * Math.min(1, c.v / 6);
   c.phi += (rate + c.k * c.v * (0.36 + Math.max(0.64 * sway, 0.34 * Math.max(c.glide * (1 - tight), away)))) * dt;
   if (sway > 0.01) { const q = track.at(c.s), d = clamp(-c.d * 0.07, -0.22, 0.22); c.phi += (q.a + d - c.phi) * Math.min(1, 3.4 * sway * dt); }
   const keep = c.drift ? Math.max(c.glide * (0.6 * (1 - tight) + 4.9 * even), 1.6 * soft) * (1 - sway) : 0;
@@ -139,8 +141,8 @@ function fixed(c, input, dt, w, swipe) {
   c.side = c.drift ? ease(c.side, c.drift, 7, dt) : 0; c.sway = c.drift ? ease(c.sway, Math.max(Math.min(1, c.manji / 0.45), c.sweep * (1 - ramp(0, 0.6, into))), 10, dt) : 0;
   const sway = c.sway, wide = c.drift ? spec.slide * (0.52 * c.side + 0.48 * c.steer) * (1 - c.glide) * (1 - 0.45 * even) : c.steer * spec.grip * (1 + (c.track.fly ? 1.4 : 0.9) * c.air);
   const lat = wide + (c.steer * Math.min(5, spec.slide * 0.3) - wide) * sway;
-  let rate = (lat * w) / Math.max(c.v, spec.calm ?? 9);
-  rate = clamp(rate, -1.1, 1.1) * Math.min(1, c.v / 6);
+  let rate = (lat * w * lastig(c)) / Math.max(c.v, spec.calm ?? 9);
+  rate = clamp(rate, -1.1 * lastig(c), 1.1 * lastig(c)) * Math.min(1, c.v / 6);
   c.phi += (rate + c.k * c.v * (0.36 + Math.max(0.64 * sway, 0.34 * c.glide))) * dt;
   if (sway > 0.01) { const q = track.at(c.s), d = clamp(-c.d * 0.07, -0.22, 0.22); c.phi += (q.a + d - c.phi) * Math.min(1, 3.4 * sway * dt); }
   if (c.drift && c.glide > 0.01) { const q = track.at(c.s), d = clamp(-c.d * 0.03, -0.1, 0.1); c.phi += (q.a + d - c.phi) * Math.min(1, c.glide * (1 - sway) * (0.6 + 4.9 * even) * dt); }
@@ -237,7 +239,7 @@ export function step(c, input, dt) {
   const w = 1 + (spec.wet - 1) * c.wet * (1 - c.air); // wet: 0 trocken bis 1 nass, dazwischen trocknet die Strasse
   const s0 = c.steer; c.steer = ease(c.steer, c.spin && !c.undo ? 0 : clamp(input.steer, -1, 1), 11, dt); const swipe = (c.steer - s0) / dt;
   c.hit = 0; c.flick = 0;
-  c.braking = !!input.brake; twirl(c, input, dt);
+  const druck = Math.min(1, +input.brake || 0); c.braking = druck > 0; c.druck = c.drift || Math.abs(c.steer) > .1 ? druck : 0; twirl(c, input, dt);
   // Auf dem Rastplatz bis zum Stillstand gebremst: das Auto bleibt geparkt, bis man nach dem Loslassen wieder lenkt oder Drift drückt
   if (c.rest) {
     const go = input.drift || Math.abs(input.steer) > 0.4; if (!input.brake && !go) c.rest = 2;
@@ -274,7 +276,7 @@ export function step(c, input, dt) {
       if (c.v > safe) a = Math.min(a, -Math.min(spec.brake, (c.v - safe) * 5));
     }
     c.slow = 0; if (c.assist && !track.fly && !c.air) { const m = limit(c, w) * (1 + TEMPO * (1 - c.assist) + 0.5 * (1 - c.care)); if (c.v > m) { c.slow = Math.min(1, (c.v - m) / 3); a = Math.min(a, -Math.min((spec.brake ?? 17) * w, (c.v - m) * 9)); } }
-    if (input.brake) a = -(spec.brake ?? 17) * w;
+    if (druck) a = Math.min(a * (1 - druck), -(spec.brake ?? 17) * w * druck); // so stark, wie man drückt
     c.v = Math.max(0, c.v + a * dt);
   }
 

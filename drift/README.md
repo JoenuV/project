@@ -47,6 +47,8 @@ Tag (`src/day.js`, `uDay` in `src/shader.js`): `Track.sun(s)` sagt, wie hoch die
 
 Strand (`src/beach.js`) im Stil Frutiger Aero: türkises Meer, Palmen, Sonnenschirme, Segelboote, Delfine, Riesenrad, Regenbogen, Glashäuser, glänzende Hügel und Seifenblasen (`Bubbles`). Dort regnet es nie (`dryBeach` in `src/weather.js`).
 
+Bremse (`bremse` in `src/main.js`, `druck` und `lastig` in `src/physics.js`): 0 bis 1 statt an/aus, beim Halten steigend, nach oben schieben sofort voll. Leicht gebremst dreht das Auto enger ein.
+
 Einstellungen (`KACHELN` und `options` in `src/main.js`): Kacheln, ein Tipp schaltet zum nächsten Wert. Fahrhilfe unter «Settings / Help» (`HELP`, `guide` und `limit` in `src/physics.js`): Full, Light oder Off.
 
 Fotomodus (`src/photo.js` Kamera, `src/lab.js` Unschärfe, Farben, Filter und Bildformat): alle Regler stehen in `REGLER`. Pixel Art bekommt die Farben vor dem Raster.

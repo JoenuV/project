@@ -26,16 +26,20 @@ export class Sound {
   // Klangschleife eines Motors, einmal berechnet. Leise Mitfahrer brauchen nur eine
   motor(id, ref) { const key = id + Math.round(ref); let b = this.cache.get(key); if (!b) { const d = loop(engine(id), ref, SR); b = this.c.createBuffer(1, d.length, SR); b.getChannelData(0).set(d); this.cache.set(key, b); } return b; }
   // Tab im Hintergrund: Ton schläft. wake weckt ihn wieder; hand = der Spieler hat gerade getippt oder eine Taste gedrückt.
-  // Bleibt der Browser trotz Bitte stumm, wird bei der nächsten Berührung alles neu aufgebaut
+  // Bleibt der Browser trotz Bitte stumm, wird alles neu aufgebaut, aber höchstens alle 12 Sekunden: am iPhone kann der Ton lange gesperrt sein, und dann hing früher jeder zweite Tipp
   sleep() { this.asleep = true; this.c?.suspend().catch(() => {}); }
   wake(hand = false) {
     const c = this.c; if (!c || document.hidden) return; this.asleep = false; if (c.state === 'running') { this.asked = 0; return; }
-    const now = Date.now(); if (hand && this.asked && now - this.asked > 500) { this.asked = 0; this.c = null; c.onstatechange = null; c.close().catch(() => {}); return this.start(); }
+    const now = Date.now(); if (hand && this.on && this.asked && now - this.asked > 500 && now - (this.neu ?? 0) > 12000) { this.neu = now; this.asked = 0; this.c = null; c.onstatechange = null; c.close().catch(() => {}); return this.start(); }
     if (hand) this.asked ||= now; c.resume().catch(() => {});
   }
   start() {
-    if (this.c) return this.wake(true); const A = window.AudioContext || window.webkitAudioContext; if (!A) return;
-    const c = this.c = new A(); c.onstatechange = () => { if (!this.asleep && c.state !== 'running') this.wake(); }; const m = this.m = c.createGain(); m.gain.value = this.on ? .5 : 0; const lim = c.createDynamicsCompressor(); lim.threshold.value = -9; lim.ratio.value = 12; lim.attack.value = .002; lim.release.value = .12; m.connect(lim).connect(c.destination);
+    if (!this.on || this.kommt) return; if (this.c) return this.wake(true); const A = window.AudioContext || window.webkitAudioContext; if (!A || this.pech > 2) return;
+    // Das Handy erlaubt Ton nur direkt beim Tipp: darum hier bloss öffnen, alles Rechnen kommt gleich danach
+    let c; try { c = new A(); c.resume?.().catch(() => {}); } catch { this.pech = (this.pech ?? 0) + 1; return; } this.kommt = true; setTimeout(() => { this.roh ??= squeal(SR); setTimeout(() => { this.kommt = false; try { this.baue(c); } catch { this.pech = (this.pech ?? 0) + 1; this.c = null; } }, 60); }, 60);
+  }
+  baue(c) {
+    this.c = c; c.onstatechange = () => { if (!this.asleep && c.state !== 'running') this.wake(); }; const m = this.m = c.createGain(); m.gain.value = this.on ? .5 : 0; const lim = c.createDynamicsCompressor(); lim.threshold.value = -9; lim.ratio.value = 12; lim.attack.value = .002; lim.release.value = .12; m.connect(lim).connect(c.destination);
     const b = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; this.noise = b;
     // Auto = Motor und Reifen zusammen. Ein Teil davon geht in den Hall: Häuserschlucht und Galerie werfen ihn zurück, am Strand verliert er sich
     const bus = this.bus = c.createGain(); bus.gain.value = .6; bus.connect(m); this.echo = c.createGain(); this.echo.gain.value = 0; const n = Math.round(c.sampleRate * .8), ir = c.createBuffer(2, n, c.sampleRate); for (let ch = 0; ch < 2; ch++) { const x = ir.getChannelData(ch); let q = 0; for (let i = 0; i < n; i++) { const u = i / n; q += (Math.random() * 2 - 1 - q) * (.55 - .4 * u); x[i] = i < c.sampleRate * .012 ? 0 : q * Math.exp(-u * 6); } } const cv = c.createConvolver(); cv.buffer = ir; bus.connect(this.echo).connect(cv).connect(m);
@@ -44,12 +48,12 @@ export class Sound {
     this.tg = gain(bus); this.turbo = osc('sine', this.tg); this.wg = gain(bus); this.whine = osc('triangle', this.wg); this.hg = gain(bus); this.hum = [osc('triangle', this.hg), osc('sine', this.hg)];
     const side = c.createStereoPanner?.(); this.side = side; const tyre = c.createGain(); if (side) tyre.connect(side).connect(bus); else tyre.connect(bus);
     const loops = (type, f, q, to = m) => { const s = c.createBufferSource(), l = c.createBiquadFilter(), g = gain(to); s.buffer = b; s.loop = true; l.type = type; l.frequency.value = f; l.Q.value = q; s.connect(l).connect(g); s.start(0, Math.random() * 2); return { l, g }; };
-    const sd = squeal(SR), sb = this.sb = c.createBuffer(1, sd.length, SR); sb.getChannelData(0).set(sd); this.sq = [0, 1.1].map((at) => { const o = c.createBufferSource(), g = gain(tyre); o.buffer = sb; o.loop = true; o.connect(g); o.start(0, at); return { o, g }; }); this.tyre = tyre;
+    const sd = this.roh ??= squeal(SR), sb = this.sb = c.createBuffer(1, sd.length, SR); sb.getChannelData(0).set(sd); this.sq = [0, 1.1].map((at) => { const o = c.createBufferSource(), g = gain(tyre); o.buffer = sb; o.loop = true; o.connect(g); o.start(0, at); return { o, g }; }); this.tyre = tyre;
     this.scrub = loops('bandpass', 420, .8, tyre); this.spray = loops('highpass', 1500, .5, tyre); this.grit = loops('bandpass', 1300, .6, tyre); this.roll = loops('lowpass', 190, .6); this.wind = loops('bandpass', 700, .4); this.rain = loops('highpass', 2600, .4);
   }
   // Motoren der anderen Autos nacheinander vorbereiten, damit es beim Fahren nicht ruckelt
-  warm(ids) { if (!this.c) return; const l = [...new Set(ids)].filter((id) => ENGINES[id]); const next = () => { const id = l.pop(); if (!id) return; const E = engine(id); this.motor(id, E.idle + (E.red - E.idle) * .45); setTimeout(next, 90); }; setTimeout(next, 90); }
-  mute(on) { this.on = on; if (this.c) this.m.gain.setTargetAtTime(on ? .5 : 0, this.c.currentTime, .03); }
+  warm(ids) { if (!this.c) { if (this.kommt) setTimeout(() => this.warm(ids), 400); return; } const l = [...new Set(ids)].filter((id) => ENGINES[id]); const next = () => { const id = l.pop(); if (!id) return; const E = engine(id); this.motor(id, E.idle + (E.red - E.idle) * .45); setTimeout(next, 90); }; setTimeout(next, 90); }
+  mute(on) { if (this.on === on) return; this.on = on; if (on && !this.c) this.start(); if (this.c) this.m.gain.setTargetAtTime(on ? .5 : 0, this.c.currentTime, .03); }
   // Jedes Bild: Motor M und Reifen T (engine.js) in Klang umsetzen. ev = Ereignisse der beiden, o: v, wet, air, room (Hall 0..1), live
   drive(dt, M, T, ev, o) {
     if (!this.c) return; const t = this.c.currentTime, s = (p, x, k = .035) => p.setTargetAtTime(x, t, k), k = o.live ? 1 : 0, E = M.E; if (k) this.me.use(M.id); this.me.set(M.rpm, M.load, k * .62);
