@@ -48,7 +48,7 @@ export const START = 6; // Startplatz
 export function newCar(track, spec, wet, d = 0, s = START) {
   const p = track.at(s);
   return { track, spec, wet: +wet, x: p.x + Math.cos(p.a) * d, y: p.y, z: p.z + Math.sin(p.a) * d, phi: p.a, beta: 0, v: 0, s, d, steer: 0,
-    drift: 0, driftT: 0, manji: 0, flick: 0, glide: 0, sway: 0, idle: 0, swung: false, peak: 0, fixed: false, spin: 0, whirl: 0, whip: 0, wayL: 9, wayR: 9, spinT: 0, alt: 0, climb: 0, air: 0, spun: 0, back: 0, valet: false, pit: 0, served: -1, flipT: 0, held: 9, sweep: 0, side: 0, aim: 0, turn: 0, boost: 0, hit: 0, braking: false, k: 0, gap: 9, touch: 0, touchAt: 0, harm: 0, rest: 0, assist: 0, slow: 0 };
+    drift: 0, driftT: 0, manji: 0, flick: 0, glide: 0, sway: 0, idle: 0, swung: false, peak: 0, fixed: false, spin: 0, whirl: 0, whip: 0, wayL: 9, wayR: 9, spinT: 0, alt: 0, climb: 0, air: 0, spun: 0, back: 0, valet: false, pit: 0, served: -1, flipT: 0, held: 9, sweep: 0, side: 0, aim: 0, turn: 0, boost: 0, hit: 0, braking: false, k: 0, gap: 9, touch: 0, touchAt: 0, harm: 0, rest: 0, assist: 0, care: 1, slow: 0 };
 }
 // Wohin die Nase zeigt: Fahrtrichtung, Driftwinkel und Pirouette
 export const head = (c) => c.phi + c.beta + (c.spin || 0);
@@ -98,14 +98,15 @@ function free(c, input, dt, w) {
   // Im Drift in die Kurve hinein zieht es wie eh und je. Auf der Geraden (even) und gegen die Kurve (away) schiebt es nur sanft zur Seite,
   // und nach einem Umschwung (sway) schwingt fast nur die Karosserie, der Weg folgt der Strasse
   c.sway = c.drift ? ease(c.sway, Math.min(1, c.manji / 0.6), 8, dt) : 0;
+  const tight = ramp(0.008, 0.020, Math.abs(c.k)); // in engen Kurven reicht Loslassen nicht mehr, da muss man lenken
   const sway = c.sway, away = c.drift ? ramp(0, 0.35, -s * Math.sign(c.k)) * (1 - even) : 0, soft = Math.max(even, away);
   const wide = c.drift ? spec.slide * pull(s) * (1 - c.glide) * (1 - 0.75 * soft) : s * spec.grip * (1 + (track.fly ? 1.4 : 0.9) * c.air);
   const lat = wide + (s * Math.min(5, spec.slide * 0.3) - wide) * sway;
   let rate = (lat * w) / Math.max(c.v, spec.calm ?? 9);
   rate = clamp(rate, -1.1, 1.1) * Math.min(1, c.v / 6);
-  c.phi += (rate + c.k * c.v * (0.36 + Math.max(0.64 * sway, 0.34 * Math.max(c.glide, away)))) * dt;
+  c.phi += (rate + c.k * c.v * (0.36 + Math.max(0.64 * sway, 0.34 * Math.max(c.glide * (1 - tight), away)))) * dt;
   if (sway > 0.01) { const q = track.at(c.s), d = clamp(-c.d * 0.07, -0.22, 0.22); c.phi += (q.a + d - c.phi) * Math.min(1, 3.4 * sway * dt); }
-  const keep = c.drift ? Math.max(c.glide * (0.6 + 4.9 * even), 1.6 * soft) * (1 - sway) : 0;
+  const keep = c.drift ? Math.max(c.glide * (0.6 * (1 - tight) + 4.9 * even), 1.6 * soft) * (1 - sway) : 0;
   if (keep > 0.01) { const q = track.at(c.s), d = clamp(-c.d * 0.03, -0.1, 0.1); c.phi += (q.a + d - c.phi) * Math.min(1, keep * dt); }
 }
 
@@ -211,13 +212,19 @@ export function glide(c, p, dt) {
 // Fahrhilfe (c.assist 0..1, nur das Auto des Spielers). Das Auto folgt der Strasse von selbst, der Lenker schiebt es quer zur Fahrbahn und wählt den Driftwinkel.
 // Ohne Einlenken trägt es das Auto in der Kurve nach aussen, im Drift viel weniger. Vor den Wänden wird es weich abgefangen, vor engen Kurven rechtzeitig langsamer
 export const HELP = [0, .6, 1]; // aus, mittel, voll
+// Mittel hilft nur, wer selbst fährt: in Kurven zählt das Einlenken. Wer den Lenker loslässt oder bloss Drift hält, fährt wie ohne Hilfe. care 0..1, voll immer 1
+function effort(c, dt) {
+  const k = [0, 0.18, 0.36].map((l) => c.track.at(c.s + c.v * l).k).reduce((a, b) => (Math.abs(b) > Math.abs(a) ? b : a)), bend = ramp(0.004, 0.010, Math.abs(k)), lax = clamp((1 - c.assist) / 0.4, 0, 1);
+  c.care = ease(c.care, 1 - lax * bend * (1 - ramp(N0, N1, c.steer * Math.sign(k))), c.steer * k > 0 ? 14 : AB, dt); return c.assist * c.care;
+}
+const LOSE = 1.6, N0 = 0.3, N1 = 0.95, AB = 9, TEMPO = 0.7; // Mittel: so viel näher darf es an die Wand, ab so viel Einlenken hilft es, so schnell lässt es nach, so viel schneller darf es in die Kurve
 function guide(c, phi0, dt) {
-  const h = c.assist, { track, spec } = c, q = track.at(c.s), v = Math.max(c.v, 4), e = reach(c, q), kn = track.at(c.s + v * 0.10).k, hold = c.drift ? 0.5 * c.drift * (1 - c.glide) : 0;
+  const h = effort(c, dt), lose = LOSE * clamp((1 - c.assist) / 0.4, 0, 1), { track, spec } = c, q = track.at(c.s), v = Math.max(c.v, 4), e = reach(c, q), kn = track.at(c.s + v * 0.10).k, hold = c.drift ? 0.5 * c.drift * (1 - c.glide) : 0;
   const push = Math.min(2.4, v * v * Math.abs(kn) * 0.10) * (c.drift ? 0.25 : 1), into = Math.max(0, c.steer * Math.sign(kn)), side = clamp((c.steer - hold) * (c.drift ? 6 : 5.4), -5.4, 5.4) - Math.sign(kn) * push * (1 - Math.min(1, into * 1.8));
-  const right = Math.max(0, WALL - e.right - 0.3), left = Math.max(0, -e.out - 0.3), quer = clamp(side, -left * 2.4, right * 2.4), want = q.a + clamp(quer / v, -0.34, 0.34);
+  const right = Math.max(0, WALL - e.right - 0.3), left = Math.max(0, -e.out - 0.3), quer = clamp(side, -left * 2.4 - 3 * lose, right * 2.4 + 3 * lose), want = q.a + clamp(quer / v, -0.34, 0.34);
   const own = c.phi - phi0, mine = kn * c.v * dt + (want - phi0) * (1 - Math.exp(-6 * dt)); c.phi = phi0 + own + (mine - own) * h;
   // Rest der eigenen Lenkung darf nicht in die Wand führen
-  const rel = c.phi - q.a, over = rel > 0 ? rel - right * 2.6 / v : -rel - left * 2.6 / v; if (over > 0) c.phi -= Math.sign(rel) * over * Math.min(1, 16 * h * dt);
+  const rel = c.phi - q.a, over = rel > 0 ? rel - (right * 2.6 + 3 * lose) / v : -rel - (left * 2.6 + 3 * lose) / v; if (over > 0) c.phi -= Math.sign(rel) * over * Math.min(1, 16 * h * dt);
 }
 // Höchstes Tempo, mit dem die nächsten Kurven gehen. Gerechnet mit Bremsweg, im Drift geht es deutlich schneller herum
 function limit(c, w) {
@@ -266,7 +273,7 @@ export function step(c, input, dt) {
       const safe = Math.sqrt((spec.slide * spec.line * w) / Math.max(k * 0.64, 1e-4));
       if (c.v > safe) a = Math.min(a, -Math.min(spec.brake, (c.v - safe) * 5));
     }
-    c.slow = 0; if (c.assist && !track.fly && !c.air) { const m = limit(c, w) * (1 + 0.5 * (1 - c.assist)); if (c.v > m) { c.slow = Math.min(1, (c.v - m) / 3); a = Math.min(a, -Math.min((spec.brake ?? 17) * w, (c.v - m) * 9)); } }
+    c.slow = 0; if (c.assist && !track.fly && !c.air) { const m = limit(c, w) * (1 + TEMPO * (1 - c.assist) + 0.5 * (1 - c.care)); if (c.v > m) { c.slow = Math.min(1, (c.v - m) / 3); a = Math.min(a, -Math.min((spec.brake ?? 17) * w, (c.v - m) * 9)); } }
     if (input.brake) a = -(spec.brake ?? 17) * w;
     c.v = Math.max(0, c.v + a * dt);
   }
