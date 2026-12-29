@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import { LIGHT, REAL, PICK } from './realglsl.js';
 const leer = () => { const t = new THREE.DataTexture(new Uint8Array([128, 128, 128, 0]), 1, 1); t.needsUpdate = true; return { value: t }; };
-export const NATUR = Object.fromEntries(['uBaum', 'uBaumN', 'uBlu', 'uStrA', 'uStrN', 'uGraA', 'uGraN', 'uFelA', 'uFelN', 'uMauA', 'uMauN', 'uPalm', 'uSanA', 'uSanN'].map((k) => [k, leer()]));
+export const NATUR = Object.fromEntries(['uBaum', 'uBaumN', 'uBlu', 'uStrA', 'uStrN', 'uGraA', 'uGraN', 'uFelA', 'uFelN', 'uMauA', 'uMauN', 'uPalm', 'uSanA', 'uSanN', 'uFuji'].map((k) => [k, leer()]));
 // Ein gemeinsames Licht für die ganze Welt: Mond, Scheinwerferkegel, Rücklichtschein, Nebel.
 export const U = {
   uCar: { value: new THREE.Vector3() }, uF: { value: new THREE.Vector3(0, 0, -1) }, uR: { value: new THREE.Vector3(1, 0, 0) },
   uBox: { value: new THREE.Vector2(.92, 2) }, // eigenes Auto: halbe Breite und Länge für Schatten und Rücklicht
   uCam: { value: new THREE.Vector3() }, uBrake: { value: 0 }, uFire: { value: 0 }, uOn: { value: 1 }, uWet: { value: 0 }, uT: { value: 0 }, uBlaze: { value: 0 }, uChar: { value: 0 }, // uBlaze: Feuerschein um das Auto, uChar: verkohlt
+  uKlar: { value: 0 }, // klarer Himmel in «Realistic»: 1 am schönen Tag
   uFace: { value: 0 }, // 1 im Fotomodus: Bilder von Bäumen und Schildern drehen sich zur Kamera
   uRetro: { value: 0 }, uGrit: { value: new THREE.DataTexture(new Uint8Array([128, 128, 128, 128]), 1, 1) }, // 2000er-Look: retro.js schaltet um und liefert die Kachel mit den Mustern
   uDay: { value: 0 }, // 0 Nacht, 1 Tag, dazwischen Abend
@@ -136,7 +137,7 @@ export const fenceMat = () => mat(`
  float h=vU.x,s=vU.y,D=distance(vP,uCam),k=floor(s*8.),q=fract(s*8.)-.5,f=smoothstep(34.,9.,D); vec3 c=mix(vec3(.30,.34,.15),vec3(.44,.40,.21),h1(vec2(k,3.)));
  c*=mix(.62,.25+.85*sqrt(max(0.,1.-4.*q*q)),f); float o=fract(h*1.3+h1(vec2(k,9.))); c*=1.-.5*f*smoothstep(.05,.02,abs(o-.5));
  float b=min(min(abs(h-.28),abs(h-.82)),abs(h-1.3)); c=mix(c,vec3(.03,.035,.03),smoothstep(.085,.075,b)); c=mix(c,vec3(.55,.50,.27)*(.8+.3*step(.0,q)),smoothstep(.058,.05,b));
- c*=mix(.3,1.,smoothstep(.0,.03,1.5-h)); if(uRetro>.5){vec4 g=texture2D(uGrit,vec2(s*.5,h*.12));c=mix(vec3(dot(c,vec3(.3,.59,.11))),c,.7)*(.42+.5*g.r+.3*g.a);} gl_FragColor=vec4(fog(lit(c,vP,.5),vP),1.);`, { real: `start();float h=vU.x,s=vU.y,D=dist(),k=floor(s*8.),q=fract(s*8.)-.5,f=smoothstep(34.,9.,D);vec4 g=texture2D(uGrit,vec2(s*.5,h*.12));vec3 c=mix(vec3(.50,.50,.24),vec3(.62,.54,.30),h1(vec2(k,3.)))*(.6+.4*g.r+.25*g.a);float o=fract(h*1.3+h1(vec2(k,9.)));c*=1.-.4*f*smoothstep(.05,.02,abs(o-.5));vec3 X=normalize(cross(vec3(0.,1.,0.),gN));gN=normalize(gN+X*q*1.7*f);gA=mix(1.,smoothstep(.5,.30,abs(q)),f*.7);gR=.45+.2*g.a;gT=.15;gl_FragColor=vec4(haze(pbr(lin(c),vP),vP),1.);` });
+ c*=mix(.3,1.,smoothstep(.0,.03,1.5-h)); if(uRetro>.5){vec4 g=texture2D(uGrit,vec2(s*.5,h*.12));c=mix(vec3(dot(c,vec3(.3,.59,.11))),c,.7)*(.42+.5*g.r+.3*g.a);} gl_FragColor=vec4(fog(lit(c,vP,.5),vP),1.);`, { real: `start();float h=vU.x,s=vU.y,D=dist(),k=floor(s*8.),q=fract(s*8.)-.5,f=smoothstep(34.,9.,D);vec4 g=texture2D(uGrit,vec2(s*.5,h*.12));vec3 c=mix(vec3(.52,.48,.31),vec3(.68,.60,.42),h1(vec2(k,3.)))*(.55+.4*g.r+.3*g.a);float o=fract(h*1.3+h1(vec2(k,9.)));c*=1.-.32*f*smoothstep(.016,.006,abs(o-.5));c*=1.+.16*f*smoothstep(.03,.0,abs(o-.53));float qs=min(abs(h-.28),abs(h-1.25));c=mix(c,vec3(.40,.35,.24)*(.7+.5*g.r),smoothstep(.040,.034,qs)*.9);c*=1.-.35*f*smoothstep(.07,.04,qs)*step(.036,qs);vec3 X=normalize(cross(vec3(0.,1.,0.),gN));gN=normalize(gN+X*q*1.7*f);gA=mix(1.,smoothstep(.5,.30,abs(q)),f*.7);gR=.45+.2*g.a;gT=.15;gl_FragColor=vec4(haze(pbr(lin(c),vP),vP),1.);` });
 // Häuser: helle Farben im Bild leuchten selbst, dunkle bekommen Licht von der Strasse
 // pale: 0 Vorstadt, 1 Stadt, 2 Fassaden aus Fotos (houses.js)
 // Licht unter dem Dach der Tankstelle (li): Ecken mit Blau 0 sind Boden (Rot hell, Grün Licht), ab 1.9 beleuchtete Teile mit vierfacher Farbe
@@ -230,7 +231,7 @@ export function arcade(m, kind) {
     s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform float uRetro,uDay,uWet;uniform sampler2D uGrit;uniform vec3 uCam;varying vec3 vW;\n#ifdef REAL\n#define ARC\nuniform highp sampler2D uEnvA,uEnvB;uniform float uEnvMix;uniform vec3 uSH[9],uSunDir,uSunCol;uniform vec4 uBeam;vec3 envA(vec3 d,float l){vec2 u=vec2(atan(d.x,-d.z)*.1591549+.5,acos(clamp(d.y,-1.,1.))*.3183099);return mix(textureLod(uEnvA,u,l).rgb,textureLod(uEnvB,u,l).rgb,uEnvMix);}\n#endif\nvoid main() {').replace('#include <map_fragment>', `#include <map_fragment>
 #ifdef REAL
       {vec3 V=normalize(uCam-vW),N=normalize(cross(dFdx(vW),dFdy(vW)));if(dot(N,V)<0.)N=-N;vec3 R=reflect(-V,N);float nv=max(dot(N,V),0.),F=.045+.955*pow(1.-nv,5.);vec3 am=uSH[0]+uSH[1]*N.y+uSH[2]*N.z+uSH[3]*N.x,sun=uSunCol*max(dot(N,uSunDir),0.)*.3183,c=diffuseColor.rgb,al=pow(clamp(c,0.,1.),vec3(2.2)),sp=envA(R,.6)*F+uSunCol*F*pow(max(dot(R,uSunDir),0.),900.)*12.;
-      ${k === 1 ? 'diffuseColor.rgb=vec3(.010,.013,.016)*(am+sun)+sp*1.15+envA(R,3.)*.02;' : k === 2 || k === 4 ? `float gl=smoothstep(1.02,1.5,max(c.r,max(c.g,c.b)))+${k === 4 ? 'smoothstep(.30,.62,(c.r-c.g)/max(c.r,.05))*smoothstep(.10,.32,c.r)*(1.15*uBeam.z+.30)' : 'smoothstep(.75,.9,(c.r-c.g)/max(c.r,.05))*(1.4*uBeam.z+.25)'};vec3 e=pow(max(c,0.),vec3(2.2));diffuseColor.rgb=al*(am+sun)*.9+(e+vec3(.10,0.,0.)*step(c.g*2.4,c.r))*gl*2.6+sp*.8;` : 'diffuseColor.rgb=al*(am+sun)+sp*.35;'}}
+      ${k === 1 ? 'diffuseColor.rgb=vec3(.010,.013,.016)*(am+sun)+sp*1.15+envA(R,1.2)*(.06+.80*pow(1.-clamp(dot(N,V),0.,1.),4.));' : k === 2 || k === 4 ? `float gl=smoothstep(1.02,1.5,max(c.r,max(c.g,c.b)))+${k === 4 ? 'smoothstep(.30,.62,(c.r-c.g)/max(c.r,.05))*smoothstep(.10,.32,c.r)*(1.15*uBeam.z+.30)' : 'smoothstep(.75,.9,(c.r-c.g)/max(c.r,.05))*(1.4*uBeam.z+.25)'};vec3 e=pow(max(c,0.),vec3(2.2));diffuseColor.rgb=al*(am+sun)*.9+(e+vec3(.10,0.,0.)*step(c.g*2.4,c.r))*gl*2.6+sp*.8;` : 'diffuseColor.rgb=al*(am+sun)+sp*.35;'}}
 #else
       if(uRetro>.5){vec3 V=normalize(uCam-vW),N=normalize(cross(dFdx(vW),dFdy(vW)));if(dot(N,V)<0.)N=-N;vec3 R=reflect(-V,N);float nv=max(0.,dot(N,V)),l=dot(N,normalize(vec3(-.45,.8,.3))),w=clamp(l*.5+.5,0.,1.);
         float q=texture2D(uGrit,R.xz/(abs(R.y)+.6)*.10+vW.xz*.010).a,e=smoothstep(-.10,.10,R.y+(q-.5)*.18);

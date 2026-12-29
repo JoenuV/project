@@ -4,7 +4,7 @@ import { wildMat, roadMat, wallMat, solidMat, groundMat, spriteMat, cityMat, ric
 import { cityTex, buildCity } from './city.js';
 import { shopTex, buildShop } from './shop.js';
 import { tofuTex, tofu } from './tofu.js';
-import { houseTex } from './houses.js';
+import { houseTex, place } from './houses.js';
 import { turm as turmBild } from './housefile.js';
 import { suburbTex, buildSuburb, buildTank, wegweiser } from './suburb.js';
 import { buildHill } from './hill.js';
@@ -80,7 +80,7 @@ export class World {
     const board = (i, d, h, w, ht, uv, tw, col, B = spr) => { // Bild quer zur Fahrbahn, h über der Strasse
       if (Math.abs(d) > W + 1.4) { const R = T.room(i, d).d; if (R < (T.wide ?? 40) && (Math.abs(d) > R - .5 || 2 * R - Math.abs(d) - w / 2 < W + 1)) return; if (pinned && h < 6 && ht > 1.8 && (B === spr || B === flora) && !crossed) { crossed = true; board(i, d, h, w, ht, uv, tw + 1.57, col, B); crossed = false; } } // kein Baum auf der Strasse gegenüber. Bei Haarnadeln steht jeder Baum über Kreuz, dort sieht man ihn von allen Seiten
       const n = T.node(i), a = n.a + tw, cx = Math.cos(a) * w / 2, cz = Math.sin(a) * w / 2, o = pt(n, d, h); if (uv.length === 2) uv = [uv[0], 0, uv[1], 0, uv[1], 1, uv[0], 1];
-      B.quad([o[0] - cx, o[1], o[2] - cz], [o[0] + cx, o[1], o[2] + cz], [o[0] + cx, o[1] + ht, o[2] + cz], [o[0] - cx, o[1] + ht, o[2] - cz], uv, col); B.b ??= []; while (B.b.length < (B.p.length / 3 - 4) * 2) B.b.push(0); B.b.push(-cx, -cz, cx, cz, cx, cz, -cx, -cz); // side: halbe Breite, damit sich das Bild im Fotomodus zur Kamera drehen kann
+      B.quad([o[0] - cx, o[1], o[2] - cz], [o[0] + cx, o[1], o[2] + cz], [o[0] + cx, o[1] + ht, o[2] + cz], [o[0] - cx, o[1] + ht, o[2] - cz], uv, col); B.b ??= []; while (B.b.length < (B.p.length / 3 - 4) * 2) B.b.push(0); B.b.push(...(B === town ? [0, 0, 0, 0, 0, 0, 0, 0] : [-cx, -cz, cx, cz, cx, cz, -cx, -cz])); /* Schilder stehen fest auf ihren Pfosten */ // side: halbe Breite, damit sich das Bild im Fotomodus zur Kamera drehen kann
     };
     const any = () => i0 + ((r() * SEG) | 0), tint = (a = .8, b = .5) => { const v = a + r() * b; return [v, v, v * (.9 + r() * .2)]; };
     const cell = (c) => (r() < .5 ? [c / 4 + .002, (c + 1) / 4 - .002] : [(c + 1) / 4 - .002, c / 4 + .002]), pic = (n) => cellUv(n, r() < .5);
@@ -178,24 +178,21 @@ export class World {
   // Bambuswald: Halme dicht an der Strasse, das Laub schliesst sich oben zum Tunnel
   bambus({ r, i0, W, gy, board, any, tint, pic, tube, beam, flora, first }) {
     for (let j = 0; j < 68; j++) { const i = any(), g = j % 2 ? -1 : 1, z = 10 + r() * 4, w = z * .45, d = g * (W + .7 + w / 2 + r() * r() * 19), u = pic(r() < .5 ? 'bambus1' : 'bambus2'), m = (u[0] + u[2]) / 2; if (r() < .5) u[0] = u[6] = m; else u[2] = u[4] = m; board(i, d, gy(i, d) - .6, w, z, u, g * -.3 + (r() - .5) * .3, tint(.55, .6), flora); }
-    for (let j = 0; j < 34; j++) { const i = any(), g = j % 2 ? -1 : 1, d = g * (W + .9 + r() * 2.6), v = .75 + r() * .5, R = .06 + r() * .05; tube(i, d, gy(i, d) - .4, 12, R, [.33 * v, .55 * v, .25 * v], R * .7, 5, r() * 1.6); }
+    for (let j = 0; j < 34; j++) { const i = any(), g = j % 2 ? -1 : 1, d = g * (W + .9 + r() * 2.6), v = .75 + r() * .5, R = .06 + r() * .05; tube(i, d, gy(i, d) - .4, 12, R, [.27 * v, .39 * v, .15 * v], R * .7, 5, r() * 1.6); }
     for (let j = 0; j < 15; j++) { const i = any(), d = (r() - .5) * 17, z = 6 + r() * 3; board(i, d, 7.2 + Math.abs(d) * -.12 + r() * 2, z * 1.25, z * .8, pic('laub'), (r() - .5) * .5, tint(.5, .5), flora); }
     for (let j = 0; j < 20; j++) { const i = any(), g = j % 2 ? -1 : 1, d = g * (W + 1.35 + r() * 1.8); board(i, d, gy(i, d) - .1, 2.4, .8 + r() * .5, pic('gras'), g * -.3, tint(.6, .4), flora); }
     if (first) { const i = i0 + 10, w = [.3, .2, .14], X = W + .7; for (const g of [-1, 1]) tube(i, g * X, -.3, 6.3, .26, w, .24, 8); beam(i, -X - 1.2, X + 1.2, 5.2, 5.2, .42, .2, w); beam(i, -X - .8, X + .8, 6, 6, .3, .16, w); }
   }
   // Reisfelder: Wasserflächen mit Pflanzreihen, Strommasten, Bauernhäuser, am Rand ein Waldstreifen
-  reis({ T, r, i0, W, scene, board, any, tint, cell, pic, tube, flora, solid, pt }) {
+  reis({ T, r, i0, W, scene, board, any, tint, cell, pic, tube, flora, solid, haus, pt }) {
     for (const g of [-1, 1]) for (let k = 0; k < 5; k++) for (let i = i0; i < i0 + SEG; i += 2) { if ((i % 15 === 0 && k) || (scene === 'tank' && g < 0 && i > i0 + 1 && i < i0 + 28)) continue; const a = T.node(i), b = T.node(i + 2), d = g * (W + 2.6 + k * 1.15), v = .8 + r() * .35; flora.quad(pt(a, d, -.62), pt(b, d, -.62), pt(b, d, -.05), pt(a, d, -.05), cellUv('reis', r() < .5), [v, v, v]); }
     for (let j = 0; j < 40; j++) { const i = any(), g = j % 2 ? -1 : 1, d = g * (W + 36 + r() * 8), z = 6 + r() * 6; board(i, d, -1.2, z * 1.3, z, cell(r() < .6 ? 2 : r() < .5 ? 0 : 1), 0, tint(.7, .4)); }
     for (let j = 0; j < 14; j++) { const i = any(), g = j % 2 ? -1 : 1; board(i, g * (W + .75 + r() * .5), -.35, 1.6, .5 + r() * .3, pic('gras'), 0, tint(.8, .4), flora); }
     const P = (i) => pt(T.node(i), -W - 1.7, 0); const J = scene === 'tank' ? 30 : 15; for (const i of J > 15 ? [i0] : [i0, i0 + 15]) { tube(i, -W - 1.7, -.7, 7.6, .12, [.36, .33, .36], .09); const n = T.node(i); for (const h of [6.6, 7.2]) solid.quad(pt(n, -W - 2.6, h), pt(n, -W - .8, h), pt(n, -W - .8, h + .1), pt(n, -W - 2.6, h + .1), undefined, [.24, .23, .27]);
       for (const z of [-.8, .8]) for (const h of [6.7, 7.3]) { const A = pt(T.node(i), -W - 1.7 + z, h), B = pt(T.node(i + J), -W - 1.7 + z, h), at = (t) => A.map((v, k) => v + (B[k] - v) * t - (k === 1 ? .6 * 4 * t * (1 - t) : 0)); for (let k = 0; k < 8; k++) { const a = at(k / 8), b = at((k + 1) / 8); solid.quad(a, b, [b[0], b[1] + .025, b[2]], [a[0], a[1] + .025, a[2]], undefined, [.02, .02, .04]); } } }
     if (r() < .75) board(any(), (r() < .5 ? -1 : 1) * (W + 3.6 + r() * 3), -.7, 1.3, 2.6, pic('scheuche'), 0, [1, 1, 1], flora);
-    for (const [g, j, far] of [[-1, 6, 19], [1, 21, 22]]) { if (r() < .3 || (scene === 'tank' && g < 0)) continue; const n = T.node(i0 + j + ((r() * 4) | 0)), c = g * (W + far + r() * 7), Q = (u, d, h) => { const o = pt(n, c + d, h); return [o[0] + Math.sin(n.a) * u, o[1], o[2] - Math.cos(n.a) * u]; }, box = (u0, u1, d0, d1, h0, h1, col) => { const V = [[u0, d0], [u1, d0], [u1, d1], [u0, d1]]; V.forEach((a, k) => { const b = V[(k + 1) % 4]; solid.quad(Q(...a, h0), Q(...b, h0), Q(...b, h1), Q(...a, h1), undefined, col); }); };
-    box(-6.5, 6.5, -4.6, 4.6, -.7, -.1, [.3, .28, .28]); box(-5, 5, -3.2, 3.2, -.1, 2.7, [.56, .5, .42]); // Bauernhaus mit Licht hinter Papierfenstern
-    for (const f of [-3.23, 3.23]) for (const [a, b] of [[-4.2, -1.4], [-.6, 1.6], [2.5, 4.3]]) { solid.quad(Q(a, f, .3), Q(b, f, .3), Q(b, f, 2.1), Q(a, f, 2.1), undefined, [5, 3.7, 1.9]); for (let k = 0; k <= 4; k++) { const u = a + (b - a) * k / 4, z = f * 1.008; solid.quad(Q(u - .05, z, .3), Q(u + .05, z, .3), Q(u + .05, z, 2.1), Q(u - .05, z, 2.1), undefined, [.08, .06, .06]); } solid.quad(Q(a, f * 1.008, 1.15), Q(b, f * 1.008, 1.15), Q(b, f * 1.008, 1.25), Q(a, f * 1.008, 1.25), undefined, [.08, .06, .06]); }
-    for (const u of [-5.02, 5.02]) solid.quad(Q(u, -1.5, .4), Q(u, 1.5, .4), Q(u, 1.5, 2), Q(u, -1.5, 2), undefined, [5, 3.7, 1.9]);
-    const roof = [.2, .23, .33]; for (const f of [-1, 1]) solid.quad(Q(-6, f * 4.4, 2.3), Q(6, f * 4.4, 2.3), Q(4.4, 0, 5.4), Q(-4.4, 0, 5.4), undefined, roof); for (const u of [-1, 1]) solid.quad(Q(u * 6, -4.4, 2.3), Q(u * 6, 4.4, 2.3), Q(u * 4.4, 0, 5.4), Q(u * 4.4, 0, 5.4), undefined, roof.map((v) => v * .8)); box(-4.6, 4.6, -.25, .25, 5.3, 5.7, [.09, .1, .15]); }
+    for (const [g, j, far] of [[-1, 6, 19], [1, 19, 21]]) { if (r() < .3 || (scene === 'tank' && g < 0)) continue; const a = i0 + j + ((r() * 4) | 0), D = W + far + r() * 6, L = [D - 2.5, D + 10.5], A = T.node(a - 1), B = T.node(a + 7), n = ['heim1', 'heim2', 'heim3'][(r() * 3) | 0], v = .9 + r() * .2, E = [.40, .37, .31]; // Bauernhaus auf einem Erdsockel
+      const K = [pt(A, g * L[0], -.02), pt(B, g * L[0], -.02), pt(B, g * L[1], -.02), pt(A, g * L[1], -.02)]; solid.quad(...K, undefined, E); K.forEach((q, k) => { const e = K[(k + 1) % 4]; solid.quad([q[0], q[1] - .75, q[2]], [e[0], e[1] - .75, e[2]], e, q, undefined, [.33, .32, .30]); }); place(haus, T, n, a, a + 6, g, D, 1, [v, v * .99, v * .95]); }
   }
   vorort(o) { buildSuburb({ ...o, n: SEG }); } // Vorstadt
   strand(o) { buildBeach(o); buildKueste({ ...o, ...o.echt }); }

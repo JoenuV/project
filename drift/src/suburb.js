@@ -171,4 +171,4 @@ export function buildTank({ T, i0, n, W, pt, solid, tube, zapf, plant, wall = 0 
   if (plant) { for (const [k, d] of [[3, 9], [28, 7], [4, 14], [27.5, 13], [4, 19], [28, 20], [3, 25], [28, 27]]) plant(i0 + Math.floor(k), -W - d); for (let k = 4; k < 28; k += 2) plant(i0 + k, -35.5 - (k * 7 % 5)); }
 }
 // Wegweiser zur Tankstelle im Abschnitt davor. d: Abstand links von der Mitte
-export function wegweiser({ i0, board, beam, tube, town }, d, h = 0) { const i = i0 + 13; board(i, d, 2.7 + h, 4.4, 1.1, uv(A.way), .12, [1, 1, 1], town); beam(i, d - 2.2, d + 2.2, 2.66 + h, 2.66 + h, 1.18, .03, [.3, .32, .36], .12); for (const e of [-1.2, 1.2]) tube(i, d + e, -1.5, 2.8 + h, .07, [.5, .52, .58], .07, 5, .14); }
+export function wegweiser({ i0, board, beam, tube, town }, d, h = 0) { const i = i0 + 13; board(i, d, 2.7 + h, 4.4, 1.1, uv(A.way), 0, [1, 1, 1], town); beam(i, d - 2.2, d + 2.2, 2.66 + h, 2.66 + h, 1.18, .03, [.3, .32, .36], .12); for (const e of [-1.2, 1.2]) tube(i, d + e, -1.5, 2.8 + h, .07, [.5, .52, .58], .07, 5, .14); }

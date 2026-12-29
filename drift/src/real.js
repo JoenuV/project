@@ -12,7 +12,7 @@ import neon from './hdri/neon.webp';
 
 // HDRI von Poly Haven (CC0). dir: hellste Stelle, sun: ihre Farbe und Stärke, max: hellster Wert im Bild (tools/hdri/env.py). gain: Helligkeit im Spiel, key: Hauptlicht gegenüber dem Himmel
 const SKY = {
-  tag: { src: tag, dir: [.3482, .614, -.7083], sun: [3.22, 2.76, 2.08], max: 53.056, gain: 1.4, key: 2.35 },
+  tag: { src: tag, dreh: 624, dir: [0.5496, 0.614, 0.5665], sun: [3.10, 2.86, 2.44], max: 53.056, gain: 1.4, key: 2.35 },
   grau: { src: grau, dir: [.4058, .3926, -.8254], sun: [.9, .95, 1], max: 5.467, gain: .55, key: .6 },
   abend: { src: abend, dir: [.4334, .1876, -.8815], sun: [5.2, 2.9, 1.5], max: 8.276, gain: .42, key: 1 },
   nacht: { src: nacht, dir: [.2157, .8723, -.4387], sun: [.72, .86, 1.1], max: 19.507, gain: .15, key: 6 },
@@ -22,17 +22,18 @@ const EW = 512, EH = 256, BACKDROP = 480; // Umgebung für Spiegelungen, Radius 
 const lum = (r, g, b) => .2126 * r + .7152 * g + .0722 * b;
 // Ein Himmel ist zweigeteilt gespeichert (tools/hdri/himmel.py): oben die Wolken als Abweichung in Grau, dreifach verstärkt, darunter der Verlauf, achtmal kleiner, Rot, Grün und Blau nebeneinander.
 // Zusammengesetzt wird feiner als mit 8 Bit, sonst sieht man in weichen Verläufen Stufen und Klötzchen. rgb: Bild für die Grafikkarte, klein: 512 breit für Licht und Spiegelung
-function unpack(im) {
+// dreh: um so viele von 2048 Spalten wird der Himmel gedreht. Am Tag steht die Sonne schräg hinter dem Auto, vorne ist der Himmel blau
+function unpack(im, dreh = 0) {
   const W = im.width, H = im.height * .8, w = W >> 3, hh = H >> 3, c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true }); c.width = W; c.height = im.height; x.drawImage(im, 0, 0); const q = x.getImageData(0, 0, W, im.height).data, rgb = new Uint32Array(W * H), n = W >> 2, klein = new Float32Array(n * (H >> 2) * 4), v = [0, 0, 0], K = [.06, .25, .38, .25, .06], D = new Float32Array(W * H), Z = new Float32Array(W * H);
   for (let y = 0; y < H; y++) for (let i = 0; i < W; i++) { const o = y * W; let s = 0; for (let e = -2; e < 3; e++) s += q[(o + (i + e + W) % W) * 4 + 1] * K[e + 2]; Z[o + i] = s; } for (let y = 0; y < H; y++) for (let i = 0; i < W; i++) { let s = 0; for (let e = -2; e < 3; e++) s += Z[Math.min(H - 1, Math.max(0, y + e)) * W + i] * K[e + 2]; D[y * W + i] = (s / 255 - .5) / 3; }
   const B = new Float32Array(w * hh * 3); for (let k = 0; k < 3; k++) for (let j = 0; j < hh; j++) for (let i = 0; i < w; i++) { const o = (((H + j * 2) * W + (k * w + i) * 2) * 4) + 1; B[(j * w + i) * 3 + k] = (q[o] + q[o + 4] + q[o + W * 4] + q[o + W * 4 + 4]) / 1020; }
   for (let y = 0; y < H; y++) { const g = Math.min(hh - 1.001, Math.max(0, (y - 4) / 8)), j = g | 0, f = g - j; for (let i = 0; i < W; i++) { const u = (i - 4) / 8 + w, a = Math.floor(u), e = u - a, l = (j * w + a % w) * 3, r = (j * w + (a + 1) % w) * 3, m = w * 3; let top = 1e-4; for (let k = 0; k < 3; k++) { v[k] = (B[l + k] * (1 - e) + B[r + k] * e) * (1 - f) + (B[l + m + k] * (1 - e) + B[r + m + k] * e) * f; if (v[k] > top) top = v[k]; }
-    const s = Math.max(0, 1 + D[y * W + i] / top), o = ((y >> 2) * n + (i >> 2)) * 4, z = Math.random() - .5; let hi = 0; for (let k = 0; k < 3; k++) { v[k] = Math.min(1, v[k] * s); klein[o + k] += v[k] * 255 / 16; if (v[k] > hi) hi = v[k]; }
-    const p = hi < 2 ** -15 ? 0 : Math.min(16, Math.max(0, Math.floor(Math.log2(hi)) + 16)), t = 2 ** (24 - p); let b = p << 27; for (let k = 0; k < 3; k++) b |= Math.min(511, Math.max(0, Math.round(v[k] * t + z))) << (9 * k); rgb[y * W + i] = b >>> 0; } } // RGB9E5
+    const s = Math.max(0, 1 + D[y * W + i] / top), I = (i + dreh) % W, o = ((y >> 2) * n + (I >> 2)) * 4, z = Math.random() - .5; let hi = 0; for (let k = 0; k < 3; k++) { v[k] = Math.min(1, v[k] * s); klein[o + k] += v[k] * 255 / 16; if (v[k] > hi) hi = v[k]; }
+    const p = hi < 2 ** -15 ? 0 : Math.min(16, Math.max(0, Math.floor(Math.log2(hi)) + 16)), t = 2 ** (24 - p); let b = p << 27; for (let k = 0; k < 3; k++) b |= Math.min(511, Math.max(0, Math.round(v[k] * t + z))) << (9 * k); rgb[y * W + I] = b >>> 0; } } // RGB9E5
   return { W, H, rgb, klein };
 }
 function load(name, done) {
-  const S = SKY[name], bild = new Image(); bild.onload = () => { const full = name === 'neon', P = full ? null : unpack(bild), im = bild;
+  const S = SKY[name], bild = new Image(); bild.onload = () => { const full = name === 'neon', P = full ? null : unpack(bild, S.dreh), im = bild;
     const c = document.createElement('canvas'), x = full && c.getContext('2d', { willReadFrequently: true }), rows = full ? EH : Math.round(EH * 576 / 1024); if (full) { c.width = EW; c.height = rows; x.drawImage(im, 0, 0, EW, rows); }
     const q = full ? x.getImageData(0, 0, EW, rows).data : Uint8Array.from(P.klein, (v) => v + .5), k = Math.log2(1 + S.max * 4), dec = Float32Array.from({ length: 256 }, (_, i) => (2 ** (i / 255 * k) - 1) / 4 * S.gain), D = new Uint16Array(EW * EH * 4), sh = Array.from({ length: 9 }, () => [0, 0, 0]), sum = [0, 0, 0], h = THREE.DataUtils.toHalfFloat;
     for (let y = 0; y < EH / 2; y++) for (let i = 0; i < EW; i++) for (let k = 0; k < 3; k++) sum[k] += dec[q[(y * EW + i) * 4 + k]] / (EW * EH / 2);
@@ -88,14 +89,17 @@ export class Real {
       void main(){vec3 c;float z=texture2D(tZ,u).r;vec2 v=vec2(0.);if(uBlur>.001){vec3 P=rel(u,z),Q=P+uMove;for(int i=0;i<6;i++){if(uSize[i].x<=0.)continue;vec3 b=(uObj[i]*vec4(P,1.)).xyz;if(b.y>.085&&all(lessThan(abs(b-vec3(0.,.75,0.)),uSize[i]))){Q=(uObjP[i]*vec4(P,1.)).xyz;break;}}vec4 h=uPrev*vec4(Q,1.);if(h.w>0.){v=(u-(h.xy/h.w*.5+.5))*uBlur;float l=length(v*vec2(uAsp,1.));v*=min(1.,.030/max(l,1e-5));}}
         if(dot(v,v)>1.5e-6){float j=h1(gl_FragCoord.xy+fract(uT)*91.)-.5,w=0.,D=length(rel(u,z));c=vec3(0.);for(int i=0;i<13;i++){vec2 q=clamp(u+v*((float(i)+j*.7)/12.-.5),vec2(.001),vec2(.999));float dz=length(at(q)),k=i==6?1.:step(D*.72,dz)+.02;c+=min(texture2D(t,q).rgb,vec3(20.))*k;w+=k;}c/=w;}else c=texture2D(t,u).rgb;
         c+=(texture2D(tB,u).rgb*.10+texture2D(tB2,u).rgb*.16)*uTone.w;vec2 e=(u-.5)*vec2(min(uAsp,1.3),min(1./uAsp,1.3));c*=1.-.32*smoothstep(.12,.70,dot(e,e)*1.6);
-        c=film(c);c=pow(c,vec3(1./2.2));c=mix(c,c*c*(3.-2.*c),uTone.y*mix(.26,.42,uTone.z));float l=dot(c,vec3(.3,.59,.11));c+=mix(mix(vec3(-.010,.002,.022),vec3(-.004,.004,.016),uTone.z),vec3(.016,.006,-.018),smoothstep(.15,.75,l))*(1.-l*.5);c=mix(vec3(l),c,mix(1.05,1.10,uTone.z));c*=mix(vec3(1.),vec3(1.012,1.,.962),uTone.z*uTone.y);
+        c=film(c);c=pow(c,vec3(1./2.2));c=mix(c,c*c*(3.-2.*c),uTone.y*mix(.26,.42,uTone.z));float l=dot(c,vec3(.3,.59,.11));c+=mix(mix(vec3(-.010,.002,.022),vec3(-.004,.004,.016),uTone.z),vec3(.016,.006,-.018),smoothstep(.15,.75,l))*(1.-l*.5);c=mix(vec3(l),c,mix(1.05,1.10,uTone.z));c*=mix(vec3(1.),vec3(.998,1.,1.004),uTone.z*uTone.y);
         float n=h1(gl_FragCoord.xy+fract(uT*7.13)*173.)-.5;c+=n*.030*(1.-.6*l)+(h1(gl_FragCoord.yx+31.)-.5)/255.;gl_FragColor=vec4(clamp(c,0.,1.),1.);}`);
-    this.sky = new THREE.Mesh(new THREE.SphereGeometry(BACKDROP, 48, 24), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, depthTest: false, uniforms: { a: { value: null }, b: { value: null }, ka: { value: new V() }, kb: { value: new V() }, m: { value: 0 }, uGrit: U.uGrit, uSunDir: U.uSunDir, uSunCol: U.uSunCol, uEnvA: U.uEnvA, uEnvB: U.uEnvB, uEnvMix: U.uEnvMix, uAir: U.uAir, uT: U.uT, night: { value: 0 }, far: { value: 1 } },
+    this.sky = new THREE.Mesh(new THREE.SphereGeometry(BACKDROP, 48, 24), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, depthTest: false, uniforms: { a: { value: null }, b: { value: null }, ka: { value: new V() }, kb: { value: new V() }, m: { value: 0 }, uGrit: U.uGrit, uSunDir: U.uSunDir, uSunCol: U.uSunCol, uEnvA: U.uEnvA, uEnvB: U.uEnvB, uEnvMix: U.uEnvMix, uAir: U.uAir, uT: U.uT, uKlar: U.uKlar, uFuji: NATUR.uFuji, night: { value: 0 }, far: { value: 1 } },
       vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*vec4(mat3(modelViewMatrix)*position,1.);}',
-      fragmentShader: `precision highp float;varying vec3 d;uniform sampler2D a,b,uGrit;uniform highp sampler2D uEnvA,uEnvB;uniform vec3 ka,kb,uSunDir,uSunCol;uniform float m,uEnvMix,uAir,night,far,uT;float h1(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
+      fragmentShader: `precision highp float;varying vec3 d;uniform sampler2D a,b,uGrit;uniform highp sampler2D uEnvA,uEnvB;uniform vec3 ka,kb,uSunDir,uSunCol;uniform sampler2D uFuji;uniform float uKlar,m,uEnvMix,uAir,night,far,uT;float h1(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
+        vec3 klar(vec3 n,vec3 s){float y=max(n.y,0.),g=max(dot(n,s),0.);return mix(vec3(.56,.76,1.02),vec3(.09,.25,.72),pow(y,.40))*1.12+vec3(1.,.92,.78)*(pow(g,14.)*.30+pow(g,90.)*.55);}
         vec3 pick(sampler2D t,vec3 k,vec2 u){return (exp2(texture2D(t,vec2(u.x,min(u.y/k.y,.997))).rgb*k.x)-1.)*.25*k.z;}
         void main(){vec3 n=normalize(d);vec2 u=vec2(atan(n.x,-n.z)*.1591549+.5,acos(clamp(n.y,-1.,1.))*.3183099);vec3 c=pick(a,ka,u);if(m>.003)c=mix(c,pick(b,kb,u),m);vec2 q=vec2(u.x,min(u.y,.485));vec3 f=mix(textureLod(uEnvA,q,5.).rgb,textureLod(uEnvB,q,5.).rgb,m)*uAir;
-          float s=max(dot(n,uSunDir),0.);c+=uSunCol*(smoothstep(.99985,.99996,s)*12.+pow(s,900.)*.10);float y=n.y,tagd=1.-night;float hl=dot(c,vec3(.25,.6,.15));c=mix(c,mix(vec3(hl),c,1.05)*mix(vec3(1.75,2.0,2.25),vec3(.76,.82,.90),smoothstep(.15,1.9,hl)),tagd);c=mix(c,f,smoothstep(.22,-.02,y)*mix(.0,.40,tagd));c=mix(c,f,smoothstep(.07,-.01,y)*.8);
+          float s=max(dot(n,uSunDir),0.);c+=uSunCol*(smoothstep(.99985,.99996,s)*12.+pow(s,900.)*.10);float y=n.y,tagd=1.-night;float hl=dot(c,vec3(.25,.6,.15));c=mix(c,mix(vec3(hl),c,1.05)*mix(vec3(1.5,1.9,2.4),vec3(.70,.77,.86),smoothstep(.15,1.9,hl)),tagd);c=mix(c,klar(n,uSunDir),uKlar*.60);c=mix(c,f,smoothstep(.22,-.02,y)*mix(.0,.40,tagd));c=mix(c,f,smoothstep(.07,-.01,y)*.8);
+          if(y<.2&&far>.5){float q=(u.x-.425)*6.2832; // der Fuji (natur/fuji.webp, tools/natur/fuji.py): R Licht, G Schnee
+            if(abs(q)<.62&&y>-.01){vec4 F=texture2D(uFuji,vec2(.5+q*sign(uSunDir.x+.001)*-.806,clamp(y/.178,.004,.996)),-.5);vec3 fu=mix(vec3(.12,.16,.23),vec3(.86,.90,.97),F.g)*(uSunCol*(.02+.20*F.r)+f*.45);float dn=.16+.26*(1.-tagd)+.62*smoothstep(.085,.0,y);c=mix(c,mix(fu,f*1.02,clamp(dn,0.,1.)),F.a);}}
           if(y<.16&&far>.5)for(int i=0;i<3;i++){float k=float(i),h=(.085-.024*k)*(.30+texture2D(uGrit,vec2(u.x*(2.+k*2.),.13+k*.3)).a+texture2D(uGrit,vec2(u.x*(17.+k*9.),.7+k*.1)).a*.10)-.012*k,w=texture2D(uGrit,vec2(u.x*(34.+k*20.),y*(5.+k*2.))).b;vec3 g=mix(vec3(.030,.045,.022)*(.6+w)*(uSunCol*.25+f*1.3),f*mix(vec3(1.),vec3(1.38,1.45,1.55),tagd),mix(.80-.17*k,.90-.13*k,tagd));
             if(night>.01&&i==2){vec2 l=vec2(u.x*900.,y*640.),id=floor(l),o=fract(l)-.5;float r=h1(id),cl=smoothstep(.50,.72,texture2D(uGrit,vec2(u.x*5.,.41)).a);g+=mix(vec3(1.,.55,.22),vec3(.75,.88,1.),step(.72,h1(id+9.)))*step(.80,r)*cl*smoothstep(.42,.05,length(o))*(.7+.3*sin(uT*(1.+r*3.)+r*40.))*night*1.1*smoothstep(-.06,-.02,y);}
             c=mix(c,g,smoothstep(h+.0022,h-.0022,y));}
@@ -109,8 +113,8 @@ export class Real {
   // Welcher Himmel gerade gilt: day 0..1, wet 0..1, city 0..1. Zwei HDRI werden ineinander geblendet
   weather(day, wet, city) {
     let A, B, m; if (day <= 0) [A, B, m] = ['nacht', 'neon', city]; else if (day >= 1) [A, B, m] = ['tag', 'grau', wet]; else if (day < .5) [A, B, m] = [city > .5 ? 'neon' : 'nacht', 'abend', day * 2]; else [A, B, m] = ['abend', wet > .5 ? 'grau' : 'tag', day * 2 - 1];
-    const a = SKY[A], b = SKY[B], mix = (x, y) => x + (y - x) * m, S = this.sky.material.uniforms; U.uEnvA.value = a.env; U.uEnvB.value = b.env; U.uEnvMix.value = m; a.sh.forEach((v, i) => U.uSH.value[i].copy(v).lerp(b.sh[i], m));
-    U.uSunDir.value.set(...a.dir.map((v, i) => mix(v, b.dir[i]))).normalize(); U.uSunCol.value.set(...a.sun.map((v, i) => mix(v * a.gain * a.key, b.sun[i] * b.gain * b.key)));
+    const a = SKY[A], b = SKY[B], mix = (x, y) => x + (y - x) * m, S = this.sky.material.uniforms; U.uEnvA.value = a.env; U.uEnvB.value = b.env; U.uEnvMix.value = m; const auf = 1 + .35 * Math.max(0, day * 2 - 1) * (1 - wet); a.sh.forEach((v, i) => U.uSH.value[i].copy(v).lerp(b.sh[i], m).multiplyScalar(auf)); // am klaren Tag sind Schatten heller
+    U.uSunDir.value.set(...a.dir.map((v, i) => mix(v, b.dir[i]))).normalize(); U.uKlar.value = Math.max(0, day * 2 - 1) * (1 - wet); U.uSunCol.value.set(...a.sun.map((v, i) => mix(v * a.gain * a.key, b.sun[i] * b.gain * b.key)));
     const sk = A === 'nacht' && B === 'neon' ? 0 : m; S.a.value = (A === 'neon' ? SKY.nacht : a).back; S.b.value = b.back; S.m.value = sk; const na = A === 'neon' ? SKY.nacht : a; S.ka.value.set(na.k, na.top, na.gain); S.kb.value.set(b.k, b.top, b.gain); S.night.value = Math.max(0, 1 - day * 2); this.day = day; this.wet = wet;
   }
   // o: {dt, still, day, wet, city, boxes: [{id, m (Matrix), size}], hide: [], look}
@@ -129,7 +133,7 @@ export class Real {
     const only4 = this.mComp.uniforms.uOnly.value; only4.set(+on('ao'), +(on('spiegel') && o.mirror), +on('luft'), 0);
     if (only4.x) { this.mAo.uniforms.uScale.value = cam.projectionMatrix.elements[5] * .5; this.pass(this.mAo, this.ao, 2); const B = this.mBlur.uniforms; B.t.value = this.ao.texture; B.d.value.set(2 / this.w, 0); this.pass(this.mBlur, this.ao2, 2); B.t.value = this.ao2.texture; B.d.value.set(0, 2 / this.h); this.pass(this.mBlur, this.ao, 2); }
     if (only4.y) this.pass(this.mSsr, this.ssr, 2);
-    if (only4.z) { const f = this.mVol.uniforms.uFog2.value; f.set((.0027 * o.day + .016 * (1 - o.day)) * (1 + 1.6 * o.wet), .050 * (1 + 1.6 * o.wet) * (.25 + .75 * Math.min(1, Math.max(0, (night - .3) / .4))), 0, 0); this.pass(this.mVol, this.vol, 4); this.soft(this.vol, this.vol2, 4); }
+    if (only4.z) { const f = this.mVol.uniforms.uFog2.value; f.set((.0013 * o.day + .016 * (1 - o.day)) * (1 + 1.6 * o.wet), .050 * (1 + 1.6 * o.wet) * (.25 + .75 * Math.min(1, Math.max(0, (night - .3) / .4))), 0, 0); this.pass(this.mVol, this.vol, 4); this.soft(this.vol, this.vol2, 4); }
     this.pass(this.mComp, this.comp, 2);
     if (on('leuchten')) { this.pass(this.mPick, this.g1, 1.5); this.soft(this.g1, this.g2, 4); this.mSoft.uniforms.t.value = this.g1.texture; this.mSoft.uniforms.d.value.set(0, 0); this.pass(this.mSoft, this.g3, 4); this.soft(this.g3, this.g4, 12); this.soft(this.g3, this.g4, 12); }
     // 6. Unschärfe: eine Filmkamera belichtet das halbe Bild (1/48 s). Autos bewegen sich mit ihrer eigenen Bewegung

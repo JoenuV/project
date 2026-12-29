@@ -2,7 +2,7 @@ import { STEP } from './track.js';
 import { rng } from './rng.js';
 import { bay, BAY } from './biome.js';
 import { A, uv, kit, apron, belag, PATH } from './suburb.js';
-import { put } from './houses.js';
+import { put, place } from './houses.js';
 
 // Abwechslung am Berg: Weiler, Hof mit Absperrtonnen, Rastplatz, Steinschlag-Galerie und Schrein, dazu Strommasten und Werbetafeln.
 // Welcher Abschnitt was bekommt, sagt Track.scene(k); das passende Gelände steht in HILL (src/biome.js)
@@ -16,6 +16,8 @@ export function buildHill(o, S) {
   const yard = (i, j, g, d0, d1, col = [.17, .18, .2]) => { for (let k = i; k < j; k++) { const a = T.node(k), b = T.node(k + 1); solid.quad(pt(a, g * d0, .03), pt(a, g * d1, .03), pt(b, g * d1, .03), pt(b, g * d0, .03), undefined, k % 2 ? col : col.map((c) => c * 1.08)); } };
   const home = (i, j, g, D, dep, k, front) => { const P = level(i, j, .2), v = .82 + r() * .3, d = g * (W + D), b = d + g * dep; house(P, g, d, dep, .06, .94, k, !!front || r() < .25, [v, v * .97, v * .95], front); // Haus steht waagrecht auf einem Sockel
     for (const [q, w] of [[d - g * .12, false], [b + g * .12, true]]) face(P, g, .04, .96, q, w && g < 0 ? -7 : -1.6, .02, uv(A.block), g3(.8), w); for (const t of [.04, .96]) town.quad(P(t, d, -1.6), P(t, b, g < 0 ? -7 : -1.6), P(t, b, .02), P(t, d, .02), uv(A.block), g3(.65)); };
+  // Haus aus einer 3D-Datei auf einem Sockel, gerade am Hang
+  const heim = (i, j, g, D, n) => { const P = level(i, j, .1), d = g * (W + D - .3), b = d + g * 9; for (const [q, w] of [[d, false], [b, true]]) face(P, g, .04, .96, q, w && g < 0 ? -8 : -1.6, .04, uv(A.block), g3(.8), w); for (const t of [.04, .96]) town.quad(P(t, d, -1.6), P(t, b, g < 0 ? -8 : -1.6), P(t, b, .04), P(t, d, .04), uv(A.block), g3(.65)); const v = .9 + r() * .2; place(haus, T, n, i, j, g, W + D, 1, [v, v * (.97 + r() * .05), v * (.93 + r() * .1)]); }, HEIM = ['heim1', 'heim2', 'heim3'];
   // Strommasten auf der Talseite, die Leitung läuft über den ganzen Berg
   const next = T.biome(S0 + n * STEP) === 'berg'; const px = (i) => -W - 1.8 - (S === 'rast' && i === i0 + 15 ? BAY + .2 : 0); const frei = S === 'tank' || S === 'ziel'; for (const i of frei ? [i0] : [i0, i0 + 15]) { const J = frei ? 30 : 15, X = px(i), Y = px(i + J); /* vor der Tankstelle kein Mast, die Kabel gehen darüber */ tube(i, X, -2.2, 8.6, .15, [.34, .34, .37], .1, 7); beam(i, X - 1, X + 1, 7.9, 7.9, .11, .06, [.26, .27, .32]); beam(i, X - .7, X + .7, 7.1, 7.1, .1, .06, [.26, .27, .32]); if (i === i0) tube(i, X + .45, 6.3, 7.2, .25, [.5, .53, .58], .25, 8);
     if ((i === i0 && J < 30) || next) for (const [d, h, s] of [[-.9, 8.05, .6], [0, 8.1, .6], [.9, 8.05, .6], [.6, 7.25, .7], [.1, 6.3, .8]]) wire(pt(T.node(i), X + d, h), pt(T.node(i + J), Y + d, h), J < 30 ? s : s * 2, J < 30 ? 7 : 12); }
@@ -28,11 +30,11 @@ export function buildHill(o, S) {
         for (const d of [-1.8, -.3]) tube(i, -W - d - 2.1, -.5, 1.05, .04, [.4, .42, .48], .04, 4); }
       else if (gy(i, W) > 2.5 && gy(i + 1, W) > 2.5 && S !== 'galerie') { const a = T.node(i), b = T.node(i + 1), d = (h) => W + .25 * h / 2.6 - .03; town.quad(pt(a, d(1.05), 1.05), pt(b, d(1.05), 1.05), pt(b, d(2.05), 2.05), pt(a, d(2.05), 2.05), u, [.85, .85, .87]); } } }
   if (S === 'dorf') { // Weiler am Hang: Häuser mit Mauer und Automat
-    let i = i0 + 5; for (let h = 0; h < 3; h++) { const w = h === 1 ? 7 : 6, wood = r() < .35; home(i, i + w, 1, 4.2 + r() * .8, 6.6, (r() * 8) | 0, wood ? A.wood((r() * 2) | 0) : 0); const P = lot(i, i + w), hedge = r() < .4; if (!wood) { wall(P, 1, .03, .3, i, i + w, hedge, 1.1, g3(1)); wall(P, 1, .55, .97, i, i + w, hedge, 1.1, g3(1)); } else yard(i, i + w, 1, W + .8, W + 5); if (h === 1 || r() < .4) crate(i + 1, W + 1.25, .95, .62, 1.9, uv(A.vend((r() * 3) | 0)), [.4, .42, .48]); i += w; }
+    let i = i0 + 5; for (let h = 0; h < 3; h++) { const w = h === 1 ? 7 : 6, wood = r() < .35; heim(i, i + w, 1, 4.2 + r() * .8, HEIM[(h + (i0 / 30)) % 3]); const P = lot(i, i + w), hedge = r() < .4; if (!wood) { wall(P, 1, .03, .3, i, i + w, hedge, 1.1, g3(1)); wall(P, 1, .55, .97, i, i + w, hedge, 1.1, g3(1)); } else yard(i, i + w, 1, W + .8, W + 5); if (h === 1 || r() < .4) crate(i + 1, W + 1.25, .95, .62, 1.9, uv(A.vend((r() * 3) | 0)), [.4, .42, .48]); i += w; }
     for (const k of [5, 15, 25]) lamp(i0 + k, 1);
   }
   if (S === 'hof') { // Haus auf der Talseite, davor rot-weisse Tonnen statt der Leitplanke
-    yard(i0 + 4, i0 + 27, -1, W + .9, W + 8.6); const a = i0 + 6 + ((r() * 2) | 0); home(a, a + 6, -1, 3.4 + r() * .8, 5.2, (r() * 8) | 0); if (r() < .7) home(a + 10, a + 16, -1, 3.2 + r(), 5, (r() * 8) | 0, r() < .5 ? A.wood(1) : 0);
+    yard(i0 + 4, i0 + 27, -1, W + .9, W + 8.6); const a = i0 + 6 + ((r() * 2) | 0); heim(a, a + 6, -1, 3.4 + r() * .8, HEIM[(i0 / 30) % 3]); if (r() < .7) heim(a + 10, a + 16, -1, 3.2 + r(), HEIM[(i0 / 30 + 1) % 3]);
     for (let q = 0; q < 48; q++) { const i = i0 + 3 + (q >> 1), c = [[.86, .24, .09], [.8, .8, .78]]; for (let b = 0; b < 5; b++) tube(i, -W - .44, b * .2 - .02, b * .2 + .19, .43, c[b % 2], .4, 8, q % 2 ? 1 : 0); const p = T.node(i), m = q % 2 ? 1 : 0, C = pt(p, -W - .44, .97), P = (t) => [C[0] + Math.cos(t) * .4 + Math.sin(p.a) * m, C[1], C[2] + Math.sin(t) * .4 - Math.cos(p.a) * m]; for (let k = 0; k < 4; k++) solid.quad(C, P(k * 1.571), P(k * 1.571 + .785), P(k * 1.571 + 1.571), undefined, [.55, .16, .07]); }
     for (const k of [5, 15, 25]) lamp(i0 + k, -1);
   }

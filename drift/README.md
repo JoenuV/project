@@ -47,6 +47,8 @@ Tag (`src/day.js`, `uDay` in `src/shader.js`): `Track.sun(s)` sagt, wie hoch die
 
 Strand (`src/beach.js`) im Stil Frutiger Aero: türkises Meer, Palmen, Sonnenschirme, Segelboote, Delfine, Riesenrad, Regenbogen, Glashäuser, glänzende Hügel und Seifenblasen (`Bubbles`). Dort regnet es nie (`dryBeach` in `src/weather.js`).
 
+Einstellungen (`KACHELN` und `options` in `src/main.js`): Kacheln, ein Tipp schaltet zum nächsten Wert. Fahrhilfe unter «Settings / Help» (`HELP`, `guide` und `limit` in `src/physics.js`): Full, Light oder Off.
+
 Pixel Art ist der Standard, der normale Look ist unter «Settings / Look» (`bild`).
 
 Am Berg (`src/hill.js`) kann jeder 60-m-Abschnitt eine Szene haben: Weiler, Hof mit rot-weissen Tonnen, Rastplatz mit Teehaus, Steinschlag-Galerie oder Schrein (`hill`, `HILL` in `src/biome.js`). Dazu kommen Strommasten und in manchen Kurven erfundene Werbetafeln. Die Häuser kommen aus demselben Bausatz wie in der Vorstadt (`kit` in `src/suburb.js`).
