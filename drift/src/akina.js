@@ -59,15 +59,19 @@ export class Akina extends Track {
     if (q.u) { for (const e of ['r1', 'r2', 'l1', 'l2']) p[e] += (q[e] - p[e]) * q.u; p.w += (Math.min(p.w, .1 + (p.w - .1) * q.w) - p.w) * q.u; p.r1 = Math.max(p.r1, q.w > .5 ? p.w : -9); } return p;
   }
   // Der Berg unter allem: das echte Gelände, aber nirgends höher als Strasse und Böschung. So steht hinter jeder Lücke Hang statt Himmel. Von jeder Strasse aus steigt er höchstens mit .85 an
-  under(x, z) {
+  under(x, z) { return this.lage(x, z)[0]; }
+  // Oberfläche der fernen Hänge: abseits der Strassen liegt sie so hoch wie die Baumkronen, das gibt ein geschlossenes Blätterdach
+  dach(x, z) { const [h, d] = this.lage(x, z); return h + sanft((d - 30) / 14) * (7.5 + 1.6 * Math.sin(x * .11 + z * .07) + 1.2 * Math.sin(z * .17 - x * .05)); }
+  boden(i, d) { const n = this.node(i); return this.dach(n.x + Math.cos(n.a) * d, n.z + Math.sin(n.a) * d) - n.y; } // gegenüber der Fahrbahn
+  lage(x, z) {
     let h = 1e9, d = 1e9; const B = 128, X = Math.floor(x / B), Z = Math.floor(z / B); if (this.kachel?.p !== this.path) { this.kachel = { p: this.path, m: new Map() }; for (const q of this.path) { const k = Math.floor(q.x / B) * 4096 + Math.floor(q.z / B); this.kachel.m.has(k) ? this.kachel.m.get(k).push(q) : this.kachel.m.set(k, [q]); } } // weiter weg als eine Kachel begrenzt keine Strasse mehr
     for (let u = -1; u <= 1; u++) for (let v = -1; v <= 1; v++) for (const q of this.kachel.m.get((X + u) * 4096 + Z + v) ?? []) { const l = Math.hypot(q.x - x, q.z - z); if (l < d) d = l; const y = q.y + .85 * Math.max(0, l - 10); if (y < h) h = y; }
-    return Math.min(h - 2 - Math.min(d, 30) * .8, relief(x, z) - 2.5);
+    return [Math.min(h - 2 - Math.min(d, 30) * .8, relief(x, z) - 2.5), d];
   }
   // Nahe der Strasse fein, weiter weg ein grobes Gitter knapp darunter. So bleibt es auch auf 9 km leicht
   hill(quad, G = 16) {
     const X = this.path.map((q) => q.x), Z = this.path.map((q) => q.z), nah = new Set(); for (const q of this.path) { const a = Math.floor(q.x / G), b = Math.floor(q.z / G); for (let u = -7; u <= 7; u++) for (let v = -7; v <= 7; v++) nah.add((a + u) * 65536 + b + v + 32768); }
-    const M = new Map(), P = (g, i, j, t) => { const k = g * 1e9 + (i + 5000) * 10000 + j + 5000; let p = M.get(k); if (!p) M.set(k, p = [i * g, this.under(i * g, j * g) - t, j * g]); return p; }, feld = (g, i, j, t) => quad(P(g, i, j, t), P(g, i + 1, j, t), P(g, i + 1, j + 1, t), P(g, i, j + 1, t));
+    const M = new Map(), P = (g, i, j, t) => { const k = g * 1e9 + (i + 5000) * 10000 + j + 5000; let p = M.get(k); if (!p) M.set(k, p = [i * g, this.dach(i * g, j * g) - t, j * g]); return p; }, feld = (g, i, j, t) => quad(P(g, i, j, t), P(g, i + 1, j, t), P(g, i + 1, j + 1, t), P(g, i, j + 1, t));
     for (const k of nah) { const i = Math.floor(k / 65536); feld(G, i, k - i * 65536 - 32768, 0); }
     const C = G * 4, R = 420; for (let i = Math.floor((Math.min(...X) - R) / C); i * C < Math.max(...X) + R; i++) for (let j = Math.floor((Math.min(...Z) - R) / C); j * C < Math.max(...Z) + R; j++) { let innen = true; for (let u = 0; innen && u < 4; u++) for (let v = 0; v < 4; v++) if (!nah.has((i * 4 + u) * 65536 + j * 4 + v + 32768)) { innen = false; break; } if (!innen) feld(C, i, j, 3); }
   }

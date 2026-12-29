@@ -165,9 +165,15 @@ export const groundMat = () => mat(`
  float n=vn(vP.xz*1.7),m=vn(vP.xz*.4); vec3 c=mix(vec3(.02,.05,.055),vec3(.05,.105,.085),m)*vC; c*=mix(1.,.4,step(.6,n));
  if(uRetro>.5){vec3 N=normalize(vN);if(N.y<0.)N=-N;vec4 g=texture2D(uGrit,vP.xz*.36),g2=texture2D(uGrit,vP.xz*.055),r=texture2D(uGrit,vec2(vP.x+vP.z,vP.y*1.5)*.085),q=texture2D(uGrit,vec2(vP.x-vP.z,vP.y*1.3)*.31+.2); // Wiese, an steilen Stellen Fels
   vec3 e=mix(vec3(.21,.245,.085),vec3(.34,.315,.15),smoothstep(.3,.75,g2.a+(g.a-.5)*.5))*(.42+.62*g.r+.5*g.b), f=mix(vec3(.30,.295,.28),vec3(.42,.40,.36),g2.a)*(.22+1.05*r.b+.45*q.b); f=mix(f,vec3(.17,.20,.08),.7*smoothstep(.55,.75,g2.a+N.y*.25)); e=mix(f,e,smoothstep(.66,.84,N.y+(g.a-.5)*.25));
-  vec3 a=lit(e*vec3(.24,.30,.42)*vC,vP,.5); gl_FragColor=vec4(fog(uDay<.002?a:mix(a,sunlit(e*mix(vec3(1.),vC,.25)*1.45*(1.-.18*uWet),vP),uDay),vP),1.);return;}
- vec3 o=lit(c,vP,n); if(uDay>.002){vec3 g=mix(vec3(.30,.56,.15),vec3(.54,.78,.24),m);o=mix(o,sunlit(g*mix(1.,.84,step(.6,n))*(1.-.18*uWet),vP),uDay);}
+  vec3 a=lit(e*vec3(.24,.30,.42)*vC,vP,.5); gl_FragColor=vec4(fog(uDay<.002?a:mix(a,sunlit(e*mix(vec3(1.),vC,vC.r<.5?.8:.25)*1.45*(1.-.18*uWet),vP),uDay),vP),1.);return;}
+ vec3 o=lit(c,vP,n); if(uDay>.002){vec3 g=mix(vec3(.30,.56,.15),vec3(.54,.78,.24),m)*(vC.r<.5?.5:1.);o=mix(o,sunlit(g*mix(1.,.84,step(.6,n))*(1.-.18*uWet),vP),uDay);}
  gl_FragColor=vec4(fog(o,vP),1.);`, { real: REAL.ground });
+// Blätterdach der fernen Hänge von Akina: runde Kronen von etwa 7 m, jede etwas anders grün, dazwischen dunkel
+const KRONE = `vec2 kg=vP.xz/5.2+vec2(vn(vP.xz*.55),vn(vP.xz*.55+9.))*.55+vec2(vn(vP.xz*1.7+3.),vn(vP.xz*1.7+21.))*.22,ki=floor(kg),kf=fract(kg),ko=vec2(0.);float kb=9.,kd=0.;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 n=vec2(float(x),float(y)),p=n+.5+(vec2(h1(ki+n),h1(ki+n+57.))-.5)*.85-kf;float q=dot(p,p)*(.75+.5*h1(ki+n+31.));if(q<kb){kb=q;ko=-p;kd=h1(ki+n+9.);}}
+ float kn=smoothstep(420.,60.,distance(vP,uCam)),kk=mix(.62,(1.-smoothstep(.02,.75,kb))*(.72+.5*vn(vP.xz*2.3)),kn);`;
+export const kronenMat = () => mat(`${KRONE}
+ vec3 N=normalize(vN+vec3(ko.x,0.,ko.y)*1.2*kn);float s=.5+.5*dot(N,normalize(vec3(-.5,.75,.3)));vec3 g=mix(vec3(.17,.33,.10),vec3(.36,.52,.17),kd*.7+.3*vn(vP.xz*.02))*(.42+.70*kk)*(.55+.6*s); if(uRetro>.5){vec4 q=texture2D(uGrit,vP.xz*.31);g=mix(vec3(dot(g,vec3(.33))),g,.72)*(.62+.45*q.r+.3*q.b);}
+ vec3 o=lit(g*vec3(.12,.21,.27),vP,.5);if(uDay>.002)o=mix(o,sunlit(g*(1.-.18*uWet),vP),uDay); gl_FragColor=vec4(fog(o,vP),1.);`, { real: `start();if(gN.y<0.)gN=-gN;${KRONE}vec4 q=texture2D(uGrit,vP.xz*.31),q2=texture2D(uGrit,vP.xz*.93);gN=normalize(gN+vec3(ko.x+(q.r-.5)*.8*kn,.15,ko.y+(q.b-.5)*.8*kn)*1.25*mix(.35,1.,kn));vec3 c=mix(vec3(.135,.20,.065),vec3(.27,.34,.12),kd*.65+.35*vn(vP.xz*.02))*(.70+.35*q.r+.25*q2.r);gA=mix(.30,1.,kk);c*=mix(.55,1.05,kk);gR=.8;gT=.30;if(uWet>.01)c*=1.-.25*uWet;gl_FragColor=vec4(haze(pbr(lin(c),vP),vP),1.);` });
 // soft: zweites Bild für den 2000er-Look, wird erst beim ersten Einschalten gemalt
 const pair = (m, map, soft) => { if (soft) skin((on) => { m.uniforms.tMap.value = on ? (m.soft ??= soft()) : map; }); return m; };
 // art: 1 Wald (Baum, Baum, Busch, Pfeile), 2 Blüten und Gräser. In «Realistic» stehen dort echte Bäume (PICK in realglsl.js)

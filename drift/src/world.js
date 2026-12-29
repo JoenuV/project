@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { STEP, HALF_W, PINS, rng } from './track.js';
-import { wildMat, roadMat, wallMat, solidMat, groundMat, spriteMat, cityMat, riceMat, fenceMat, sandMat, aeroMat, beachMat, seaMat, shoreMat, gemalt, echtNur, palmMat } from './shader.js';
+import { wildMat, roadMat, wallMat, solidMat, groundMat, kronenMat, spriteMat, cityMat, riceMat, fenceMat, sandMat, aeroMat, beachMat, seaMat, shoreMat, gemalt, echtNur, palmMat } from './shader.js';
 import { cityTex, buildCity } from './city.js';
 import { shopTex, buildShop } from './shop.js';
 import { tofuTex, tofu } from './tofu.js';
@@ -8,6 +8,7 @@ import { houseTex, place } from './houses.js';
 import { turm as turmBild } from './housefile.js';
 import { suburbTex, buildSuburb, buildTank, wegweiser } from './suburb.js';
 import { buildHill } from './hill.js';
+import { wald } from './wald.js';
 import { GATE } from './physics.js';
 import { ZONE, WEST, TANKS } from './biome.js';
 import { buildWest } from './west.js';
@@ -51,7 +52,7 @@ export class World {
     this.m = { road: roadMat(), wall: wallMat(), solid: solidMat(), ground: groundMat(), sprite: spriteMat(atlas(), () => atlas(true), 1), rice: riceMat(), fence: fenceMat(), sand: sandMat() };
     this.gateMat = [['+ TIME', '#e0222b'], ['CITY', '#1c7a55'], ['FINISH', '#07090f']].map(([s, c]) => new THREE.MeshBasicMaterial({ map: gateTex(s, c), side: THREE.DoubleSide }));
   }
-  reset(track, s = 0) { for (const g of this.chunks.values()) this.drop(g); this.chunks.clear(); this.track = track; if (this.hill) { this.drop(this.hill); this.hill = null; } if (track.hill) { const T = new Map(); track.hill((...q) => { const k = Math.floor(q[0][0] / 384) + ',' + Math.floor(q[0][2] / 384); if (!T.has(k)) T.set(k, new Buf()); T.get(k).quad(...q); }); this.hill = new THREE.Group(); for (const b of T.values()) this.hill.add(b.mesh(this.m.ground)); this.scene.add(this.hill); } /* in Kacheln, gezeichnet wird nur, was im Bild ist */ this.paint(); this.update(s, 99, BACK); this.warmUp(); }
+  reset(track, s = 0) { for (const g of this.chunks.values()) this.drop(g); this.chunks.clear(); this.track = track; if (this.hill) { this.drop(this.hill); this.hill = null; } if (track.hill) { const T = new Map(); track.hill((...q) => { const k = Math.floor(q[0][0] / 384) + ',' + Math.floor(q[0][2] / 384); if (!T.has(k)) T.set(k, new Buf()); T.get(k).quad(...q); }); this.hill = new THREE.Group(); for (const b of T.values()) this.hill.add(b.mesh(this.m.krone ??= kronenMat())); this.scene.add(this.hill); } /* in Kacheln, gezeichnet wird nur, was im Bild ist */ this.paint(); this.update(s, 99, BACK); this.warmUp(); }
   // Material der Häuser aus 3D-Dateien
   get houses() { return this.m.haus ??= cityMat(houseTex(), 2); }
   get tank() { return this.m.tank ??= cityMat(houseTex('tank'), 2); }
@@ -103,7 +104,7 @@ export class World {
     const gy = (i, d) => { const p = prof[i - i0], a = Math.abs(d) - W; return d > 0 ? (a < 8 ? lerp(p.w, p.r1, Math.max(0, a - .8) / 7.2) : lerp(p.r1, p.r2, (a - 8) / 20)) : a < 9 ? lerp(-.1, p.l1, Math.max(0, a - 1.2) / 7.8) : lerp(p.l1, p.l2, (a - 9) / 19); };
     // In engen Kurven endet das Gelände dort, wo das der Strasse gegenüber beginnt (room), und trifft es auf halber Höhe
     const far = (i, d) => { const R = T.room(i, d); return R.d < 40 && Math.abs(d) > R.d ? Math.sign(d) * R.d : d; }, hy = (i, d) => { const R = T.room(i, d), h = gy(i, d); if (R.d > (T.wide ?? 40)) return h; const e = d > 0 ? W + .8 : W + 1.2, u = Math.min(1, Math.max(0, Math.abs(d) - e) / Math.max(1, R.d - e)); return h + R.dy / 2 * u * u; }; // an der Mauer beginnt es genau auf ihrer Höhe, sonst klafft dort ein Loch
-    const PETAL = bio === 'sakura' ? [2, 1, 1] : undefined, EARTH = { berg: undefined, sakura: [1.9, 1.05, 1.7], bambus: [1.15, 1.3, .8], reis: [1.1, 1.35, .9], vorort: [1.1, 1.35, .9] }[bio];
+    const PETAL = bio === 'sakura' ? [2, 1, 1] : undefined, EARTH = { berg: T.akina ? [.42, .42, .36] /* Waldboden */ : undefined, sakura: [1.9, 1.05, 1.7], bambus: [1.15, 1.3, .8], reis: [1.1, 1.35, .9], vorort: [1.1, 1.35, .9] }[bio];
     const blue = dry ? [.33, .19, .13] : [.36, .42, .56], hi = dry ? [.52, .33, .22] : [.55, .62, .76], ink = [.02, .025, .05];
     for (let i = i0; i < i0 + SEG; i++) {
       const p = T.node(i), q = T.node(i + 1), s = i * STEP, e = s + STEP, A = prof[i - i0], B = prof[i - i0 + 1];
@@ -152,9 +153,9 @@ export class World {
       for (let q = T.biome(i * STEP + .1) === 'reis' ? 1 : 0; q < 4; q++) ground.quad(pt(a, g * RIM[q], A[q]), pt(a, g * RIM[q + 1], A[q + 1]), pt(b, g * RIM[q + 1], B[q + 1]), pt(b, g * RIM[q], B[q]), undefined, col); }
   }
   // Akina: zwischen zwei Strassen geht das Gelände bis zur Mitte und trifft sich dort auf halber Höhe
-  ridge(T, i, pt, ground, gy) {
+  ridge(T, i, pt, ground, gy, col = [.42, .42, .36]) {
     for (const g of [-1, 1]) { const A = T.room(i, g), B = T.room(i + 2, g); if (Math.max(A.d, B.d) < 34.1 || (A.d > T.wide && B.d > T.wide)) continue; const a = T.node(i), b = T.node(i + 2), at = (R, j, t) => { const E = Math.min(R.d, T.wide), s = Math.min(34, R.d), d = s + Math.max(0, E - s) * t, e = gy(j, g * s), m = R.dy / 2 + (1 - R.w) * -30; return [g * d, e + (m - e) * t * t * (3 - 2 * t)]; };
-      for (let q = 0; q < 3; q++) { const [d0, h0] = at(A, i, q / 3), [d1, h1] = at(A, i, (q + 1) / 3), [e0, k0] = at(B, i + 2, q / 3), [e1, k1] = at(B, i + 2, (q + 1) / 3); ground.quad(pt(a, d0, h0), pt(a, d1, h1), pt(b, e1, k1), pt(b, e0, k0)); if (q === 2 && Math.max(A.d, B.d) > 60) ground.quad(pt(a, d1, h1), pt(a, d1 * 1.12, h1 - 45), pt(b, e1 * 1.12, k1 - 45), pt(b, e1, k1)); } }
+      for (let q = 0; q < 3; q++) { const [d0, h0] = at(A, i, q / 3), [d1, h1] = at(A, i, (q + 1) / 3), [e0, k0] = at(B, i + 2, q / 3), [e1, k1] = at(B, i + 2, (q + 1) / 3); ground.quad(pt(a, d0, h0), pt(a, d1, h1), pt(b, e1, k1), pt(b, e0, k0), undefined, col); if (q === 2 && Math.max(A.d, B.d) > 60) ground.quad(pt(a, d1, h1), pt(a, d1 * 1.12, h1 - 45), pt(b, e1 * 1.12, k1 - 45), pt(b, e1, k1), undefined, col); } }
   }
   // Küste, wo das Meer zu Ende ist: ein flacher Damm quer zur Strasse, dahinter fällt er ab. dir: 1 am Ende des Strandes, -1 am Anfang
   coast(T, i, dir, pt, ground, sea) {
@@ -162,13 +163,12 @@ export class World {
     for (let k = 0; k < D.length - 1; k++) for (let q = 0; q < L.length - 1; q++) { const [f0, h0] = L[q], [f1, h1] = L[q + 1]; ground.quad(P(D[k], f0, h0), P(D[k + 1], f0, h0), P(D[k + 1], f1, h1), P(D[k], f1, h1)); }
   }
   berg(o) {
-    const { T, r, W, gy, board, any, tint, cell, prof, i0, scene } = o, near = { dorf: 13.5, hof: -11, rast: -17, tank: -31, ziel: -31 }[scene] ?? 0, in_ = (i) => i > i0 + 2 && i < i0 + SEG - 2; // near: so weit bleibt der Wald von den Häusern weg
+    if (o.T.akina) { wald(o); buildHill(o, o.scene); return; }
+    const { r, W, gy, board, any, tint, cell, prof, i0, scene } = o, near = { dorf: 13.5, hof: -11, rast: -17, tank: -31, ziel: -31 }[scene] ?? 0, in_ = (i) => i > i0 + 2 && i < i0 + SEG - 2; // near: so weit bleibt der Wald von den Häusern weg
     for (let j = 0; j < 40; j++) { const i = any(), z = 8 + r() * 6; let d = W + 3.5 + r() * 20; if (near > 0 && in_(i)) d = Math.max(d, W + near + r() * 6); if (scene === 'galerie') d = Math.max(d, W + 1.8 + z * .55); if (scene === 'schrein' && Math.abs(i - i0 - 15) < 5) { if (d < W + 17) continue; } board(i, d, gy(i, d) - 1.2, z, z, cell(r() < .5 ? 0 : 1), -.35 + r() * .3, tint()); } // Bergwald
     for (let j = 0; j < 26; j++) { const i = any(), z = 3 + r() * 2, d = W + 1.6 + r() * 2; if ((near > 0 && in_(i)) || (scene === 'galerie' && in_(i)) || (scene === 'schrein' && Math.abs(i - i0 - 15) < 4)) continue; board(i, d, Math.min(gy(i, d), prof[i - i0].w) - .3, z, z * .9, cell(2), -.3, tint()); }
-    for (let j = 0; j < 24; j++) { const i = any(), z = 7 + r() * 4, f = Math.min(1, prof[i - i0].l1 / -7); let d = -W - 3.2 - r() * 16; if (near < 0 && in_(i)) { d = Math.min(d, -W + near - r() * 5); board(i, d, gy(i, d) - 1, z, z, cell(r() < .5 ? 0 : 1), .3, tint()); } else board(i, d, T.akina ? gy(i, d) - 1 : (d * .78 + 3) * f - z * .42 - r() * 2, z, z, cell(r() < .5 ? 0 : 1), .3, tint()); } // Talseite, Kronen unterhalb der Strasse
+    for (let j = 0; j < 24; j++) { const i = any(), z = 7 + r() * 4, f = Math.min(1, prof[i - i0].l1 / -7); let d = -W - 3.2 - r() * 16; if (near < 0 && in_(i)) { d = Math.min(d, -W + near - r() * 5); board(i, d, gy(i, d) - 1, z, z, cell(r() < .5 ? 0 : 1), .3, tint()); } else board(i, d, (d * .78 + 3) * f - z * .42 - r() * 2, z, z, cell(r() < .5 ? 0 : 1), .3, tint()); } // Talseite, Kronen unterhalb der Strasse
     for (let j = 0; j < 14; j++) { const i = any(), z = 2 + r() * 1.4; if (near < 0 && in_(i)) continue; board(i, -W - 1.9 - r() * 1.5, -1.6, z, z * .9, cell(2), .3, tint()); }
-    // Akina: Wald auch weiter weg am Hang
-    if (T.akina) for (let j = 0; j < 44; j++) { const i = any(), g = j % 2 ? 1 : -1, d = g * (W + 30 + r() * 70), z = 9 + r() * 6, n = T.node(i); board(i, d, T.under(n.x + Math.cos(n.a) * d, n.z + Math.sin(n.a) * d) - n.y - 1, z, z, cell(r() < .5 ? 0 : 1), r() - .5, tint()); }
     buildHill(o, scene);
   }
   // Kirschblüten: Bäume beidseits, Lampions an der Schnur, rote Tore über der Strasse

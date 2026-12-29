@@ -85,6 +85,8 @@ Garage: der Tofu Shop (`src/tofu.js`, Umwandler `tools/cars/shop.mjs`) steht in 
 
 Häuser (`src/houses.js`, Dateien `src/cars/haus.bin` und `haus.webp`, Umwandler `tools/haus`): 16 Gebäude und ein Torii aus 3D-Dateien für Stadt (`FRONT` in `src/city.js`) und Vorstadt (`HOMES`, `SHOPS`, `BLOCKS` in `src/suburb.js`). `place` stellt ein Haus gerade an die Strasse und rückt es in Kurven zurück. Im Bild sind Wände auf .66 gedämpft, Helles leuchtet nachts; die Deckung sagt, was am Tag wieder Glas wird (.75 Fenster, .88 Schaufenster). Material: `cityMat(…, 2)`.
 
+Wald von Akina (`src/wald.js`): dicht wie auf den Luftbildern der GSI, Reihen von vorn nach hinten. Die fernen Hänge sind ein geschlossenes Blätterdach (`dach` in `src/akina.js`, `kronenMat` in `src/shader.js`).
+
 Schluss von Akina (`valley` in `src/akina.js`, Szene `ziel` in `src/hill.js`): die Gerade am Ortseingang von Ikaho mit dem Parkplatz vor dem kleinen Museum und den Autos der Zuschauer, danach dunkle Strasse.
 
 Tankstellen gibt es in den Orten aus `TANKS` (`src/biome.js`), etwa alle 1,2 km eine; `Track.station` sucht je Zone den geradesten Abschnitt mit Platz, `profile` macht die linke Seite dort eben.
