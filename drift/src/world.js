@@ -36,12 +36,12 @@ function atlas(soft = false) { // soft: Tanne, Laubbaum und Busch ohne Tusche f�
 class Buf {
   constructor() { this.p = []; this.c = []; this.u = []; this.i = []; this.b = null; }
   quad(a, b, c, d, uv = [0, 0, 1, 0, 1, 1, 0, 1], col = [1, 1, 1]) {
-    const n = this.p.length / 3; this.p.push(...a, ...b, ...c, ...d); this.u.push(...uv); for (let k = 0; k < 4; k++) this.c.push(...col);
+    const n = this.p.length / 3, [r, g, l] = col; this.p.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2], d[0], d[1], d[2]); this.u.push(uv[0], uv[1], uv[2], uv[3], uv[4], uv[5], uv[6], uv[7]); this.c.push(r, g, l, r, g, l, r, g, l, r, g, l);
     this.i.push(n, n + 1, n + 2, n, n + 2, n + 3);
   }
   mesh(mat) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.u, 2)); if (this.b) { while (this.b.length < this.p.length / 3 * 2) this.b.push(0); g.setAttribute('side', new THREE.Float32BufferAttribute(this.b, 2)); }
-    g.setIndex(this.i); g.computeVertexNormals(); g.computeBoundingSphere(); return new THREE.Mesh(g, mat);
+    g.setIndex(this.i); g.computeVertexNormals(); g.computeBoundingSphere(); const m = new THREE.Mesh(g, mat); m.matrixAutoUpdate = false; if (mat.userData.leaf) m.renderOrder = 50; return m; // steht still. Blätter nach allem Festen: was hinter einer Mauer steht, wird so gar nicht erst berechnet
   }
 }
 
@@ -66,7 +66,11 @@ export class World {
   sunny() { if (!this.m.aero) { const t = beachTex(); this.m.aero = gemalt(aeroMat(t, () => inkless(t, [11, 42, 60]))); this.m.glanz = gemalt(solidMat()); this.m.stein = echtNur(solidMat()); this.m.palm = palmMat(); this.m.haus2 = echtNur(cityMat(this.houses.uniforms.tMap.value, 2)); } this.m.beach ??= beachMat(); this.m.sea ??= seaMat(); this.m.shore ??= shoreMat(); }
   // Alle Materialien und Bilder schon beim Start auf die Grafikkarte laden, sonst ruckelt es beim Wechsel der Landschaft
   warmUp() {
-    const w0 = this.warmed ??= {}, key = String(this.track.day), sea = this.track.places.includes('strand'); if ((w0[key] && (w0.sea || !sea)) || !this.track.mixed) return; w0[key] = true; if (sea) { w0.sea = true; this.sunny(); } this.m.flora ??= spriteMat(floraTex(), () => floraTex(true), 2); this.m.city ??= cityMat(cityTex(), 1); this.m.town ??= cityMat(suburbTex()); this.houses; this.tank; const w = this.warm = new THREE.Group(); w.n = 4;
+    const w0 = this.warmed ??= {}, key = String(this.track.day), sea = this.track.places.includes('strand'); if (!this.track.mixed) { if (this.track.fly || w0.eins) return; w0.eins = true; this.m.flora ??= spriteMat(floraTex(), () => floraTex(true), 2); if (TANKS.includes(this.track.zone(0))) { this.m.town ??= cityMat(suburbTex()); this.tank; } return this.vor(); } if (w0[key] && (w0.sea || !sea)) return; w0[key] = true; if (sea) { w0.sea = true; this.sunny(); } this.m.flora ??= spriteMat(floraTex(), () => floraTex(true), 2); this.m.city ??= cityMat(cityTex(), 1); this.m.town ??= cityMat(suburbTex()); this.houses; this.tank; this.m.turm ??= cityMat(houseTex('haus', turmBild), 2); this.vor();
+  }
+  // Jedes Material einmal unsichtbar klein zeichnen
+  vor() {
+    if (this.warm) this.drop(this.warm); const w = this.warm = new THREE.Group(); w.n = 4;
     for (const m of Object.values(this.m)) { const b = new Buf(); b.quad([0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]); const q = b.mesh(m); q.frustumCulled = false; w.add(q); } this.scene.add(w);
   }
   // Der Lauf ist vorbei: hinter dem letzten gebauten Abschnitt führt die Strasse in die Stadt

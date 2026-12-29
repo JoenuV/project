@@ -53,7 +53,7 @@ vec3 pbr(vec3 alb,vec3 p){
 // Dunst: die Farbe kommt aus dem Himmel in dieser Richtung, gegen die Sonne heller
 // Himmel mit dunkler Baumreihe am Horizont: das spiegelt sich in Lack und Scheiben
 vec3 umg(vec3 d,float l){vec3 c=env(d,l);float h=.05+.22*texture2D(uGrit,vec2(atan(d.x,-d.z)*1.2,.37)).a;return mix(c,(amb(vec3(0.,.3,0.))+uSunCol*.12)*vec3(.050,.056,.036),smoothstep(h+.018,h-.018,d.y)*smoothstep(-.06,.0,d.y)*.90);}
-vec3 haze(vec3 c,vec3 p){vec3 d=p-uCam;float l=length(d);d/=l;vec3 f=env(vec3(d.x,max(d.y,.03)+.02,d.z),5.)*uAir;f+=uSunCol*mix(.02,.010,uKlar)*pow(max(dot(d,uSunDir),0.),6.);return mix(c,f,1.-exp(-pow(l*mix(mix(.0040,.0020,uDay),.0062,uWet)*(uHaze*.9+.1),1.5)));}
+vec3 haze(vec3 c,vec3 p){vec3 d=p-uCam;float l=length(d),k=1.-exp(-pow(l*mix(mix(.0040,.0020,uDay),.0062,uWet)*(uHaze*.9+.1),1.5));if(k<.0015)return c;d/=l;vec3 f=env(vec3(d.x,max(d.y,.03)+.02,d.z),5.)*uAir;f+=uSunCol*mix(.02,.010,uKlar)*pow(max(dot(d,uSunDir),0.),6.);return mix(c,f,k);}
 float dist(){return distance(vP,uCam);}
 `;
 const GRASS = `vec4 g=texture2D(uGrit,vP.xz*.36),g2=texture2D(uGrit,vP.xz*.055),g3=texture2D(uGrit,vP.xz*1.9),r=texture2D(uGrit,vec2(vP.x+vP.z,vP.y*1.5)*.085),q=texture2D(uGrit,vec2(vP.x-vP.z,vP.y*1.3)*.31+.2);`;

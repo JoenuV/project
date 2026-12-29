@@ -10,7 +10,7 @@ const G = { // Striche: x1,y1,x2,y2,Breite
   N: [[12, 18, 38, 36, 17], [14, 92, 52, 78, 17], [52, 78, 92, 24, 15]],
 };
 export class Overlay {
-  constructor(cv) { this.cv = cv; this.x = cv.getContext('2d'); this.s = []; this.t = 0; this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches; }
+  constructor(cv) { this.cv = cv; this.x = cv.getContext('2d'); this.voll = false; cv.style.visibility = 'hidden'; this.s = []; this.t = 0; this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches; }
   size(w, h, r) { this.w = w; this.h = h; this.cv.width = w * r; this.cv.height = h * r; this.r = r; }
   shout(chars, x, y, size, rot, life = .8) { if (this.mute) return; this.s.push({ chars, x, y, size, rot, life, max: life }); if (this.s.length > 4) this.s.shift(); }
   clear() { this.s = []; }
@@ -26,6 +26,7 @@ export class Overlay {
   draw(dt, k, fx, fy) {
     this.t += dt; for (const s of this.s) s.life -= dt; this.s = this.s.filter((s) => s.life > 0);
     if (this.t < 1 / 15) return; this.t = 0;
+    const voll = !!this.s.length || (k > .02 && !this.calm); if (!voll && !this.voll) return; if (voll !== this.voll) this.cv.style.visibility = voll ? '' : 'hidden'; this.voll = voll; // nichts zu zeichnen: Ebene ganz ausblenden, das spart dem Handy ein bildschirmgrosses Bild
     const c = this.x, { w, h } = this; c.setTransform(this.r, 0, 0, this.r, 0, 0); c.clearRect(0, 0, w, h);
     if (k > .02 && !this.calm) { // Tuschelinien zum Fluchtpunkt
       const R = Math.hypot(w, h), n = 40 + k * 120 | 0; c.fillStyle = 'rgba(4,6,12,.88)';
