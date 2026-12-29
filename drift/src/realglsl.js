@@ -5,7 +5,8 @@ export const PICK = `
 uniform sampler2D uBaum,uBaumN,uBlu;float pickH(float a){return fract(sin(floor(a*400.+.5)*12.9898)*43758.5453);}
 vec4 pick(vec2 u,vec3 col,out vec3 nr,out float echt){nr=vec3(.5,.5,1.);echt=0.;
 #if ART==1
- float k=floor(u.x*4.);if(k<2.5){float h=pickH(col.r),n=k>1.5?(h<.5?3.:7.):k<.5?floor(h*2.999):h<.42?4.:h<.84?5.:h<.90?6.:2.;vec2 l=vec2((mod(n,4.)+fract(u.x*4.))*.25,(n<3.5?.5:0.)+u.y*.5);nr=texture2D(uBaumN,l).rgb;echt=1.;return texture2D(uBaum,l,-.4);}
+ float k=floor(u.x*4.);if(k<2.5){float h=pickH(col.r),n=k>1.5?(h<.5?3.:7.):k<.5?floor(h*2.999):h<.42?4.:h<.84?5.:h<.90?6.:2.;if(u.y>1.5){n=floor(u.y*.5)-1.;u.y-=2.*(n+1.);} // steht schon fest: das Bild zum 3D-Baum
+ vec2 l=vec2((mod(n,4.)+fract(u.x*4.))*.25,(n<3.5?.5:0.)+u.y*.5);nr=texture2D(uBaumN,l).rgb;echt=1.;return texture2D(uBaum,l,-.4);}
 #elif ART==2
  vec2 p=vec2(u.x*2048.,(1.-u.y)*1024.);vec2 q=vec2(-1.);if(p.x<1536.){echt=p.y<512.&&p.x<1024.?2.:1.;q=p;}else if(p.y>640.&&p.y<800.){echt=1.;q=vec2(p.x,p.y-640.);}else if(p.y>=512.&&p.y<=640.){echt=1.;q=p;}else if(p.x>1792.&&p.y<512.){echt=1.;q=vec2(p.x-256.,640.+p.y*.75);}
  if(q.x>=0.)return texture2D(uBlu,vec2(q.x/2048.,1.-q.y/1024.),-.4);

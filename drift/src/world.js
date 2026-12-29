@@ -9,6 +9,7 @@ import { turm as turmBild } from './housefile.js';
 import { suburbTex, buildSuburb, buildTank, wegweiser } from './suburb.js';
 import { buildHill } from './hill.js';
 import { wald } from './wald.js';
+import { pflanzen, BILD, baumStoff } from './baum3d.js';
 import { GATE } from './physics.js';
 import { ZONE, WEST, TANKS } from './biome.js';
 import { buildWest } from './west.js';
@@ -49,10 +50,13 @@ class Buf {
 export class World {
   constructor(scene) {
     this.scene = scene; this.chunks = new Map();
-    this.m = { road: roadMat(), wall: wallMat(), solid: solidMat(), ground: groundMat(), sprite: spriteMat(atlas(), () => atlas(true), 1), rice: riceMat(), fence: fenceMat(), sand: sandMat() };
+    this.m = { road: roadMat(), wall: wallMat(), solid: solidMat(), ground: groundMat(), sprite: spriteMat(...this.wald, 1), rice: riceMat(), fence: fenceMat(), sand: sandMat() };
     this.gateMat = [['+ TIME', '#e0222b'], ['CITY', '#1c7a55'], ['FINISH', '#07090f']].map(([s, c]) => new THREE.MeshBasicMaterial({ map: gateTex(s, c), side: THREE.DoubleSide }));
   }
   reset(track, s = 0) { for (const g of this.chunks.values()) this.drop(g); this.chunks.clear(); this.track = track; if (this.hill) { this.drop(this.hill); this.hill = null; } if (track.hill) { const T = new Map(); track.hill((...q) => { const k = Math.floor(q[0][0] / 384) + ',' + Math.floor(q[0][2] / 384); if (!T.has(k)) T.set(k, new Buf()); T.get(k).quad(...q); }); this.hill = new THREE.Group(); for (const b of T.values()) this.hill.add(b.mesh(this.m.krone ??= kronenMat())); this.scene.add(this.hill); } /* in Kacheln, gezeichnet wird nur, was im Bild ist */ this.paint(); this.update(s, 99, BACK); this.warmUp(); }
+  // Gemalte Bilder [Tusche, 2000er], nur einmal gemalt und geteilt
+  get wald() { let s; return this.waldBild ??= [atlas(), () => (s ??= atlas(true))]; }
+  get blumen() { let s; return this.blumenBild ??= [floraTex(), () => (s ??= floraTex(true))]; }
   // Material der Häuser aus 3D-Dateien
   get houses() { return this.m.haus ??= cityMat(houseTex(), 2); }
   get tank() { return this.m.tank ??= cityMat(houseTex('tank'), 2); }
@@ -67,7 +71,7 @@ export class World {
   sunny() { if (!this.m.aero) { const t = beachTex(); this.m.aero = gemalt(aeroMat(t, () => inkless(t, [11, 42, 60]))); this.m.glanz = gemalt(solidMat()); this.m.stein = echtNur(solidMat()); this.m.palm = palmMat(); this.m.haus2 = echtNur(cityMat(this.houses.uniforms.tMap.value, 2)); } this.m.beach ??= beachMat(); this.m.sea ??= seaMat(); this.m.shore ??= shoreMat(); }
   // Alle Materialien und Bilder schon beim Start auf die Grafikkarte laden, sonst ruckelt es beim Wechsel der Landschaft
   warmUp() {
-    const w0 = this.warmed ??= {}, key = String(this.track.day), sea = this.track.places.includes('strand'); if (!this.track.mixed) { if (this.track.fly || w0.eins) return; w0.eins = true; this.m.flora ??= spriteMat(floraTex(), () => floraTex(true), 2); if (TANKS.includes(this.track.zone(0))) { this.m.town ??= cityMat(suburbTex()); this.tank; } return this.vor(); } if (w0[key] && (w0.sea || !sea)) return; w0[key] = true; if (sea) { w0.sea = true; this.sunny(); } this.m.flora ??= spriteMat(floraTex(), () => floraTex(true), 2); this.m.city ??= cityMat(cityTex(), 1); this.m.town ??= cityMat(suburbTex()); this.houses; this.tank; this.m.turm ??= cityMat(houseTex('haus', turmBild), 2); this.vor();
+    const w0 = this.warmed ??= {}, key = String(this.track.day), sea = this.track.places.includes('strand'); if (!this.track.mixed) { if (this.track.fly || w0.eins) return; w0.eins = true; this.m.flora ??= spriteMat(...this.blumen, 2); if (TANKS.includes(this.track.zone(0))) { this.m.town ??= cityMat(suburbTex()); this.tank; } return this.vor(); } if (w0[key] && (w0.sea || !sea)) return; w0[key] = true; if (sea) { w0.sea = true; this.sunny(); } this.m.flora ??= spriteMat(...this.blumen, 2); this.m.city ??= cityMat(cityTex(), 1); this.m.town ??= cityMat(suburbTex()); this.houses; this.tank; this.m.turm ??= cityMat(houseTex('haus', turmBild), 2); this.vor();
   }
   // Jedes Material einmal unsichtbar klein zeichnen
   vor() {
@@ -81,10 +85,13 @@ export class World {
     const T = this.track, r = rng(k * 7919 + 13), i0 = k * SEG, W = HALF_W, S0 = i0 * STEP, own = T.biome(S0), pinned = !T.fly && T.tight(k), bio = pinned && !PINS[own] && !WEST[own] && own !== 'stadt' ? 'berg' : own /* nach einem Zeitsprung mitten in einer Haarnadel */, scene = bio === own ? T.scene(k) : null, tank = scene === 'tank';
     const road = new Buf(), wall = new Buf(), ground = new Buf(), solid = new Buf(), spr = new Buf(), flora = new Buf(), rice = new Buf(), fence = new Buf(), town = new Buf(), haus = new Buf(), zapf = new Buf();
     const pt = (n, d, h) => [n.x + Math.cos(n.a) * d, n.y + h, n.z + Math.sin(n.a) * d];
-    let crossed = false;
+    let crossed = false; const baeume = [], baumbild = new Buf(), kirschbild = new Buf();
     const board = (i, d, h, w, ht, uv, tw, col, B = spr) => { // Bild quer zur Fahrbahn, h über der Strasse
       if (Math.abs(d) > W + 1.4) { const R = T.room(i, d).d; if (R < (T.wide ?? 40) && (Math.abs(d) > R - .5 || 2 * R - Math.abs(d) - w / 2 < W + 1)) return; if (pinned && h < 6 && ht > 1.8 && (B === spr || B === flora) && !crossed) { crossed = true; board(i, d, h, w, ht, uv, tw + 1.57, col, B); crossed = false; } } // kein Baum auf der Strasse gegenüber. Bei Haarnadeln steht jeder Baum über Kreuz, dort sieht man ihn von allen Seiten
-      const n = T.node(i), a = n.a + tw, cx = Math.cos(a) * w / 2, cz = Math.sin(a) * w / 2, o = pt(n, d, h); if (uv.length === 2) uv = [uv[0], 0, uv[1], 0, uv[1], 1, uv[0], 1];
+      // Grosse Bäume neben der Strasse stehen nah als 3D-Baum da. Das Bild (Zwilling) übernimmt weiter weg
+      const nadel = B === spr && uv.length === 2 && uv[0] < .249 && uv[1] < .26, laub = B === spr && uv.length === 2 && !nadel && Math.max(...uv) < .501, kirsche = B === flora && ht > 5 && uv.length === 8 && Math.max(uv[0], uv[2]) < .501 && Math.max(uv[1], uv[5]) > .51; let zwei = null;
+      if (ht > 5 && Math.abs(d) < W + 17 && (nadel || laub || kirsche)) { const q = T.node(i), o = pt(q, d, h), z = Math.abs(Math.sin(o[0] * 12.9 + o[2] * 78.2) * 43758.5) % 1, art = kirsche ? 0 : nadel ? (z < .5 ? 2 : 3) : z < .6 ? 0 : 1; zwei = kirsche ? 0 : 2 * (BILD[art] + 1); if (!crossed) baeume.push([art, o[0], o[1], o[2], ht, Math.min(1.3, Math.max(.75, w / ht)), z * 6.28 + tw, Math.min(1.25, col?.[1] ?? 1), kirsche, i - i0 < SEG / 2 ? 0 : 1]); B = kirsche ? kirschbild : baumbild; }
+      const n = T.node(i), a = n.a + tw, cx = Math.cos(a) * w / 2, cz = Math.sin(a) * w / 2, o = pt(n, d, h); if (uv.length === 2) uv = [uv[0], 0, uv[1], 0, uv[1], 1, uv[0], 1]; if (zwei) uv = uv.map((q, k) => (k & 1 ? q * .996 + .002 + zwei : q));
       B.quad([o[0] - cx, o[1], o[2] - cz], [o[0] + cx, o[1], o[2] + cz], [o[0] + cx, o[1] + ht, o[2] + cz], [o[0] - cx, o[1] + ht, o[2] - cz], uv, col); B.b ??= []; while (B.b.length < (B.p.length / 3 - 4) * 2) B.b.push(0); B.b.push(...(B === town ? [0, 0, 0, 0, 0, 0, 0, 0] : [-cx, -cz, cx, cz, cx, cz, -cx, -cz])); /* Schilder stehen fest auf ihren Pfosten */ // side: halbe Breite, damit sich das Bild im Fotomodus zur Kamera drehen kann
     };
     const any = () => i0 + ((r() * SEG) | 0), tint = (a = .8, b = .5) => { const v = a + r() * b; return [v, v, v * (.9 + r() * .2)]; };
@@ -143,9 +150,13 @@ export class World {
     if (zapf.i.length) G.add(zapf.mesh(this.tank));
     if (haus.i.length) G.add(haus.mesh(this.houses));
     if (town.i.length) G.add(town.mesh(this.m.town ??= cityMat(suburbTex())));
-    if (flora.i.length) G.add(flora.mesh(this.m.flora ??= spriteMat(floraTex(), () => floraTex(true), 2)));
+    if (flora.i.length) G.add(flora.mesh(this.m.flora ??= spriteMat(...this.blumen, 2)));
+    if (baumbild.i.length) G.add(baumbild.mesh(this.m.baumbild ??= spriteMat(...this.wald, 1, true))); if (kirschbild.i.length) G.add(kirschbild.mesh(this.m.kirschbild ??= spriteMat(...this.blumen, 2, true)));
+    if (baeume.length) { G.userData.baum = pflanzen(baeume); G.add(G.userData.baum); this.m.baum3 ??= baumStoff(); }
     this.gate(G, i0, pt); return G;
   }
+  // 3D-Bäume nur in der Nähe der Kamera zeichnen
+  baumNah(cam, bis) { for (const g of this.chunks.values()) { const b = g.userData.baum; if (!b) continue; const s = (g.userData.bm ??= b.children.map((m) => m.geometry.boundingSphere)); if (!(bis > 0)) { b.visible = false; continue; } b.visible = true; b.children.forEach((m, i) => { const d = Math.hypot(s[i].center.x - cam.x, s[i].center.z - cam.z) - s[i].radius + 6; /* 8 m Zugabe im Radius */ m.visible = d < bis; m.geometry.setDrawRange(0, m.userData.voll[d > 48 ? 0 : 1]); }); } }
   // Rand der Landschaft: hinter dem Gelände geht der Boden weiter und fällt dann ab, bis er im weiten Land verschwindet. So sieht die freie Kamera nie ins Leere
   rim(T, i0, pt, ground, edge, col, sides, n = SEG) {
     const reis = (s) => T.biome(Math.max(0, s)) === 'reis', far = (s) => { const z = Math.floor(s / ZONE) * ZONE, m = s - z; return reis(s) ? 0 : Math.min(1, (reis(z - 1) ? m : 99) / 60, (reis(z + ZONE) ? ZONE - m : 99) / 60); };

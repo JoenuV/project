@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Track, HALF_W } from './track.js';
 import { CARS, carAt, FLEET, START, newCar, step, head, newRun, score, harm, SMOKE, OVER, HELP } from './physics.js';
+import { natur } from './natur.js';
 import { Lab, REGLER, FILTER, FRAME, stufe, tiefe } from './lab.js';
 import { U, landMat, looks, realize } from './shader.js';
 import { buildCar } from './car.js';
@@ -102,8 +103,10 @@ function boot() {
   let lab = null, labor = null; const kammer = () => { const w = photo?.w, on = !!lab?.an(w) || (w && (lab ??= new Lab()).an(w)), z = on && w.blur > .004, G = gl.domElement; if (px) tiefe(pixel.rt, !!z); else if (bild === 'retro' && film) tiefe(film.rt, !!z); labor = null; if (!on || (bild === 'normal' && !(real?.ready && real.ok))) return;
     const b = G.width, h = G.height; if (px) { lab.out.setSize(b, h); labor = (t, d) => { lab.entwickle(gl, t, d, cam, w, photo.weit ?? 8, fein, lab.out, b, h); return lab.out.texture; }; } else { lab.rt.setSize(b, h); labor = lab.rt; } };
   const fertig = () => { if (labor?.isWebGLRenderTarget) lab.entwickle(gl, labor.texture, photo.w.blur > .004 ? (bild === 'retro' ? film.rt : real.main).depthTexture : null, cam, photo.w, photo.weit ?? 8, fein, null, labor.width, labor.height); };
-  const draw = () => (leer = false, dress(), stage(), frisch(), kammer(), malen0(), fertig());
+  const draw = () => (leer = false, dress(), stage(), frisch(), baeume3(), kammer(), malen0(), fertig());
   const malen0 = () => (px ? pixel.render(gl, scene, cam, labor) : bild === 'retro' ? film.render(gl, scene, cam, ink.calm || photo || opening || (mode !== 'drive' && mode !== 'pause') ? 0 : clamp((car.v - 14) / 34, 0, 1) + (car.boost > 0 ? .35 : 0), sun, labor) : bild === 'normal' && real?.ready && real.ok ? shoot3d() : gl.render(scene, cam));
+  // Ab hier steht statt des 3D-Baums ein Bild. Am Handy etwas früher. Pixel Art bleibt gemalt
+  const FERN = matchMedia('(pointer: coarse)').matches ? [58, 74] : [78, 98]; const baeume3 = () => { if (px) U.uNah.value.set(-2, -1); else { U.uNah.value.set(...FERN); natur(true); } world.baumNah(cam.position, px ? 0 : FERN[1]); };
   const paintAs = (v) => { bild = v; px = v === 'pixel'; if (echt && v !== 'normal') { echt = false; looks(false, scene); } retro(v !== 'pixel', v === 'normal'); resize(); }
   // «Realistic»: was gemalt oder gemogelt ist (Himmel, Lichtkegel, runde Schatten, Lichtbahnen), bleibt weg, dafür rechnet real.js alles aus
   let real0 = 0, teile = 0, takt = 0; function shoot3d() {

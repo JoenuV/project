@@ -1,13 +1,14 @@
 import * as THREE from 'three';
 import { LIGHT, REAL, PICK } from './realglsl.js';
 const leer = () => { const t = new THREE.DataTexture(new Uint8Array([128, 128, 128, 0]), 1, 1); t.needsUpdate = true; return { value: t }; };
-export const NATUR = Object.fromEntries(['uBaum', 'uBaumN', 'uBlu', 'uStrA', 'uStrN', 'uGraA', 'uGraN', 'uFelA', 'uFelN', 'uMauA', 'uMauN', 'uPalm', 'uSanA', 'uSanN', 'uFuji'].map((k) => [k, leer()]));
+export const NATUR = Object.fromEntries(['uBaum', 'uBaumN', 'uBlu', 'uStrA', 'uStrN', 'uGraA', 'uGraN', 'uFelA', 'uFelN', 'uMauA', 'uMauN', 'uPalm', 'uSanA', 'uSanN', 'uFuji', 'uLaub', 'uRinde'].map((k) => [k, leer()]));
 // Ein gemeinsames Licht für die ganze Welt: Mond, Scheinwerferkegel, Rücklichtschein, Nebel.
 export const U = {
   uCar: { value: new THREE.Vector3() }, uF: { value: new THREE.Vector3(0, 0, -1) }, uR: { value: new THREE.Vector3(1, 0, 0) },
   uBox: { value: new THREE.Vector2(.92, 2) }, // eigenes Auto: halbe Breite und Länge für Schatten und Rücklicht
   uCam: { value: new THREE.Vector3() }, uBrake: { value: 0 }, uFire: { value: 0 }, uOn: { value: 1 }, uWet: { value: 0 }, uT: { value: 0 }, uBlaze: { value: 0 }, uChar: { value: 0 }, // uBlaze: Feuerschein um das Auto, uChar: verkohlt
   uKlar: { value: 0 }, // klarer Himmel in «Realistic»: 1 am schönen Tag
+  uNah: { value: new THREE.Vector2(-2, -1) }, // bis hier und ab hier: 3D-Baum, Bild vom Baum. Negativ: nur Bilder (Pixel)
   uFace: { value: 0 }, // 1 im Fotomodus: Bilder von Bäumen und Schildern drehen sich zur Kamera
   uRetro: { value: 0 }, uGrit: { value: new THREE.DataTexture(new Uint8Array([128, 128, 128, 128]), 1, 1) }, // 2000er-Look: retro.js schaltet um und liefert die Kachel mit den Mustern
   uDay: { value: 0 }, // 0 Nacht, 1 Tag, dazwischen Abend
@@ -48,10 +49,17 @@ vec3 lit(vec3 c,vec3 p,float n){if(uDay<.002)return litN(c,p,n);vec3 d=sunlit(su
 vec3 raw(vec3 c,vec3 p){if(uDay>.998)return sunlit(c*(1.-.16*uWet),p);return mix(litN(c*vec3(.31,.38,.56),p,.5),sunlit(c,p),uDay);} // für hell gemalte Tagesbilder
 vec3 fog(vec3 c,vec3 p){float d=distance(p,uCam);return mix(c,mix(uFog,vec3(dot(uFog,vec3(.3,.59,.11))),uRetro*uDay*.6),1.-exp(-pow(d*mix(.0058,.0082,uWet)*uHaze,1.6)));}
 `;
+const NAH = 'float nah(vec2 p){return 1.-smoothstep(uNah.x,uNah.y,distance(p,uCam.xz));}\n', WECHSEL = 'fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))'; // gleiches Muster für beide, so ergänzen sie sich beim Überblenden
 const vs = `attribute vec3 color; attribute vec2 side; uniform float uFace; uniform vec3 uCam; varying vec3 vP,vC,vN; varying vec2 vU;
-void main(){vec3 p=position;float l=length(side);if(uFace>.5&&l>.01){vec2 c=p.xz-side,d=c-uCam.xz;float e=max(.01,length(d));d/=e;vec2 r=vec2(-d.y,d.x);p.xz=c+r*l*(dot(r,side)<0.?-1.:1.);if(e<2.4)p.y-=99.;}
+#ifdef TWIN
+uniform vec2 uNah;varying float vF;${NAH}#endif
+void main(){
+#ifdef TWIN
+vF=nah(position.xz-side);
+#endif
+vec3 p=position;float l=length(side);if(uFace>.5&&l>.01){vec2 c=p.xz-side,d=c-uCam.xz;float e=max(.01,length(d));d/=e;vec2 r=vec2(-d.y,d.x);p.xz=c+r*l*(dot(r,side)<0.?-1.:1.);if(e<2.4)p.y-=99.;}
  vec4 w=modelMatrix*vec4(p,1.);vP=w.xyz;vC=color;vN=normalize(mat3(modelMatrix)*normal);vU=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`; // nicht über w: weit weg vom Start wäre das zu ungenau, Scheiben und Blech flackern
-const mat = (frag, o = {}) => { const m = new THREE.ShaderMaterial({ uniforms: { ...U, ...o.uniforms }, vertexShader: vs, side: o.side ?? THREE.DoubleSide,
+const mat = (frag, o = {}) => { const m = new THREE.ShaderMaterial({ uniforms: { ...U, ...o.uniforms }, vertexShader: (o.twin ? '#define TWIN\n' : '') + (o.vs ?? vs), side: o.side ?? THREE.DoubleSide,
   fragmentShader: `precision highp float;${common} varying vec3 vC,vN; varying vec2 vU; ${o.head || ''}
 #ifdef REAL
 ${LIGHT}
@@ -62,7 +70,7 @@ ${o.real ?? REAL.plain('vec3 c=vC;')}
 #else
 ${frag}
 #endif
-}` }); m.userData.real = true; m.userData.leaf = !!o.cut; m.userData.art = o.art ?? 0; return m; };
+}` }); m.userData.real = true; m.userData.leaf = !!o.cut; m.userData.art = o.art ?? 0; m.userData.twin = !!o.twin; return m; };
 // Look umschalten: die Materialien werden mit oder ohne REAL neu übersetzt. Fertige Bilder und Lichter von three.js kommen danach in echte Helligkeit
 THREE.ShaderChunk.colorspace_fragment += '\n#ifdef REAL\n#ifndef ARC\ngl_FragColor.rgb=pow(max(gl_FragColor.rgb,vec3(0.)),vec3(2.2))*1.5;\n#endif\n#endif\n';
 let on = false; export function realize(o) { o.traverse((q) => { for (const m of Array.isArray(q.material) ? q.material : q.material ? [q.material] : []) { if (!!m.defines?.REAL === on) continue; m.defines ??= {}; if (on) m.defines.REAL = 1; else delete m.defines.REAL; if (m.isShaderMaterial && !m.userData.real) { m.userData.real = true; m.fragmentShader = m.fragmentShader.replace(/}\s*$/, '\n#ifdef REAL\ngl_FragColor.rgb=pow(max(gl_FragColor.rgb,vec3(0.)),vec3(2.2))*1.5;\n#endif\n}'); } m.needsUpdate = true; } }); }
@@ -177,10 +185,27 @@ export const kronenMat = () => mat(`${KRONE}
 // soft: zweites Bild für den 2000er-Look, wird erst beim ersten Einschalten gemalt
 const pair = (m, map, soft) => { if (soft) skin((on) => { m.uniforms.tMap.value = on ? (m.soft ??= soft()) : map; }); return m; };
 // art: 1 Wald (Baum, Baum, Busch, Pfeile), 2 Blüten und Gräser. In «Realistic» stehen dort echte Bäume (PICK in realglsl.js)
-export const spriteMat = (map, soft, art = 0) => pair(mat(`
- vec4 t=texture2D(tMap,vU); if(t.a<.42)discard; vec3 c=t.rgb*vC; if(uRetro<.5)c*=mix(vec3(1.),vec3(1.5,1.4,.85),uDay*step(t.r,t.g)*step(t.b*.9,t.g)*(1.-smoothstep(.28,.6,t.g))); gl_FragColor=vec4(fog(lit(c,vP,.5),vP),1.);`, // am Tag ist das Laub frischer
+// twin: das Bild eines Baums, der nah als 3D-Baum dasteht (baum3d.js). Im 2000er-Look ist es dann auch das Foto statt des gemalten Baums
+export const spriteMat = (map, soft, art = 0, twin = false) => pair(mat(`${twin ? `if(${WECHSEL}<vF)discard;vec4 t;if(uRetro>.5){vec3 nr;float echt;t=pick(vU,vC,nr,echt);}else{vec2 w=vU;if(w.y>1.5)w.y-=2.*floor(w.y*.5);t=texture2D(tMap,w);}` : 'vec4 t=texture2D(tMap,vU);'}
+ if(t.a<.42)discard; vec3 c=t.rgb*vC; if(uRetro<.5)c*=mix(vec3(1.),vec3(1.5,1.4,.85),uDay*step(t.r,t.g)*step(t.b*.9,t.g)*(1.-smoothstep(.28,.6,t.g)));${twin ? ` if(uRetro>.5){gl_FragColor=vec4(fog(uDay>.002?mix(lit(c*vec3(.34,.42,.55),vP,.5),sunlit(c*1.12*(1.-.18*uWet),vP),uDay):lit(c*vec3(.34,.42,.55),vP,.5),vP),1.);return;}` : ''} gl_FragColor=vec4(fog(lit(c,vP,.5),vP),1.);`, // am Tag ist das Laub frischer
 
- { real: REAL.sprite, cut: true, art, uniforms: { tMap: { value: map } }, head: 'uniform sampler2D tMap;\n#define ART ' + art + '\n#ifdef REAL\n' + PICK + '\n#endif\n' }), map, soft);
+ { real: (twin ? `if(${WECHSEL}<vF)discard;` : '') + REAL.sprite, cut: true, twin, art, uniforms: { tMap: { value: map } }, head: 'uniform sampler2D tMap;\n#define ART ' + art + (twin ? '\nvarying float vF;\n' + PICK : '\n#ifdef REAL\n' + PICK + '\n#endif\n') }), map, soft);
+// 3D-Baum: iP Ort und Höhe, iQ Drehung, Breite, Helligkeit (negativ: Kirschblüte). k: Verdeckung, Art des Laubs in Achteln (0 Holz), Rang. Weiter weg fallen Büschel mit hohem Rang weg
+const baumVs = `attribute vec3 k;attribute vec4 iP,iQ;uniform vec3 uCam;uniform vec2 uNah;uniform float uT;varying vec3 vP,vC,vN,vO;varying vec2 vU;varying vec3 vK;varying float vF;
+${NAH}void main(){float d=distance(iP.xyz,uCam),art=floor(k.y*8.+.5);vF=nah(iP.xz);if(vF<=0.||(art>.5&&k.z>mix(1.,.5,smoothstep(24.,48.,d)))){gl_Position=vec4(2.,2.,2.,1.);return;}
+ if(art>.5&&iQ.w<0.)art=4.;vK=vec3(k.x,art,k.z);vO=position*iP.w;vec3 p=position*vec3(iQ.z,1.,iQ.z)*iP.w;p.xz=mat2(iQ.x,iQ.y,-iQ.y,iQ.x)*p.xz;if(art>.5)p.xz+=vec2(sin(uT*1.1+iP.x+position.y*7.),cos(uT*.9+iP.z+position.x*9.))*.004*iP.w*position.y;
+ vN=normal;vN.xz=mat2(iQ.x,iQ.y,-iQ.y,iQ.x)*normal.xz;vP=iP.xyz+p;vC=vec3(abs(iQ.w));vU=uv;gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*(vP-cameraPosition),1.);}`;
+const baumKopf = `uniform sampler2D uLaub,uRinde;varying vec3 vO,vK;varying float vF;
+vec4 baum(float b){if(vK.y<.5){vec3 n=abs(vN);vec3 c=mix(texture2D(uRinde,vO.xy*.45).rgb,texture2D(uRinde,vO.zy*.45).rgb,step(n.z,n.x));return vec4(c,1.);}float a=floor(vK.y+.5)-1.;vec2 z=vec2(mod(a,2.),a<1.5?1.:0.);return texture2D(uLaub,(clamp(vU,.004,.996)+z)*.5,b);}
+`;
+export const baumMat = () => { const m = mat(`if(${WECHSEL}>=vF)discard;vec4 t=baum(-.5);if(t.a<.40)discard;vec3 N=normalize(vN+vec3(1e-3,2e-3,0.));bool holz=vK.y<.5;vec3 c=t.rgb*vC*(holz?vec3(.80,.76,.72):vK.y>3.5?vec3(1.18,.84,.98):vec3(1.12,1.10,.95));float s=.5+.5*dot(N,normalize(vec3(-.5,.75,.3)));
+ vec3 n=lit(c*vec3(.34,.42,.55)*mix(.45,1.1,vK.x),vP,.5);if(uDay>.002)n=mix(n,sunlit(c*mix(.42,1.,vK.x)*(.52+.92*s*s)*(1.-.18*uWet),vP),uDay);gl_FragColor=vec4(fog(n,vP),1.);`, { vs: baumVs, cut: true, uniforms: { uLaub: NATUR.uLaub, uRinde: NATUR.uRinde }, head: baumKopf,
+ real: `if(${WECHSEL}>=vF)discard;vec4 t=baum(-.6);if(t.a<.40)discard;gN=normalize(vN+vec3(1e-3,2e-3,0.));gE=vec3(0.);bool holz=vK.y<.5;vec3 V=normalize(uCam-vP),c=t.rgb*vC;if(holz){c*=vec3(.74,.70,.66);if(!gl_FrontFacing)gN=-gN;}else c*=vK.y>3.5?vec3(.92,.80,.86):vec3(.98,1.04,.80);if(uWet>.01)c*=1.-.25*uWet;
+ vec3 d=lin(c),sun=uSunCol*.3183;float ao=mix(.30,1.,vK.x),nl=dot(gN,uSunDir),sh=shadow(vP,gN),tr=holz?0.:.42,w=holz?.05:.38;vec3 o=d*(amb(gN)*ao+sun*max(0.,(nl+w)/(1.+w))*sh*mix(.45,1.,vK.x));
+ if(!holz)o+=d*vec3(1.2,1.15,.62)*tr*ao*(sun*sh*(pow(max(dot(-V,uSunDir),0.),4.)*1.5+.30*max(-nl,0.))+amb(-gN)*.3);
+ if(uOn>.01){vec3 L,h=head(vP,L);float q=max(dot(gN,L),0.);q=mix(q,(q+.35)/1.35,tr);o+=d*h*(.14+.86*sqrt(q))*mix(.5,1.,vK.x);}
+ if(uBlaze>.01){vec3 q=vP-uCar;o+=d*vec3(1.,.42,.10)*3.*uBlaze*.6*exp(-dot(q,q)/30.);}gl_FragColor=vec4(haze(o,vP),1.);` });
+ m.userData.schatten = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { uCam: U.uCam, uNah: U.uNah, uT: { value: 0 }, uLaub: NATUR.uLaub, uRinde: NATUR.uRinde }, vertexShader: baumVs.replace('mix(1.,.5,smoothstep(24.,48.,d))', '.5'), fragmentShader: `precision highp float;varying vec3 vN,vP,vC;varying vec2 vU;${baumKopf}void main(){if(baum(0.).a<.4)discard;gl_FragColor=vec4(1.);}` }); return m; };
 // Weites Land unter dem Horizont am Tag: Felder, Hecken und Wäldchen, verschwindet im Dunst. Nachts unsichtbar, dort liegen die Lichter der Stadt
 export const landMat = () => Object.assign(mat(`
  vec2 q=vP.xz*mat2(.94,-.34,.34,.94),g=q/vec2(34.,22.); g.x+=h1(vec2(floor(g.y),3.))*.8; vec2 i=floor(g),f=fract(g); float D=distance(vP,uCam),h=h1(i),w=vn(q*.021+7.),e=min(min(f.x,1.-f.x)*34.,min(f.y,1.-f.y)*22.);

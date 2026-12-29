@@ -87,6 +87,8 @@ Häuser (`src/houses.js`, Dateien `src/cars/haus.bin` und `haus.webp`, Umwandler
 
 Wald von Akina (`src/wald.js`): dicht wie auf den Luftbildern der GSI, Reihen von vorn nach hinten. Die fernen Hänge sind ein geschlossenes Blätterdach (`dach` in `src/akina.js`, `kronenMat` in `src/shader.js`).
 
+3D-Bäume (`src/baum3d.js`, `baumMat` in `src/shader.js`, gebacken mit `tools/baum3d`): nah stehen in «Realistic» und «2000s» echte Bäume (Poly Haven, CC0), ab `uNah` ein Bild vom gleichen Baum. `board` in `src/world.js` stellt sie automatisch überall hin, wo ein grosser Baum neben der Strasse steht. Pixel bleibt gemalt.
+
 Schluss von Akina (`valley` in `src/akina.js`, Szene `ziel` in `src/hill.js`): die Gerade am Ortseingang von Ikaho mit dem Parkplatz vor dem kleinen Museum und den Autos der Zuschauer, danach dunkle Strasse.
 
 Tankstellen gibt es in den Orten aus `TANKS` (`src/biome.js`), etwa alle 1,2 km eine; `Track.station` sucht je Zone den geradesten Abschnitt mit Platz, `profile` macht die linke Seite dort eben.
