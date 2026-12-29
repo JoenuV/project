@@ -69,8 +69,8 @@ export function buildBeach({ T, r, i0, n, W, S0, gy, board, any, tube, beam, sol
   // Laternen mit Glaskugel
   for (let i = i0 + 5; i < end; i += 10) for (const g of [-1, 1]) { const d = g * (W + 1.5); rohr(i, d, .1, 4.4, .075, w1, .05, 6); board(i, d, 4.25, .95, .95, buv('kugel'), 0, two2, aero); }
   // Palmen: Reihe an der Promenade und lose am Strand
-  for (let i = i0 + 2; i < end; i += 5) { const z = 7.5 + r() * 2.5; board(i + ((r() * 3) | 0), -W - 3 - r() * 1.2, -.2, z, z, pic(r() < .5 ? 'palme1' : 'palme2'), .12, v(), aero); if (r() < .75) { const q = 7 + r() * 3; board(i + 1, W + 2.8 + r(), 0, q, q, pic(r() < .5 ? 'palme1' : 'palme2'), -.12, v(), aero); } }
-  for (let j = 0; j < 5; j++) put(any(), -W - 8 - r() * 7, 7 + r() * 4, r() < .5 ? 'palme1' : 'palme2', .15, -.15, 1, v());
+  for (let i = i0 + 2; i < end; i += 5) { const z = 11 + r() * 4.5; board(i + ((r() * 3) | 0), -W - 3.4 - r() * 1.4, -.2, z * .82, z, pic(r() < .5 ? 'palme1' : 'palme2'), .12, v(), aero); if (r() < .75) { const q = 10 + r() * 4.5; board(i + 1, W + 3 + r(), 0, q * .82, q, pic(r() < .5 ? 'palme1' : 'palme2'), -.12, v(), aero); } }
+  for (let j = 0; j < 5; j++) put(any(), -W - 8 - r() * 7, 10 + r() * 6, r() < .5 ? 'palme1' : 'palme2', .15, -.15, .82, v());
   for (let j = 0; j < 9; j++) put(any(), -W - 4.6 - r() * 9, 2.6, r() < .5 ? 'schirm1' : 'schirm2', .1, -.06); for (let j = 0; j < 3; j++) put(any(), -W - 4 - r() * 10, .7, 'ball', 0, -.03);
   if (r() < .6) put(any(), -W - 6 - r() * 3, 2.7, 'bretter', .2, -.15); if (r() < .4) put(any(), -W - 11, 5.4, 'turm', .2, -.2);
   // Auf dem Wasser: Segelboote, Delfine
@@ -83,7 +83,7 @@ export function buildBeach({ T, r, i0, n, W, S0, gy, board, any, tube, beam, sol
       if (r() < .5) for (let q = 0; q < 3; q++) { const c = t0 + .1 + q * .2; glanz.quad(P(c, D + 1, R + .1), P(c + .16, D + 1, R + .1), P(c + .16, D + 3, R + 1), P(c, D + 3, R + 1), undefined, [.05, .12, .3]); } // Solarzellen
       for (let q = 0; q < 3; q++) board(i + ((r() * w) | 0), D - 1.6 - r(), 0, 1.9, 1.6, pic(r() < .5 ? 'blumen' : 'busch'), -.2, one, aero); }
     else if (kind < .8) { const m = i + (w >> 1), z = r() < .5 ? 'schild1' : 'schild2'; board(m, W + 5.4, .1, 7.6, 3.8, buv(z), -.22, neon, aero); for (let q = 0; q < 5; q++) board(m - 1 + ((r() * 3) | 0), W + 3 + r() * 6, 0, 1.8, 1.5, pic('blumen'), -.2, one, aero); }
-    else for (let q = 0; q < 5; q++) { const d = W + 4 + r() * 9; board(i + ((r() * w) | 0), d, gy(i, d) - .1, 8 + r() * 3, 8 + r() * 3, pic(r() < .5 ? 'palme1' : 'palme2'), -.15, v(), aero); }
+    else for (let q = 0; q < 5; q++) { const d = W + 4 + r() * 9; const z = 10.5 + r() * 5; board(i + ((r() * w) | 0), d, gy(i, d) - .1, z * .82, z, pic(r() < .5 ? 'palme1' : 'palme2'), -.15, v(), aero); }
     i += w; }
   for (let j = 0; j < 16; j++) { const i = any(), d = W + 15 + r() * 12, z = 2.6 + r() * 2.4; board(i, d, gy(i, d) - .3, z * 1.3, z, pic(r() < .7 ? 'busch' : 'blumen'), -.2, v(.86, .16), aero); } for (let j = 0; j < 16; j++) { const g = r() < .3 ? -1 : 1, i = any(), d = g * (W + 2.5 + r() * 2); board(i, d, -.12, 1.5, .7, pic('gras'), 0, one, aero); }
   for (let j = 0; j < 7; j++) { const i = any(), z = 11 + r() * 9; board(i, W + 32 + r() * 16, 0, z * 2.6, z, pic('huegel'), -.1, one, aero); } // Hügel dahinter

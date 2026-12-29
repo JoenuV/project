@@ -45,7 +45,7 @@ export function cityTex() {
 const FRONT = [['zeile1', 8, 3], ['zeile2', 8, 3], ['ziegel', 4, 2.4], ['braun', 4, 2.4], ['gelb', 5, 2], ['creme', 8, .7], ['gruen', 5, 1.4], ['haus', 5, 1.6], ['laden', 3, 2.2], ['apart', 3, 2.4], ['surya', 3, .8], ['makmur', 4, .8], ['binbows', 9, 1.5]];
 export const WALK = HALF_W + 3.6; // hier beginnen die Häuser
 // Ein Abschnitt Stadt. h: Werkzeuge aus der Welt {pt, Buf}
-export function buildCity(T, i0, n, { pt, road, solid, city, haus, zapf, tube }, shop = false, tank = false) {
+export function buildCity(T, i0, n, { pt, road, solid, city, haus, zapf, tube, turm = city }, shop = false, tank = false) {
   const r = rng(i0 * 613 + 5), W = HALF_W, UV = 1 / 2048, e = 3;
   const cell = (a, b, w, h) => [(a + e) * UV, 1 - (b + h - e) * UV, (a + w - e) * UV, 1 - (b + e) * UV];
   const quad = (a, b, y0, y1, [u0, v0, u1, v1], col) => city.quad([a[0], a[1] + y0, a[2]], [b[0], b[1] + y0, b[2]], [b[0], b[1] + y1, b[2]], [a[0], a[1] + y1, a[2]], [u0, v0, u1, v0, u1, v1, u0, v1], col);
@@ -75,11 +75,12 @@ export function buildCity(T, i0, n, { pt, road, solid, city, haus, zapf, tube },
       }
       let w = 8 + ((r() * 4) | 0); if (end - i - w < 4) w = end - i;
       const H = 34 + r() * 34, D = g * (WALK + (tank && g < 0 ? 27 : 17)), B = D + g * 16, j = Math.min(end, i + w - 1), a = pt(T.node(i), D, .1), b = pt(T.node(j), D, .1), c = pt(T.node(i), B, .1), col = [.62, .68, .86], side = col.map((q) => q * .62);
-      const l = g < 0 ? [a, b] : [b, a], f = (r() * 8) | 0, tow = (h) => { const q = cell(f * 256, 0, 256, 1024); q[1] = q[3] - Math.min(1, h / 40) * (q[3] - q[1]); return q; };
-      for (let h = 0; h < H; h += 40) quad(...l, h, Math.min(H, h + 40), tow(Math.min(40, H - h)), col);
-      const sd = g < 0 ? [c, a] : [a, c]; for (let h = 0; h < H; h += 40) quad(...sd, h, Math.min(H, h + 40), tow(Math.min(40, H - h)), side); // Stirnseite zum Fahrer
-      const z = pt(T.node(j), B, .1), at = (o, y) => [o[0], o[1] + y, o[2]]; for (const [m, n] of g < 0 ? [[b, z], [z, c]] : [[z, b], [c, z]]) for (let h = 0; h < H; h += 40) quad(m, n, h, Math.min(H, h + 40), tow(Math.min(40, H - h)), side); // andere Seite und Rückwand, von der Strasse unsichtbar, aber nicht für die freie Kamera
-      solid.quad(at(a, H - .02), at(b, H - .02), at(z, H - .02), at(c, H - .02), undefined, [.17, .19, .25]); for (const [m, n] of [[a, b], [b, z], [z, c], [c, a]]) solid.quad(at(m, H - .1), at(n, H - .1), at(n, H + .5), at(m, H + .5), undefined, [.11, .13, .18]);
+      // Fassaden in Feldern zu 12 x 24 m (cars/turm.webp, tools/haus/turm.py). Jede Wand beginnt an einer anderen Stelle im Bild, sonst sehen alle Fenster gleich aus
+      const f = (r() * 4) | 0, z = pt(T.node(j), B, .1), at = (o, y) => [o[0], o[1] + y, o[2]], hell = .86 + r() * .3, ton = [hell, hell * (.97 + r() * .05), hell * (.93 + r() * .1)], st = f === 2 ? 3 : 24 / 7, top = Math.round(H / st) * st;
+      const wand = (p, q, k) => { const L = Math.hypot(q[0] - p[0], q[2] - p[2]), n = Math.max(1, Math.round(L / 12 * 2) / 2), v0 = ((r() * 6) | 0) * st; for (let x = 0; x < n - .01;) { const x1 = Math.min(n, x + 1), P = (u, y) => [p[0] + (q[0] - p[0]) * u / n, p[1] + y, p[2] + (q[2] - p[2]) * u / n], u0 = (f + .002) / 4, u1 = (f + (x1 - x) * .996 + .002) / 4; for (let y = 0; y < top - .01;) { const at0 = (y + v0) % 24, y1 = Math.min(top, y + 24 - at0), e = 1 / 1024, a0 = at0 / 24 + (at0 ? 0 : e), a1 = (at0 + y1 - y) / 24 - e; turm.quad(P(x, y), P(x1, y), P(x1, y1), P(x, y1), [u0, a0, u1, a0, u1, a1, u0, a1], ton.map((c) => c * k)); y = y1; } x = x1; } };
+      for (const [m, n, k] of g < 0 ? [[a, b, 1], [c, a, .82], [b, z, .82], [z, c, .7]] : [[b, a, 1], [a, c, .82], [z, b, .82], [c, z, .7]]) wand(m, n, k);
+      const dk = [.24, .24, .25]; solid.quad(at(a, top - .02), at(b, top - .02), at(z, top - .02), at(c, top - .02), undefined, [.30, .30, .31]); for (const [m, n] of [[a, b], [b, z], [z, c], [c, a]]) solid.quad(at(m, top - .1), at(n, top - .1), at(n, top + 1), at(m, top + 1), undefined, dk); // Brüstung
+      { const M = (u, v) => [0, 1, 2].map((k) => a[k] + (b[k] - a[k]) * u + (c[k] - a[k]) * v), kasten = (u, v, du, dv, h, col) => { const Q = [M(u, v), M(u + du, v), M(u + du, v + dv), M(u, v + dv)]; Q.forEach((q, k) => { const e = Q[(k + 1) % 4]; solid.quad(at(q, top), at(e, top), at(e, top + h), at(q, top + h), undefined, col); }); solid.quad(...Q.map((q) => at(q, top + h)), undefined, col.map((c) => c * 1.15)); }; kasten(.12 + r() * .2, .2 + r() * .2, .28, .3, 2.6 + r() * 1.4, [.34, .33, .32]); kasten(.6 + r() * .12, .3 + r() * .3, .16, .16, 1.6, [.42, .43, .44]); const m = M(.5, .5); solid.quad(at([m[0] - .08, m[1], m[2]], top), at([m[0] + .08, m[1], m[2]], top), at(m, top + 7), at(m, top + 7), undefined, [.5, .1, .08]); } // Treppenhaus, Kühler, Antenne
       i += w;
     }
   }

@@ -8,17 +8,18 @@ export const LANE = 2.4; // Startplätze links und rechts der Mitte
 export function rivalSpec(own, me, form = 0.94) {
   const s = { ...own, calm: me.calm, line: undefined, brake: me.brake };
   for (const k of ['top', 'acc', 'grip', 'slide', 'wet']) s[k] = lerp(me[k], own[k], 0.25) * (k === 'top' || k === 'acc' ? form : 1);
-  s.base = { top: s.top, acc: s.acc }; return s;
+  s.base = { top: s.top, acc: s.acc, slide: s.slide, brake: s.brake ?? 17 }; return s;
 }
 
 // Fahrer: folgt seiner Spur, schneidet Kurven leicht, driftet wenn der Griff nicht reicht, macht Platz
-export function rivalDriver() {
+// fair 0..1: hält das Rennen spannend. Liegt er vorn, nimmt er auch in den Kurven Tempo heraus, liegt er weit hinten, holt er auf
+export function rivalDriver(fair = 0) {
   let lane = null, drift = false;
   return (c, foe, dt) => {
     const { track: T, spec } = c, v = c.v, w = 1 + (spec.wet - 1) * c.wet, here = T.at(c.s), kn = T.at(c.s + v * 0.12).k;
     // Tempo: etwas schneller, wenn er zurückliegt, etwas langsamer, wenn er enteilt
-    const gap = c.s - foe.s, pace = clamp(1 - gap * 0.0045, 0.78, 1.06);
-    spec.top = spec.base.top * pace; spec.acc = spec.base.acc * pace;
+    const gap = c.s - foe.s, pace = clamp(1 - gap * (gap > 0 ? 0.0045 + 0.0035 * fair : 0.0045 - 0.002 * fair), 0.78 - 0.16 * fair, 1.06 + 0.16 * fair);
+    spec.top = spec.base.top * pace; spec.acc = spec.base.acc * pace; const curve = lerp(1, clamp(pace, 0.7, 1.12), fair); spec.slide = spec.base.slide * curve;
     if (lane === null) lane = c.d;
     let want = c.s < 60 ? c.d : clamp(T.at(c.s + v * 0.9).k * 110, -1, 1) * 2;
     const ds = foe.s - c.s, reachS = 9 + Math.max(0, v - foe.v) * 1.4;
@@ -70,7 +71,7 @@ export const STOP = 150; // so weit hinter dem Ziel wird geparkt
 
 // Ein Duell: zwei Autos, eine Strecke. Der Spieler steht links, der Gegner rechts.
 export class Duel {
-  constructor(me, foe) { this.me = me; this.foe = foe; this.bot = rivalDriver(); this.t = 0; this.tMe = 0; this.tFoe = 0; this.top = 0; this.end = me.track.finish; this.bump = 0; }
+  constructor(me, foe, fair = 0) { this.me = me; this.foe = foe; this.bot = rivalDriver(fair); this.t = 0; this.tMe = 0; this.tFoe = 0; this.top = 0; this.end = me.track.finish; this.bump = 0; }
   get gap() { return this.me.s - this.foe.s; }
   get won() { return this.tMe > 0 && !(this.tFoe > 0 && this.tFoe <= this.tMe); }
   // Nach dem Schritt des Spielers: Gegner bewegen, Rempler lösen, Ziel prüfen

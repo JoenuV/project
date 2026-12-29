@@ -5,7 +5,7 @@ import { inflateSync } from 'three/addons/libs/fflate.module.js';
 const SETS = { haus: {}, tank: {} }, setOf = (n) => (n.startsWith('tank') ? 'tank' : 'haus');
 export const load = (f, b, set = 'haus') => { Object.assign(SETS[set], { form: f, bild: b, raw: null }); };
 function open(set) { const o = SETS[set]; if (o.raw) return o; o.raw = inflateSync(o.form); const v = new DataView(o.raw.buffer, o.raw.byteOffset), l = v.getUint32(4, true); o.num = v.getUint32(0, true); o.kopf = JSON.parse(new TextDecoder().decode(o.raw.subarray(8, 8 + l))); o.at = 8 + l; return o; }
-export function houseTex(set = 'haus') { const c = document.createElement('canvas'), t = new THREE.CanvasTexture(c), im = new Image(); c.width = c.height = 4; c.getContext('2d').fillRect(0, 0, 4, 4); t.anisotropy = 8; im.onload = () => { t.dispose(); c.width = im.width; c.height = im.height; c.getContext('2d').drawImage(im, 0, 0); t.needsUpdate = true; }; im.src = SETS[set].bild; return t; }
+export function houseTex(set = 'haus', src) { const c = document.createElement('canvas'), t = new THREE.CanvasTexture(c), im = new Image(); c.width = c.height = 4; c.getContext('2d').fillRect(0, 0, 4, 4); t.anisotropy = 8; im.onload = () => { t.dispose(); c.width = im.width; c.height = im.height; c.getContext('2d').drawImage(im, 0, 0); t.needsUpdate = true; }; im.src = src ?? SETS[set].bild; return t; }
 export const boden = () => open('tank').kopf.boden; // Asphalt der Tankstelle im Bild [x, y, Breite, Höhe], 0..1
 // Breite, wie weit etwas vorsteht, Tiefe, Höhe
 export const size = (n) => { const { kopf } = open(setOf(n)); const [, , w, f, d, h] = kopf[n]; return { w, f, d, h }; };

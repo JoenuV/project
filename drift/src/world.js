@@ -5,7 +5,7 @@ import { cityTex, buildCity } from './city.js';
 import { shopTex, buildShop } from './shop.js';
 import { tofuTex, tofu } from './tofu.js';
 import { houseTex } from './houses.js';
-import './housefile.js';
+import { turm as turmBild } from './housefile.js';
 import { suburbTex, buildSuburb, buildTank, wegweiser } from './suburb.js';
 import { buildHill } from './hill.js';
 import { GATE } from './physics.js';
@@ -89,7 +89,7 @@ export class World {
     if (T.fly) { this.m.city ??= cityMat(cityTex(), 1); this.air ??= skyMats(spriteMat); }
     if (bio === 'himmel') { const G = new THREE.Group(); buildSky(T, i0, SEG, G, Buf, this.m, this.air); return G; }
     if (bio === 'stadt') {
-      this.m.city ??= cityMat(cityTex(), 1); const city = new Buf(), haus = new Buf(), G = new THREE.Group(); if (!T.fly) { this.rim(T, i0, pt, ground, () => -.3, undefined, [-1, 1]); for (let i = i0; i < i0 + SEG; i += 2) for (const g of [-1, 1]) solid.quad(pt(T.node(i), g * 7, -.28), pt(T.node(i), g * RIM[0], -.3), pt(T.node(i + 2), g * RIM[0], -.3), pt(T.node(i + 2), g * 7, -.28), undefined, [.17, .19, .25]); G.add(ground.mesh(this.m.ground)); } const shop = S0 === T.home; buildCity(T, i0, SEG, { pt, road, solid, city, haus, zapf, tube }, shop, tank); if (zapf.i.length) G.add(zapf.mesh(this.tank)); if (T.scene?.(k + 1) === 'tank') { wegweiser({ i0, board, beam, tube, town }, -W - 2.6, .6); G.add(town.mesh(this.m.town ??= cityMat(suburbTex()))); } if (haus.i.length) G.add(haus.mesh(this.houses));
+      this.m.city ??= cityMat(cityTex(), 1); const city = new Buf(), haus = new Buf(), turm = new Buf(), G = new THREE.Group(); if (!T.fly) { this.rim(T, i0, pt, ground, () => -.3, undefined, [-1, 1]); for (let i = i0; i < i0 + SEG; i += 2) for (const g of [-1, 1]) solid.quad(pt(T.node(i), g * 7, -.28), pt(T.node(i), g * RIM[0], -.3), pt(T.node(i + 2), g * RIM[0], -.3), pt(T.node(i + 2), g * 7, -.28), undefined, [.17, .19, .25]); G.add(ground.mesh(this.m.ground)); } const shop = S0 === T.home; buildCity(T, i0, SEG, { pt, road, solid, city, haus, zapf, tube, turm }, shop, tank); if (turm.i.length) G.add(turm.mesh(this.m.turm ??= cityMat(houseTex('haus', turmBild), 2))); if (zapf.i.length) G.add(zapf.mesh(this.tank)); if (T.scene?.(k + 1) === 'tank') { wegweiser({ i0, board, beam, tube, town }, -W - 2.6, .6); G.add(town.mesh(this.m.town ??= cityMat(suburbTex()))); } if (haus.i.length) G.add(haus.mesh(this.houses));
       if (shop) { const own = new Buf(); buildShop(T, { solid, city: own }); G.add(own.mesh(this.m.shop), tofu(T, this.m.tofu)); }
       G.add(road.mesh(this.m.road), solid.mesh(this.m.solid), city.mesh(this.m.city)); this.gate(G, i0, pt); if (T.fly) buildSky(T, i0, SEG, G, Buf, this.m, this.air); return G;
     }

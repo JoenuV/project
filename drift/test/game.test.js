@@ -25,6 +25,8 @@ import { readFileSync } from 'node:fs';
 import { load, size } from '../src/houses.js';
 import { buildCity, WALK } from '../src/city.js';
 import { buildKueste } from '../src/kueste.js';
+import { mensch } from './mensch.js';
+import { HELP } from '../src/physics.js';
 import { buildSuburb, PATH } from '../src/suburb.js';
 load(readFileSync(new URL('../src/cars/haus.bin', import.meta.url)), ''); // Formen der Häuser
 load(readFileSync(new URL('../src/cars/tank.bin', import.meta.url)), '', 'tank');
@@ -541,4 +543,14 @@ test('Strand in Realistic: Palmen, Gras, Schirme und Häuser lassen die Strasse 
     buildKueste({ T, i0, n: 30, W, gy: () => 0, board, tube, beam, pt, ...B }); most = Math.max(most, B.palm.p.length / 12 * 2);
     for (const m in B) { assert.ok(B[m].p.length > 100 && B[m].p.every(Number.isFinite), m); for (let v = 0; v < B[m].p.length; v += 3) { const [x, y, z] = B[m].p.slice(v, v + 3); let b = null, best = 1e9; for (let i = i0 - 2; i < i0 + 33; i++) { const q = T.node(i), e = (q.x - x) ** 2 + (q.z - z) ** 2; if (e < best) { best = e; b = q; } } if (y - b.y < 2.6 && y - b.y > .05) assert.ok(Math.sqrt(best) > W + .05, m + ' auf der Strasse ' + Math.sqrt(best).toFixed(2)); } } } }
   console.log('Palmen je 60 m: höchstens', most, 'Dreiecke'); assert.ok(most < 16000);
+});
+test('Fahrhilfe: ein gewöhnlicher Mensch kommt mit jedem Auto durch Berg und Haarnadeln, ohne Hilfe nicht', () => {
+  const H = 1 / 120; for (const fixed of [false, true]) for (const spec of CARS) for (const wet of [false, true]) { let hits = 0, km = 0, drift = 0; for (let s = 1; s < 3; s++) { const T = new Track(s * 17, false, 'berg:nacht'), c = newCar(T, spec, wet, 0), M = mensch(s); c.assist = HELP[2]; c.fixed = fixed; for (let i = 0; i < 120 * 60; i++) { T.ensure(c.s + 900); step(c, M(c, H), H); hits += !!c.hit; drift += c.drift ? H : 0; assert.ok(Number.isFinite(c.x)); } km += c.s / 1000; assert.ok(c.harm < .1, spec.id + ' Schaden ' + c.harm); }
+    assert.ok(hits <= km, `${spec.id} ${fixed} ${wet}: ${hits} Aufpralle auf ${km.toFixed(1)} km`); assert.ok(km > 2.6, spec.id + ' zu langsam ' + km); assert.ok(drift > 20, spec.id + ' driftet kaum'); }
+  const T = new Track(17, false, 'berg:nacht'), c = newCar(T, CARS[0], false, 0), M = mensch(1); let n = 0; for (let i = 0; i < 120 * 60; i++) { T.ensure(c.s + 900); step(c, M(c, H), H); n += !!c.hit; } assert.ok(n > 5, 'Vergleich ohne Hilfe');
+});
+test('Akina mit Fahrhilfe: ein Mensch gewinnt oft, aber nicht immer, und es bleibt knapp. Wer nichts tut, verliert', () => {
+  const H = 1 / 120, lauf = (id, s, M) => { const spec = CARS[id], T = new Akina(s), me = newCar(T, spec, false, -LANE), foe = newCar(T, rivalSpec(CARS[(id + s) % CARS.length], spec, .94), false, LANE), D = new Duel(me, foe, 1); me.assist = 1; let i = 0; for (; i < 120 * 400 && !D.tMe; i++) { step(me, M(me, H), H); D.step(H); } assert.ok(D.tMe, spec.id + ' kommt nicht an'); return [D.won, me.s - foe.s]; };
+  let won = 0, lazy = 0; const n = 6; for (let i = 0; i < n; i++) { const [w, gap] = lauf(i, i + 1, mensch(i + 40)); won += w; assert.ok(gap < 260, 'zu einfach ' + gap); if (i < 3) lazy += lauf(i, i + 1, () => ({ steer: 0, drift: false, brake: false }))[0]; }
+  console.log('Akina: Mensch gewinnt', won, 'von', n, ', ohne Lenken', lazy, 'von 3'); assert.ok(won >= n / 2 && lazy <= 1);
 });
