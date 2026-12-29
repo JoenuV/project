@@ -73,7 +73,7 @@ export class Tyres {
   // i: v, phi, beta, drift, spin, grip (Querbeschleunigung), wet 0..1, dust 0..1, air, brake, burn (durchdrehende Räder im Stand 0..1)
   step(dt, i) {
     const ev = []; if (!(dt > 0)) return ev; const v = Math.abs(i.v), on = i.air ? 0 : 1; this.t += dt; let dp = this.phi == null ? 0 : i.phi - this.phi; dp -= TAU * Math.round(dp / TAU); this.phi = i.phi; this.lat = ease(this.lat, clamp(Math.abs(dp / dt) * v / i.grip, 0, 2), 10, dt);
-    const ang = i.spin ? 1 : i.drift ? Math.abs(i.beta) : 0, slide = clamp((ang - .05) / .72, 0, 1) ** .7 * clamp((v - 4) / 11, 0, 1), edge = i.drift || i.spin ? 0 : clamp((this.lat - .72) / .5, 0, 1) * clamp((v - 12) / 14, 0, 1), lock = i.brake ? clamp((v - 14) / 26, 0, 1) * .4 : 0, burn = i.burn ?? 0;
+    const ang = i.spin ? 1 : i.drift ? Math.abs(i.beta) : 0, slide = clamp((ang - .05) / .72, 0, 1) ** .7 * clamp((v - 4) / 11, 0, 1), edge = i.drift || i.spin ? 0 : clamp((this.lat - .72) / .5, 0, 1) * clamp((v - 12) / 14, 0, 1), lock = (i.lock ?? i.brake) ? clamp((v - 14) / 26, 0, 1) * .4 : 0, burn = i.burn ?? 0;
     const s = Math.max(slide, edge * .45, lock, burn) * on, dry = (1 - .88 * i.wet) * (1 - i.dust);
     if (i.drift && i.drift !== this.drift && v > 9 && on) ev.push(this.drift ? 'swing' : 'break'); this.drift = i.drift;
     const to = (k, x, up = 16, down = 9) => { this[k] = ease(this[k], x, x > this[k] ? up : down, dt); };

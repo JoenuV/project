@@ -48,7 +48,7 @@ export const START = 6; // Startplatz
 export function newCar(track, spec, wet, d = 0, s = START) {
   const p = track.at(s);
   return { track, spec, wet: +wet, x: p.x + Math.cos(p.a) * d, y: p.y, z: p.z + Math.sin(p.a) * d, phi: p.a, beta: 0, v: 0, s, d, steer: 0,
-    drift: 0, driftT: 0, manji: 0, flick: 0, glide: 0, sway: 0, idle: 0, swung: false, peak: 0, fixed: false, spin: 0, whirl: 0, whip: 0, wayL: 9, wayR: 9, spinT: 0, alt: 0, climb: 0, air: 0, spun: 0, back: 0, valet: false, pit: 0, served: -1, flipT: 0, held: 9, sweep: 0, side: 0, aim: 0, turn: 0, boost: 0, hit: 0, braking: false, k: 0, gap: 9, touch: 0, touchAt: 0, harm: 0, rest: 0, assist: 0, care: 1, slow: 0 };
+    drift: 0, driftT: 0, manji: 0, flick: 0, glide: 0, sway: 0, idle: 0, swung: false, peak: 0, fixed: false, spin: 0, whirl: 0, whip: 0, wayL: 9, wayR: 9, spinT: 0, alt: 0, climb: 0, air: 0, spun: 0, back: 0, valet: false, pit: 0, served: -1, flipT: 0, held: 9, sweep: 0, side: 0, aim: 0, turn: 0, boost: 0, hit: 0, braking: false, kraft: 0, blockiert: false, k: 0, gap: 9, touch: 0, touchAt: 0, harm: 0, rest: 0, assist: 0, care: 1, slow: 0 };
 }
 // Wohin die Nase zeigt: Fahrtrichtung, Driftwinkel und Pirouette
 export const head = (c) => c.phi + c.beta + (c.spin || 0);
@@ -239,7 +239,7 @@ export function step(c, input, dt) {
   const w = 1 + (spec.wet - 1) * c.wet * (1 - c.air); // wet: 0 trocken bis 1 nass, dazwischen trocknet die Strasse
   const s0 = c.steer; c.steer = ease(c.steer, c.spin && !c.undo ? 0 : clamp(input.steer, -1, 1), 11, dt); const swipe = (c.steer - s0) / dt;
   c.hit = 0; c.flick = 0;
-  const druck = Math.min(1, +input.brake || 0); c.braking = druck > 0; c.druck = c.drift || Math.abs(c.steer) > .1 ? druck : 0; twirl(c, input, dt);
+  const druck = Math.min(1, +input.brake || 0); c.braking = druck > 0; c.kraft = druck; c.blockiert = druck > 0.93 && c.v > 9; /* erst dann gibt es Spuren, Rauch und Quietschen */ c.druck = c.drift || Math.abs(c.steer) > .1 ? druck : 0; twirl(c, input, dt);
   // Auf dem Rastplatz bis zum Stillstand gebremst: das Auto bleibt geparkt, bis man nach dem Loslassen wieder lenkt oder Drift drückt
   if (c.rest) {
     const go = input.drift || Math.abs(input.steer) > 0.4; if (!input.brake && !go) c.rest = 2;

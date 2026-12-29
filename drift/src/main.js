@@ -396,9 +396,9 @@ function boot() {
   function wing() { if (mode !== 'drive' || way || leap || !car.spec.fly || track.fly || car.pit || car.rest) return; car.up = !car.up; snd.blip(car.up ? [330, 494, 740] : [740, 494, 330], .07); if (car.up) { trail = Math.max(trail, .5); bang(.9); } navigator.vibrate?.(25); }
   function effects(dt) {
     engine(dt);
-    const h = head(car), rx = Math.cos(h), rz = Math.sin(h), slip = car.spin ? .8 : car.drift ? Math.abs(car.beta) : 0, lit = clamp((car.v - 14) / 22, 0, 1) * (.45 + slip) + (car.braking ? .3 : 0);
+    const h = head(car), rx = Math.cos(h), rz = Math.sin(h), slip = car.spin ? .8 : car.drift ? Math.abs(car.beta) : 0, lit = clamp((car.v - 14) / 22, 0, 1) * (.45 + slip) + .3 * clamp((car.kraft - .6) / .35, 0, 1); // Lichtstreifen werden erst bei starkem Bremsen kräftiger
     model.lamps.forEach((l, i) => { v3.copy(l).applyMatrix4(model.body.matrixWorld); trails[i].update(v3, rx, rz, Math.min(1, lit) * (lamp === false && !car.braking ? 0 : 1) * (1 - .9 * sun) * (track.fly ? 1 : 1 - car.air)); });
-    const air = hovers(model), skid = !air && (launch > .25 || car.drift || car.spin || (car.braking && car.v > 6 && !park)); smokeT -= dt; if (model.flux) flux(dt);
+    const air = hovers(model), skid = !air && (launch > .25 || car.drift || car.spin || (car.blockiert && !park && !car.pit)); smokeT -= dt; if (model.flux) flux(dt);
     [2, 3].forEach((w, i) => {
       v3.setFromMatrixPosition(model.wheels[w].st.matrixWorld); v3.y = track.at(car.s - 1.2).y + .02; skids.add(i, skid ? v3 : null, rx, rz);
       if (skid && smokeT <= 0) puffs.emit(v3.x, v3.y + .2, v3.z, { size: .45 + Math.random() * .3, grow: wet ? 1.1 : 2.1, max: wet ? .45 : .85, vx: Math.sin(car.phi) * car.v * .25 + (Math.random() - .5) * 2, vz: -Math.cos(car.phi) * car.v * .25 + (Math.random() - .5) * 2 });
@@ -417,7 +417,7 @@ function boot() {
   }
   // Der Gegner: Rauch, Reifenspuren, Rücklichtbahnen, Funken beim Rempeln
   function foeFx(dt) {
-    const c = foe, h = head(c), rx = Math.cos(h), rz = Math.sin(h), slip = c.drift ? Math.abs(c.beta) : 0, lit = clamp((c.v - 14) / 22, 0, 1) * (.45 + slip) + (c.braking ? .3 : 0), skid = !hovers(foeM) && (c.drift || launch > .25 || (c.braking && c.v > 6));
+    const c = foe, h = head(c), rx = Math.cos(h), rz = Math.sin(h), slip = c.drift ? Math.abs(c.beta) : 0, lit = clamp((c.v - 14) / 22, 0, 1) * (.45 + slip) + .3 * clamp((c.kraft - .6) / .35, 0, 1), skid = !hovers(foeM) && (c.drift || launch > .25 || c.blockiert);
     foeM.lamps.forEach((l, i) => { v3.copy(l).applyMatrix4((foeM.rig ?? foeM.body).matrixWorld); trails[2 + i].update(v3, rx, rz, Math.min(1, lit) * (1 - .9 * sun)); }); const puff = (foeSmoke -= dt) <= 0; if (puff) foeSmoke = .05;
     [2, 3].forEach((w) => { v3.setFromMatrixPosition(foeM.wheels[w].st.matrixWorld); v3.y = track.at(c.s - 1.2).y + .02; skids.add(w, skid ? v3 : null, rx, rz); if (skid && puff) puffs.emit(v3.x, v3.y + .2, v3.z, { size: .4 + Math.random() * .3, grow: wet ? 1.1 : 1.9, max: wet ? .4 : .7, vx: Math.sin(c.phi) * c.v * .3 + (Math.random() - .5) * 2, vz: -Math.cos(c.phi) * c.v * .3 + (Math.random() - .5) * 2 }); });
     const k = duel.bump; duel.bump = 0; if (k < .6) return; if (k > 3) harm(car, (k - 2) * .012); const y = track.at(car.s).y + .5, mx = (car.x + c.x) / 2, mz = (car.z + c.z) / 2;
@@ -459,7 +459,7 @@ function boot() {
   // Ton: Motor und Reifen reagieren auf Gas, Gang, Steigung, Winkel, Nässe und Untergrund, der Hall auf die Umgebung
   const ROOM = { stadt: .34, vorort: .13, berg: .12, bambus: .1, sakura: .05, schlucht: .3, ruine: .3 };
   function engines(dt, live) {
-    const b = track.biome(car.s), air = !!track.fly || car.alt > .3, scene = track.scene?.(Math.floor(car.s / 60)), dust = WEST[b] || early() ? .85 : 0, i = { v: car.v, brake: car.braking, drift: car.drift, beta: car.beta, spin: car.spin, air, slope: air ? 0 : (track.at(car.s + 6).y - track.at(car.s).y) / 6, launch: mode === 'drive' ? launch : 0, rev: mode === 'count' ? Math.min(1.03, revving()) : null };
+    const b = track.biome(car.s), air = !!track.fly || car.alt > .3, scene = track.scene?.(Math.floor(car.s / 60)), dust = WEST[b] || early() ? .85 : 0, i = { v: car.v, brake: car.braking, lock: car.blockiert, drift: car.drift, beta: car.beta, spin: car.spin, air, slope: air ? 0 : (track.at(car.s + 6).y - track.at(car.s).y) / 6, launch: mode === 'drive' ? launch : 0, rev: mode === 'count' ? Math.min(1.03, revving()) : null };
     const ev = live ? [...mot.step(dt, i), ...tyres.step(dt, { ...i, phi: car.phi, grip: car.spec.grip, wet: rainK, dust, burn: Math.max(burn * .8, launch * .75) })] : []; snd.drive(dt, mot, tyres, ev, { v: car.v, wet: live ? rainK : 0, air, room: air ? 0 : scene === 'galerie' ? .6 : ROOM[b] ?? 0, live });
     // Das nächste andere Auto hört man von der Seite, auf der es ist, im Vorbeifahren mit Doppler
     let o = foe && mode !== 'end' ? foe : null, far = 60, id = o && CARS[foeI].id, r = 0, l = 0; if (o) { if (dt) foeEar.step(dt, { v: o.v, brake: o.braking, drift: o.drift, beta: o.beta, rev: mode === 'count' ? Math.min(1, revving() * .9) : null }); r = foeEar.rpm; l = foeEar.load; }
