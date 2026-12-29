@@ -38,10 +38,10 @@ export class Film {
   }
   size(w, h) { this.rt.setSize(w, h); const a = Math.max(2, w >> 2), b = Math.max(2, h >> 2); this.a.setSize(a, b); this.b.setSize(a, b); this.d = [1 / a, 1 / b]; this.pick.uniforms.d.value.set(1 / w, 1 / h); this.out.uniforms.r.value = w / h; }
   pass(gl, m, to) { this.q.material = m; gl.setRenderTarget(to); gl.render(this.scene, this.cam); }
-  render(gl, scene, cam, v, day) {
+  render(gl, scene, cam, v, day, ziel = null) {
     gl.setRenderTarget(this.rt); gl.render(scene, cam); const s = this.soft.uniforms; this.pass(gl, this.pick, this.a);
     for (const k of [1, 2]) { s.t.value = this.a.texture; s.d.value.set(this.d[0] * k, 0); this.pass(gl, this.soft, this.b); s.t.value = this.b.texture; s.d.value.set(0, this.d[1] * k); this.pass(gl, this.soft, this.a); }
-    this.out.uniforms.v.value = v; this.out.uniforms.day.value = day; this.pass(gl, this.out, null);
+    this.out.uniforms.v.value = v; this.out.uniforms.day.value = day; this.pass(gl, this.out, ziel);
   }
 }
 

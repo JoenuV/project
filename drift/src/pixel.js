@@ -20,7 +20,7 @@ export class Pixel {
           c+=(b4(gl_FragCoord.xy)-.47)*(.04+.05*max(c.r,max(c.g,c.b)));
           float best=9.;vec3 o=c;for(int i=0;i<${ALL.length};i++){if(i>=${PALETTE.length}&&(i<${PALETTE.length + DUST.length}?n!=1&&n!=3:n<2))continue;vec3 d=(pal[i]-c)*vec3(.9,1.15,.8);float q=dot(d,d);if(q<best){best=q;o=pal[i];}}
           gl_FragColor=vec4(o,1.);}` });
-    this.mode = (dust, sun) => { m.uniforms.n.value = (dust ? 1 : 0) + (sun ? 2 : 0); }; const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m); q.frustumCulled = false; this.scene.add(q);
+    this.t = m.uniforms.t; this.mode = (dust, sun) => { m.uniforms.n.value = (dust ? 1 : 0) + (sun ? 2 : 0); }; const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m); q.frustumCulled = false; this.scene.add(q);
   }
-  render(gl, scene, cam) { gl.setRenderTarget(this.rt); gl.render(scene, cam); gl.setRenderTarget(null); gl.render(this.scene, this.cam); }
+  render(gl, scene, cam, lab) { gl.setRenderTarget(this.rt); gl.render(scene, cam); this.t.value = lab ? lab(this.rt.texture, this.rt.depthTexture, true) : this.rt.texture; gl.setRenderTarget(null); gl.render(this.scene, this.cam); }
 }

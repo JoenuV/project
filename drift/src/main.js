@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Track, HALF_W } from './track.js';
 import { CARS, carAt, FLEET, START, newCar, step, head, newRun, score, harm, SMOKE, OVER, HELP } from './physics.js';
+import { Lab, REGLER, FILTER, FRAME, stufe, tiefe } from './lab.js';
 import { U, landMat, looks, realize } from './shader.js';
 import { buildCar } from './car.js';
 import { BIOMES, WEST, LAND, DAY, GOLD, chosen, timeOf, code, nameOf } from './biome.js';
@@ -97,7 +98,12 @@ function boot() {
     const t = offen.shift(); if (t) gl.initTexture(t);
   }
   const frisch = () => { for (const g of world.chunks.values()) if (g.userData.echt !== echt) { g.userData.echt = echt; realize(g); } }; // Abschnitte, die erst nach einem Look-Wechsel gebaut wurden
-  const draw = () => (leer = false, dress(), stage(), frisch(), px ? pixel.render(gl, scene, cam) : bild === 'retro' ? film.render(gl, scene, cam, ink.calm || photo || opening || (mode !== 'drive' && mode !== 'pause') ? 0 : clamp((car.v - 14) / 34, 0, 1) + (car.boost > 0 ? .35 : 0), sun) : bild === 'normal' && real?.ready && real.ok ? shoot3d() : gl.render(scene, cam));
+  // Fotomodus: Unschärfe und Farben. Pixel Art bekommt sie vor dem Raster, die anderen Looks ganz am Schluss
+  let lab = null, labor = null; const kammer = () => { const w = photo?.w, on = !!lab?.an(w) || (w && (lab ??= new Lab()).an(w)), z = on && w.blur > .004, G = gl.domElement; if (px) tiefe(pixel.rt, !!z); else if (bild === 'retro' && film) tiefe(film.rt, !!z); labor = null; if (!on || (bild === 'normal' && !(real?.ready && real.ok))) return;
+    const b = G.width, h = G.height; if (px) { lab.out.setSize(b, h); labor = (t, d) => { lab.entwickle(gl, t, d, cam, w, photo.weit ?? 8, fein, lab.out, b, h); return lab.out.texture; }; } else { lab.rt.setSize(b, h); labor = lab.rt; } };
+  const fertig = () => { if (labor?.isWebGLRenderTarget) lab.entwickle(gl, labor.texture, photo.w.blur > .004 ? (bild === 'retro' ? film.rt : real.main).depthTexture : null, cam, photo.w, photo.weit ?? 8, fein, null, labor.width, labor.height); };
+  const draw = () => (leer = false, dress(), stage(), frisch(), kammer(), malen0(), fertig());
+  const malen0 = () => (px ? pixel.render(gl, scene, cam, labor) : bild === 'retro' ? film.render(gl, scene, cam, ink.calm || photo || opening || (mode !== 'drive' && mode !== 'pause') ? 0 : clamp((car.v - 14) / 34, 0, 1) + (car.boost > 0 ? .35 : 0), sun, labor) : bild === 'normal' && real?.ready && real.ok ? shoot3d() : gl.render(scene, cam));
   const paintAs = (v) => { bild = v; px = v === 'pixel'; if (echt && v !== 'normal') { echt = false; looks(false, scene); } retro(v !== 'pixel', v === 'normal'); resize(); }
   // «Realistic»: was gemalt oder gemogelt ist (Himmel, Lichtkegel, runde Schatten, Lichtbahnen), bleibt weg, dafür rechnet real.js alles aus
   let real0 = 0, teile = 0, takt = 0; function shoot3d() {
@@ -105,7 +111,7 @@ function boot() {
     { const k = Math.round((car.s - DACH[0]) / 60), an = sun < .5 && !track.fly && mode !== 'garage' && track.scene?.(k) === 'tank'; if (an) { const q = track.at(k * 60 + DACH[0]); U.uDach.value.set(q.x + Math.cos(q.a) * DACH[1], q.y + DACH[2], q.z + Math.sin(q.a) * DACH[1], 1.3 * (1 - sun * 2)); } else U.uDach.value.w = 0; } // Licht der Tankstelle auf den Autos
     if (!echt) { echt = true; looks(true, scene); U.uDeep.value = real.ao.texture; } frisch(); const kids = scene.children.length + (dressed ? 1e4 : 0) + crowd.used.size * 100; if (kids !== teile || !(++takt % 40)) { teile = kids; realize(scene); } /* später gebaute Teile */
     const b = track.fly ? 'stadt' : track.biome(spot()), t = performance.now(), dt = clamp((t - real0) / 1000, .004, .05), city = b === 'stadt' || b === 'himmel' ? 1 : 0; real0 = t; cityK += (city - cityK) * (photo || mode === 'garage' ? 1 : .03); const boxes = [[car, model], ...(foe ? [[foe, foeM]] : []), ...(flow ? flow.cars.slice(0, 4).map((c) => [c, models[c.model]]) : [])].map(([c, m]) => ({ id: m.root.id, m: m.root.matrixWorld, size: [c.spec.box[1] + .22, 1.35, c.spec.box[0] + .25] }));
-    real.render(gl, scene, cam, { dt, gain: mode === 'garage' ? 2.3 : 1, day: early() ? .5 : sun, wet: rainK, city: track.fly && track.lift(car.s) > 38 ? cityK * .25 : cityK, still: !!photo || mode === 'pause' || mode === 'garage' || ink.calm, mirror: rainK > .05 || b === 'reis' || b === 'strand' || b === 'stadt' || b === 'vorort', near: !!city, close: mode === 'garage' || (photo && !photo.free), boxes, chunks: world.chunks.values(), hide: [dome, heaven, times.dusk, shades.o, ghosts.o, ...beams, ...trails.map((q) => q.o)] });
+    real.render(gl, scene, cam, { dt, ziel: labor, gain: mode === 'garage' ? 2.3 : 1, day: early() ? .5 : sun, wet: rainK, city: track.fly && track.lift(car.s) > 38 ? cityK * .25 : cityK, still: !!photo || mode === 'pause' || mode === 'garage' || ink.calm, mirror: rainK > .05 || b === 'reis' || b === 'strand' || b === 'stadt' || b === 'vorort', near: !!city, close: mode === 'garage' || (photo && !photo.free), boxes, chunks: world.chunks.values(), hide: [dome, heaven, times.dusk, shades.o, ghosts.o, ...beams, ...trails.map((q) => q.o)] });
   }
   const home = {}; // Strecke der Garage, bleibt beim Autowechsel stehen
   function setup(seed) {
@@ -171,7 +177,7 @@ function boot() {
     const p = track.at(c.s), g = (track.at(c.s + 2).y - p.y) / 2, h = head(c), r = m.root;
     r.rotation.order = 'YXZ'; r.position.set(c.x, p.y + c.alt, c.z); r.rotation.set(Math.atan(g * Math.cos(h - p.a)) + (c.air ? c.climb / Math.max(15, c.v) * .8 : 0), -h, 0);
     m.body.rotation.z = clamp(c.beta * .09 + c.steer * c.v * .0012 + (c.spin ? c.whirl * .02 : 0), -.1, .1); m.nose = (m.nose ?? 0) + ((c.braking ? -.025 : .008) - (m.nose ?? 0)) * (1 - Math.exp(-dt * 9)); m.body.rotation.x = m.nose + launch * .035; /* nickt weich ein */ if (c.air) { m.body.rotation.z -= c.air * (c.steer * .34 + clamp(c.k * c.v, -1, 1) * .16); m.body.rotation.z += Math.sin(U.uT.value * 1.7) * .018 * c.air; } if (burn) m.body.rotation.z += (Math.random() - .5) * .014 * burn;
-    for (const w of m.wheels) { w.sp.rotation.x -= ((c.v / (m.R ?? .31)) * (w.front ? 1 : c.drift ? 1.5 : 1) + (w.front ? 0 : burn * 60)) * dt; if (w.front) w.st.rotation.y = -(c.drift ? -c.beta * .75 + c.steer * .1 : c.steer * .4); }
+    for (const w of m.wheels) { w.sp.rotation.x -= ((c.v / (m.R ?? .31)) * (w.front ? 1 : c.drift ? 1.5 : 1) + (w.front ? 0 : burn * 60)) * dt; if (w.front) w.st.rotation.y = photo?.w && c === car && photo.w.wheels !== .5 ? (.5 - photo.w.wheels) * 1.4 : -(c.drift ? -c.beta * .75 + c.steer * .1 : c.steer * .4); }
     m.pop?.(m.fly && !track.fly ? clamp((c.alt ?? 0) / .9, 0, 1) : Math.max(0, c === car || mode === 'count' ? popK : popO)); m.fly?.(track.fly ? track.lift(c.s) + c.alt : c.alt ?? 0); if (m.thrust) { const t = c === car ? Math.max(.95 * clamp((c.air ?? 0) * 1.2, 0, 1), surge, trail > 0 ? 1 : 0, lamp === false ? 0 : .1 + .3 * clamp(c.v / 40, 0, 1)) : .2; m.power = (m.power ?? 0) + (t - (m.power ?? 0)) * (1 - Math.exp(-dt * 7)); m.thrust(m.power * (.92 + .08 * Math.sin(U.uT.value * 41))); } /* Licht aus den Düsen: wenig beim Fahren, voll in der Luft und vor dem Zeitsprung */ if (c === car && leap) r.visible = false; cover(m, dt); m.seat?.(c !== car || !blown); m.brake((c.braking || (mode === 'garage' && lamp !== false)) && (c !== car || lit === 1));
     if (c === car && blown) { const t = blown.t, u = clamp(t / .62, 0, 1); r.position.y += 3.4 * u * (1 - u); r.rotation.x += Math.sin(u * 3.14) * .2; m.body.rotation.z += Math.sin(u * 3.14) * blown.side * .3 + blown.side * .035 * u; } // hochgeschleudert
     m.lights((c === car ? own : c.crashed || !others() ? 0 : 1) * (c === car || c === foe ? Math.min(1, glim) : 1), sun, !!photo && sun > .5); r.updateMatrixWorld();
@@ -185,16 +191,16 @@ function boot() {
   // Fotomodus: die Welt steht still, die Kamera kreist frei um das Auto. Aus der Pause und aus der Garage
   function shoot(on) {
     if (on === !!photo) return; const inn = mode === 'garage';
-    if (on) { if (!inn && (mode !== 'pause' || pause.was !== 'drive')) return; close(); snd.start(); const big = 1, port = cam.aspect < 1; photo = new Eye(inn ? orb : car.d - car.beta > 0 ? -.72 : .72, inn ? Math.max(.08, tilt) : .13, port, big); photo.bild = bild; photo.sun = null; photo.old = [cam.position.clone(), cam.quaternion.clone(), cam.up.clone(), cam.fov]; held = null; fingers.clear(); keys.clear(); $('camt').classList.toggle('off', store.get('fotos', 0) > 2); }
-    else { const { bild: p, old: o, sun: s, free: f } = photo; if (photo.auto) lamp = null; if (inn) { orb = photo.turn; idle = 0; spin = 0; } photo = null; if (f && !inn) world.update(car.s, 99, BACK); if (p !== bild) paintAs(p); cam.position.copy(o[0]); cam.quaternion.copy(o[1]); cam.up.copy(o[2]); cam.fov = o[3]; settle(); if (s !== null || f) air(0, 99); trails.forEach((t) => (t.o.material.opacity = 1)); if (!inn) { pose(0); air(0); draw(); } }
-    document.body.classList.toggle('photo', on); $('cs').value = Math.round(sun * 100); txt('cp', BILDER[bild]);
+    if (on) { if (!inn && (mode !== 'pause' || pause.was !== 'drive')) return; close(); snd.start(); const big = 1, port = cam.aspect < 1; photo = new Eye(inn ? orb : car.d - car.beta > 0 ? -.72 : .72, inn ? Math.max(.08, tilt) : .13, port, big); photo.bild = bild; photo.sun = null; photo.w = Object.fromEntries(Object.entries(REGLER).map(([k, r]) => [k, r[1]])); photo.w.time = sun; photo.w.rain = rainK; photo.f0 = photo.f; photo.nass = rainK; photo.old = [cam.position.clone(), cam.quaternion.clone(), cam.up.clone(), cam.fov]; held = null; fingers.clear(); keys.clear(); $('camt').classList.toggle('off', store.get('fotos', 0) > 2); }
+    else { const { bild: p, old: o, sun: s, free: f } = photo; if (photo.auto) lamp = null; if (rainK !== photo.nass) { rainK = photo.nass; rainy(0); } if (inn) { orb = photo.turn; idle = 0; spin = 0; } photo = null; if (f && !inn) world.update(car.s, 99, BACK); if (p !== bild) paintAs(p); cam.position.copy(o[0]); cam.quaternion.copy(o[1]); cam.up.copy(o[2]); cam.fov = o[3]; settle(); if (s !== null || f) air(0, 99); trails.forEach((t) => (t.o.material.opacity = 1)); if (!inn) { pose(0); air(0); draw(); } }
+    document.body.classList.toggle('photo', on); txt('cp', BILDER[bild]); document.body.classList.remove('mehr'); if (on) waehle('time'); else zeigRahmen();
   }
   // Zwei Finger schieben die Kamera frei durch die Welt, die Strecke wird um sie herum weitergebaut. Am Computer auch WASD oder Pfeile, Q und E
   function wander(dt) {
     const k = (a, b) => (has(...a) ? 1 : 0) - (has(...b) ? 1 : 0), inn = mode === 'garage';
     photo.roam(dt, [k(['d', 'arrowright'], ['a', 'arrowleft']), k(['e'], ['q']), k(['w', 'arrowup'], ['s', 'arrowdown'])], fingers.size > 0, car, track, head(car), inn ? [car.s - 200, car.s + 150] : [0, track.finish || track.home ? track.length - 120 : 1e9]); $('cback').hidden = !photo.free; if (!inn) world.update(spot(), 2, BACK);
   }
-  function still() { const v = photo.view(car, track, head(car)); cam.up.set(0, 1, 0); cam.position.set(v.x, v.y, v.z); cam.fov = v.fov; cam.lookAt(...v.at); settle(); }
+  function still() { const v = photo.view(car, track, head(car)); cam.up.set(0, 1, 0); cam.position.set(v.x, v.y, v.z); cam.fov = v.fov; cam.lookAt(...v.at); if (photo.w) cam.rotateZ((photo.w.tilt - .5) * -1.571); photo.weit = v.r; settle(); }
   // Fotomodus: Bilder drehen sich zur Kamera. Am Tag liegt unter dem Rand der Welt weites Land bis zum Horizont, so ist das Tal am Berg grün
   let land = null, sandy = null, landY = 0;
   function stage() {
@@ -204,17 +210,29 @@ function boot() {
   }
   function frozen(dt) { wander(dt); flaps(dt); popK += ((own < .5 || (track.fly && track.lift(car.s) < .12) ? 0 : 1) - popK) * (1 - Math.exp(-dt * 5)); still(); pose(0); air(0, dt); if (photo.sun !== null) trails.forEach((t) => (t.o.material.opacity = 1 - .9 * sun)); glare(); rain.u.uC.value.copy(cam.position); draw(); }
   // Tag oder Nacht nur für das Foto, danach ist wieder die Zeit der Strecke
-  function noon(v) { if (!photo) return; if (lamp === null && shines()) { lamp = true; photo.auto = true; } /* wer das Licht an hat, behält es am Tag */ photo.sun = clamp(v, 0, 1); $('cs').value = Math.round(photo.sun * 100); }
+  function noon(v) { if (!photo) return; if (lamp === null && shines()) { lamp = true; photo.auto = true; } /* wer das Licht an hat, behält es am Tag */ photo.sun = photo.w.time = clamp(v, 0, 1); }
+  // Alle Regler teilen sich eine Leiste: antippen wählt, der grosse Regler verstellt, − und + feiner
+  let regler = 'time'; const chips = {}, feste = { filter: FILTER.length, frame: FRAME.length };
+  function stelle(k, v) { if (!photo) return; v = clamp(v, 0, 1); if (feste[k]) v = stufe(v, feste[k]) / (feste[k] - 1); else if (Math.abs(v - REGLER[k][1]) < .025 && REGLER[k][1] === .5) v = .5; /* rastet in der Mitte ein */
+    if (k === 'time') noon(v); else photo.w[k] = v; if (k === 'zoom') photo.f = photo.f0 / 2 ** ((v - REGLER.zoom[1]) * 2.6); if (k === 'rain') { rainK = v; rainy(0); } if (k === 'frame') zeigRahmen(); anzeige(); }
+  function anzeige() { if (!photo) return; for (const k in chips) { const v = photo.w[k], an = k === 'time' ? photo.sun !== null : Math.abs(v - REGLER[k][1]) > .004, b = chips[k]; b.lastChild.textContent = REGLER[k][2](v); b.classList.toggle('an', an); b.setAttribute('aria-pressed', k === regler); } $('cs').value = Math.round(photo.w[regler] * 100); }
+  function waehle(k) { regler = k; $('cz').classList.toggle('zeitbahn', k === 'time'); $('cs').setAttribute('aria-label', k === 'time' ? 'Time of day, from night to day' : REGLER[k][0]); document.body.classList.toggle('andere', k !== 'time'); const trocken = !!track && (track.fly || track.biome(spot()) === 'strand' || early()); chips.rain.disabled = trocken; anzeige(); }
+  // Bildformat: Balken ausserhalb, beim Auslösen wird zugeschnitten
+  const schnitt = (b, h) => { const r = photo ? FRAME[stufe(photo.w.frame, FRAME.length)][1] : 0; return r ? (b / h > r ? [h * r, h] : [b, b / r]) : [b, h]; };
+  function zeigRahmen() { const r = $('rahmen'), W0 = W(), H0 = Hh(), [b, h] = schnitt(W0, H0); r.hidden = !photo || (b === W0 && h === H0); r.style.cssText = `width:${b}px;height:${h}px;left:${(W0 - b) / 2}px;top:${(H0 - h) / 2}px`; }
   // Eigene Bedienung: das Spiel unterbindet Wischgesten auf der ganzen Seite, damit läge auch ein gewöhnlicher Regler lahm. Die ganze Fläche zählt, der Finger darf darüber hinausrutschen
-  { const z = $('cz'); let id = null; const zu = (e) => { const b = $('cs').getBoundingClientRect(); noon((e.clientX - b.left - 18) / Math.max(1, b.width - 36)); }; z.addEventListener('pointerdown', (e) => { id = e.pointerId; try { z.setPointerCapture(id); } catch { /* schon weg */ } zu(e); snd.start(); }); addEventListener('pointermove', (e) => { if (e.pointerId === id) zu(e); }); for (const t of ['pointerup', 'pointercancel']) addEventListener(t, (e) => { if (e.pointerId !== id) return; id = null; snd.hit(2000, .04, .3); }); }
-  $('cs').oninput = (e) => noon(e.target.value / 100); for (const [id, v] of [['cn', 0], ['ct', 1]]) $(id).onclick = () => { noon(v); snd.start(); snd.hit(v ? 2600 : 1500, .05, .4); };
+  { const z = $('cz'); let id = null; const zu = (e) => { const b = $('cs').getBoundingClientRect(); stelle(regler, (e.clientX - b.left - 18) / Math.max(1, b.width - 36)); }; z.addEventListener('pointerdown', (e) => { id = e.pointerId; try { z.setPointerCapture(id); } catch { /* schon weg */ } zu(e); snd.start(); }); addEventListener('pointermove', (e) => { if (e.pointerId === id) { zu(e); document.body.classList.add('zieht'); } }); for (const t of ['pointerup', 'pointercancel']) addEventListener(t, (e) => { if (e.pointerId !== id) return; id = null; document.body.classList.remove('zieht'); snd.hit(2000, .04, .3); }); }
+  $('cs').oninput = (e) => stelle(regler, e.target.value / 100); for (const [id, v] of [['cn', 0], ['ct', 1]]) $(id).onclick = () => { stelle(regler, regler === 'time' ? v : photo.w[regler] + (v ? 1 : -1) * (feste[regler] ? 1 / (feste[regler] - 1) : .05)); snd.start(); snd.hit(v ? 2600 : 1500, .05, .4); };
+  for (const k in REGLER) { const b = chips[k] = document.createElement('button'); b.innerHTML = '<span></span><b></b>'; b.firstChild.textContent = REGLER[k][0]; b.id = 'p-' + k; b.onclick = () => { waehle(k); snd.start(); snd.hit(2200, .03, .3); }; $('chips').append(b); }
+  { const b = document.createElement('button'); b.id = 'p-reset'; b.innerHTML = '<span>All</span><b>Reset</b>'; $('chips').append(b); b.onclick = () => { for (const k in REGLER) if (k !== 'time') stelle(k, k === 'rain' ? photo.nass : REGLER[k][1]); photo.sun = null; photo.w.time = sun; anzeige(); snd.hit(900, .05, .4); }; }
+  $('cm').onclick = () => { const on = document.body.classList.toggle('mehr'); $('cm').setAttribute('aria-pressed', on); if (!on) waehle('time'); snd.start(); snd.hit(2000, .04, .3); };
   // Scheinwerfer der anderen folgen der Kamera und dem Licht
   const glare = () => glows.forEach((g, i) => { const c = flow?.cars[i]; g.o.visible = !!c && !c.crashed && c.dir < 0 && sun < .5; if (!g.o.visible) return; const m = models[c.model]; g.set(m.body.matrixWorld, ...(m.eyes ?? [.54, .66, -2.1]), cam.position.distanceTo(m.root.position)); });
   // Auslösen: einmal gross zeichnen und in ein eigenes Bild kopieren, Pixel Art wird scharf vergrössert
   let shotUrl = '', shotFile = null;
   function snap() {
     const c = document.createElement('canvas'), g = $('gl'), r0 = ratio, x = c.getContext('2d'); fein = true; if (!px) { ratio = Math.min(3, 2560 / Math.max(W(), Hh())); resize(); } still(); draw();
-    const k = px ? Math.max(1, Math.ceil(2000 / Math.max(g.width, g.height))) : 1; c.width = g.width * k; c.height = g.height * k; x.imageSmoothingEnabled = false; x.drawImage(g, 0, 0, c.width, c.height); fein = false; if (!px) { ratio = r0; resize(); draw(); }
+    const k = px ? Math.max(1, Math.ceil(2000 / Math.max(g.width, g.height))) : 1; const [sb, sh] = schnitt(g.width, g.height).map(Math.round), sx = (g.width - sb) >> 1, sy = (g.height - sh) >> 1; c.width = sb * k; c.height = sh * k; x.imageSmoothingEnabled = false; x.drawImage(g, sx, sy, sb, sh, 0, 0, c.width, c.height); fein = false; if (!px) { ratio = r0; resize(); draw(); }
     snd.hit(5200, .03, .6); setTimeout(() => snd.hit(3000, .04, .4), 70); store.set('fotos', store.get('fotos', 0) + 1);
     c.toBlob((b) => { if (!b || !photo) return; if (shotUrl) URL.revokeObjectURL(shotUrl); shotUrl = URL.createObjectURL(b); shotFile = new File([b], 'nightpass-' + new Date().toISOString().slice(0, 19).replace(/\D/g, '') + '.png', { type: 'image/png' }); $('pic').src = shotUrl; $('shot').hidden = false; }, 'image/png');
   }

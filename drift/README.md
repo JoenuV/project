@@ -49,6 +49,10 @@ Strand (`src/beach.js`) im Stil Frutiger Aero: türkises Meer, Palmen, Sonnensch
 
 Einstellungen (`KACHELN` und `options` in `src/main.js`): Kacheln, ein Tipp schaltet zum nächsten Wert. Fahrhilfe unter «Settings / Help» (`HELP`, `guide` und `limit` in `src/physics.js`): Full, Light oder Off.
 
+Fotomodus (`src/photo.js` Kamera, `src/lab.js` Unschärfe, Farben, Filter und Bildformat): alle Regler stehen in `REGLER`. Pixel Art bekommt die Farben vor dem Raster.
+
+Leistung: `tools/leistung/perf.cjs` fährt zwei Mal genau gleich und misst Rechen- und Zeichenzeit, `gleich.py` vergleicht die Bilder. In «Realistic» liegen die Schatten der festen Umgebung in einer gespeicherten Karte (`shade` in `src/real.js`).
+
 Pixel Art ist der Standard, der normale Look ist unter «Settings / Look» (`bild`).
 
 Am Berg (`src/hill.js`) kann jeder 60-m-Abschnitt eine Szene haben: Weiler, Hof mit rot-weissen Tonnen, Rastplatz mit Teehaus, Steinschlag-Galerie oder Schrein (`hill`, `HILL` in `src/biome.js`). Dazu kommen Strommasten und in manchen Kurven erfundene Werbetafeln. Die Häuser kommen aus demselben Bausatz wie in der Vorstadt (`kit` in `src/suburb.js`).
