@@ -7,7 +7,7 @@ const softTex = () => { const m = paint(128, 128, (x) => { const g = x.createRad
 const jetTex = () => { const m = paint(32, 128, (x) => { const g = x.createLinearGradient(0, 0, 0, 128); g.addColorStop(0, 'rgba(225,246,255,.62)'); g.addColorStop(.5, 'rgba(170,225,255,.24)'); g.addColorStop(1, 'rgba(140,210,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 32, 128); }); return Object.assign(m, { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }); };
 
 export function buildDelo() {
-  const m = buildModel('delo', { air: true, ink: .009, lines: 44, lack: .2 }), { root, body } = m, core = basic(0xe6fbff), arms = [], soft = softTex(), jet = jetTex(), light = new THREE.Group(); root.add(light);
+  const m = buildModel('delo', { air: true, ink: .009, lines: 44, lack: .2, fein: .92, matt: '6c7484' }), { root, body } = m, core = basic(0xe6fbff), arms = [], soft = softTex(), jet = jetTex(), light = new THREE.Group(); root.add(light);
   // Räder: st lenkt, arm klappt, sp dreht. Aus der Nabe strahlt beim Schweben Licht nach unten
   m.wheels.forEach(({ st, sp }) => {
     const arm = new THREE.Group(), x = Math.sign(st.position.x), z = st.position.z; st.add(arm); arm.add(sp);

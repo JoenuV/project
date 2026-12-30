@@ -49,6 +49,8 @@ Strand (`src/beach.js`) im Stil Frutiger Aero: türkises Meer, Palmen, Sonnensch
 
 Tempo: jedes Bild rechnet genau seine eigene Zeit (`teilen`, `glatte` in `src/main.js`), nie in festen Schritten mit Rest, sonst ruckelt es auch bei 60 Bildern. `regeln` senkt bei langsamen Geräten die Stufe (`STUFEN`, `Real.stufe`) und merkt sie sich. Messen: `tools/leistung` (gleichlauf, regelt, stufen, last, bauzeit, langfahrt).
 
+Unschärfe beim Fahren (`weich`, `schaerfe`, `proben` in `src/main.js`): Auto und nahe Strasse bleiben scharf. DeLorean: `feinNormalen` rechnet die Normalen beim Laden aus der Form, der Schlauch kommt aus `tools/cars/schlauch.py`.
+
 Filter beim Fahren (`setzFilter` in `src/main.js`, `FARBEN` in `src/lab.js`): ein Filter aus dem Fotomodus oder der eigene Look von dort («Use in game»). Verkehr im Fotomodus aus: `leeren`.
 
 Bremse (`bremse` in `src/main.js`, `druck` und `lastig` in `src/physics.js`): 0 bis 1 statt an/aus, beim Halten steigend, nach oben schieben sofort voll. Leicht gebremst dreht das Auto enger ein.
