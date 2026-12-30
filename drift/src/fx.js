@@ -74,7 +74,7 @@ export class Ribbon { // Leuchtbahn hinter einem Rücklicht
   constructor(scene, n = 34, w = .1) {
     this.n = n; this.w = w; this.h = []; const g = this.g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 6), 3)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 6), 3));
     const ix = []; for (let i = 0; i < n - 1; i++) ix.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); g.setIndex(ix);
-    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide })); m.frustumCulled = false; m.renderOrder = 4; scene.add(m); this.o = m; skin((on) => { this.w = on ? w * .5 : w; this.soft = on ? .45 : 1; });
+    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ forceSinglePass: true, vertexColors: true, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide })); m.frustumCulled = false; m.renderOrder = 4; scene.add(m); this.o = m; skin((on) => { this.w = on ? w * .5 : w; this.soft = on ? .45 : 1; });
   }
   clear() { this.h = []; }
   update(p, rx, rz, k) {
@@ -91,7 +91,7 @@ export class Skids {
   constructor(scene, n = 420) {
     this.n = n; this.i = 0; this.last = [null, null, null, null]; const g = this.g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 12), 3));
     const ix = []; for (let i = 0; i < n; i++) { const k = i * 4; ix.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); } g.setIndex(ix); g.setAttribute('uv', new THREE.Float32BufferAttribute(Array.from({ length: n }, () => [0, 0, 1, 0, 0, 1, 1, 1]).flat(), 2));
-    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0x05070d, transparent: true, opacity: .62, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); m.frustumCulled = false; m.renderOrder = 1; scene.add(m);
+    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ forceSinglePass: true, color: 0x05070d, transparent: true, opacity: .62, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); m.frustumCulled = false; m.renderOrder = 1; scene.add(m);
     skin((on) => { if (on) m.material.map ??= this.tread ??= tread(); else m.material.map = null; m.material.opacity = on ? .8 : .62; m.material.color.setHex(on ? 0xffffff : 0x05070d); m.material.needsUpdate = true; });
   }
   clear() { this.g.attributes.position.array.fill(0); this.g.attributes.position.needsUpdate = true; this.last = [null, null, null, null]; }

@@ -35,25 +35,34 @@ function atlas(soft = false) { // soft: Tanne, Laubbaum und Busch ohne Tusche f�
   const t = new THREE.CanvasTexture(C); t.anisotropy = 4; return t;
 }
 
+const GANZ = [0, 0, 1, 0, 1, 1, 0, 1], WEISS = [1, 1, 1];
+// Wie computeVertexNormals von three, aber direkt auf den Zahlen: rund viermal schneller, damit neue Strassenst체cke nicht haken
+function normalen(g) {
+  const p = g.attributes.position.array, I = g.index.array, n = new Float32Array(p.length);
+  for (let i = 0; i < I.length; i += 3) { const a = I[i] * 3, b = I[i + 1] * 3, c = I[i + 2] * 3, x = p[b], y = p[b + 1], z = p[b + 2], cx = p[c] - x, cy = p[c + 1] - y, cz = p[c + 2] - z, ax = p[a] - x, ay = p[a + 1] - y, az = p[a + 2] - z, nx = cy * az - cz * ay, ny = cz * ax - cx * az, nz = cx * ay - cy * ax; n[a] += nx; n[a + 1] += ny; n[a + 2] += nz; n[b] += nx; n[b + 1] += ny; n[b + 2] += nz; n[c] += nx; n[c + 1] += ny; n[c + 2] += nz; }
+  for (let i = 0; i < n.length; i += 3) { const l = 1 / (Math.sqrt(n[i] * n[i] + n[i + 1] * n[i + 1] + n[i + 2] * n[i + 2]) || 1); n[i] *= l; n[i + 1] *= l; n[i + 2] *= l; } g.setAttribute('normal', new THREE.BufferAttribute(n, 3));
+}
 class Buf {
   constructor() { this.p = []; this.c = []; this.u = []; this.i = []; this.b = null; }
-  quad(a, b, c, d, uv = [0, 0, 1, 0, 1, 1, 0, 1], col = [1, 1, 1]) {
-    const n = this.p.length / 3, [r, g, l] = col; this.p.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2], d[0], d[1], d[2]); this.u.push(uv[0], uv[1], uv[2], uv[3], uv[4], uv[5], uv[6], uv[7]); this.c.push(r, g, l, r, g, l, r, g, l, r, g, l);
+  quad(a, b, c, d, uv = GANZ, col = WEISS) {
+    const n = this.p.length / 3, r = col[0], g = col[1], l = col[2]; this.p.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2], d[0], d[1], d[2]); this.u.push(uv[0], uv[1], uv[2], uv[3], uv[4], uv[5], uv[6], uv[7]); this.c.push(r, g, l, r, g, l, r, g, l, r, g, l);
     this.i.push(n, n + 1, n + 2, n, n + 2, n + 3);
   }
   mesh(mat) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.u, 2)); if (this.b) { while (this.b.length < this.p.length / 3 * 2) this.b.push(0); g.setAttribute('side', new THREE.Float32BufferAttribute(this.b, 2)); }
-    g.setIndex(this.i); g.computeVertexNormals(); g.computeBoundingSphere(); const m = new THREE.Mesh(g, mat); m.matrixAutoUpdate = false; if (mat.userData.leaf) m.renderOrder = 50; return m; // steht still. Bl채tter nach allem Festen: was hinter einer Mauer steht, wird so gar nicht erst berechnet
+    g.setIndex(this.i); normalen(g); g.computeBoundingSphere(); const m = new THREE.Mesh(g, mat); m.matrixAutoUpdate = false; if (mat.userData.leaf) m.renderOrder = 50; return m; // steht still. Bl채tter nach allem Festen: was hinter einer Mauer steht, wird so gar nicht erst berechnet
   }
 }
 
+// Ein Streckenabschnitt steht still: seine Lage wird einmal gerechnet, nicht in jedem Bild f체r jedes Teil
+export const ruht = (g) => { let n = -1; g.updateMatrixWorld = function (force) { if (!force && n === this.children.length) return; n = this.children.length; Object.getPrototypeOf(this).updateMatrixWorld.call(this, force); }; };
 export class World {
   constructor(scene) {
     this.scene = scene; this.chunks = new Map();
     this.m = { road: roadMat(), wall: wallMat(), solid: solidMat(), ground: groundMat(), sprite: spriteMat(...this.wald, 1), rice: riceMat(), fence: fenceMat(), sand: sandMat() };
     this.gateMat = [['+ TIME', '#e0222b'], ['CITY', '#1c7a55'], ['FINISH', '#07090f']].map(([s, c]) => new THREE.MeshBasicMaterial({ map: gateTex(s, c), side: THREE.DoubleSide }));
   }
-  reset(track, s = 0) { for (const g of this.chunks.values()) this.drop(g); this.chunks.clear(); this.track = track; if (this.hill) { this.drop(this.hill); this.hill = null; } if (track.hill) { const T = new Map(); track.hill((...q) => { const k = Math.floor(q[0][0] / 384) + ',' + Math.floor(q[0][2] / 384); if (!T.has(k)) T.set(k, new Buf()); T.get(k).quad(...q); }); this.hill = new THREE.Group(); for (const b of T.values()) this.hill.add(b.mesh(this.m.krone ??= kronenMat())); this.scene.add(this.hill); } /* in Kacheln, gezeichnet wird nur, was im Bild ist */ this.paint(); this.update(s, 99, BACK); this.warmUp(); }
+  reset(track, s = 0) { this.voll = null; if (this.fertig) { this.drop(this.fertig[1]); this.fertig = null; } for (const g of this.chunks.values()) this.drop(g); this.chunks.clear(); this.track = track; if (this.hill) { this.drop(this.hill); this.hill = null; } if (track.hill) { const T = new Map(); track.hill((...q) => { const k = Math.floor(q[0][0] / 384) + ',' + Math.floor(q[0][2] / 384); if (!T.has(k)) T.set(k, new Buf()); T.get(k).quad(...q); }); this.hill = new THREE.Group(); for (const b of T.values()) this.hill.add(b.mesh(this.m.krone ??= kronenMat())); this.scene.add(this.hill); } /* in Kacheln, gezeichnet wird nur, was im Bild ist */ this.paint(); this.update(s, 99, BACK); this.warmUp(); }
   // Gemalte Bilder [Tusche, 2000er], nur einmal gemalt und geteilt
   get wald() { let s; return this.waldBild ??= [atlas(), () => (s ??= atlas(true))]; }
   get blumen() { let s; return this.blumenBild ??= [floraTex(), () => (s ??= floraTex(true))]; }
@@ -61,12 +70,16 @@ export class World {
   get houses() { return this.m.haus ??= cityMat(houseTex(), 2); }
   get tank() { return this.m.tank ??= cityMat(houseTex('tank'), 2); }
   drop(g) { this.scene.remove(g); g.traverse((o) => o.geometry?.dispose()); }
-  update(s, budget = 1, back = 25) { // back: so weit bleibt die Strasse hinter dem Auto stehen
-    const L = SEG * STEP, a = Math.max(-Math.ceil(BACK / L), Math.floor((s - back) / L)), b = Math.floor((s + 330) / L);
+  update(s, budget = 1, back = 25, sofort = budget > 1) { // back: so weit bleibt die Strasse hinter dem Auto stehen
+    const L = SEG * STEP, a = Math.max(-Math.ceil(BACK / L), Math.floor((s - back) / L)), b = Math.floor((s + 330) / L), hier = Math.floor(s / L);
+    // Beim Fahren: ein St체ck in diesem Bild bauen, im n채chsten auf die Grafikkarte. Ist alles da, gibt es nichts zu tun
+    const rein = (k, g) => { this.chunks.set(k, g); this.scene.add(g); }; if (this.fertig) { const [k, g] = this.fertig; this.fertig = null; if (!this.chunks.has(k)) { rein(k, g); if (budget <= 1) return; } else this.drop(g); }
+    if (!this.warm && this.voll && a === this.voll[0] && b === this.voll[1] && hier === this.voll[2]) return;
     this.track.ensure((b + 2) * L + 280); if (this.warm && --this.warm.n < 0) { this.drop(this.warm); this.warm = null; }
-    const more = this.track.near?.(Math.floor(s / L)) ?? [], all = [...Array.from({ length: b - a + 1 }, (_, i) => a + i), ...more.filter((k) => k < a || k > b)]; // Akina: auch die Strasse gleich nebenan
+    const more = this.track.near?.(hier) ?? [], all = [...Array.from({ length: b - a + 1 }, (_, i) => a + i), ...more.filter((k) => k < a || k > b)]; // Akina: auch die Strasse gleich nebenan
     for (const [k, g] of this.chunks) if ((k < a || k > b) && !more.includes(k)) { this.drop(g); this.chunks.delete(k); }
-    for (const k of all) if (budget > 0 && !this.chunks.has(k)) { const g = this.build(k); this.chunks.set(k, g); this.scene.add(g); budget--; }
+    for (const k of all) if (budget > 0 && !this.chunks.has(k)) { const g = this.build(k); ruht(g); if (budget === 1 && !sofort) { this.fertig = [k, g]; return; } rein(k, g); budget--; }
+    this.voll = all.every((k) => this.chunks.has(k)) ? [a, b, hier] : null;
   }
   sunny() { if (!this.m.aero) { const t = beachTex(); this.m.aero = gemalt(aeroMat(t, () => inkless(t, [11, 42, 60]))); this.m.glanz = gemalt(solidMat()); this.m.stein = echtNur(solidMat()); this.m.palm = palmMat(); this.m.haus2 = echtNur(cityMat(this.houses.uniforms.tMap.value, 2)); } this.m.beach ??= beachMat(); this.m.sea ??= seaMat(); this.m.shore ??= shoreMat(); }
   // Alle Materialien und Bilder schon beim Start auf die Grafikkarte laden, sonst ruckelt es beim Wechsel der Landschaft
@@ -79,7 +92,7 @@ export class World {
     for (const m of Object.values(this.m)) { const b = new Buf(); b.quad([0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]); const q = b.mesh(m); q.frustumCulled = false; w.add(q); } this.scene.add(w);
   }
   // Der Lauf ist vorbei: hinter dem letzten gebauten Abschnitt f체hrt die Strasse in die Stadt
-  goHome(s) { this.track.goHome((Math.max(...this.chunks.keys()) + 1) * SEG * STEP, s); this.paint(); }
+  goHome(s) { this.voll = null; if (this.fertig) { this.drop(this.fertig[1]); this.fertig = null; } this.track.goHome((Math.max(...this.chunks.keys()) + 1) * SEG * STEP, s); this.paint(); }
   paint() { this.houses; if (this.track.zone(0) === 'berg') this.m.town ??= cityMat(suburbTex()); if (this.track.city) this.m.city ??= cityMat(cityTex(), 1); if (this.track.home) { this.m.shop ??= cityMat(shopTex()); this.m.tofu ??= cityMat(tofuTex()); } }
   build(k) {
     const T = this.track, r = rng(k * 7919 + 13), i0 = k * SEG, W = HALF_W, S0 = i0 * STEP, own = T.biome(S0), pinned = !T.fly && T.tight(k), bio = pinned && !PINS[own] && !WEST[own] && own !== 'stadt' ? 'berg' : own /* nach einem Zeitsprung mitten in einer Haarnadel */, scene = bio === own ? T.scene(k) : null, tank = scene === 'tank';
