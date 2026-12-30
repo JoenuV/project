@@ -8,6 +8,7 @@ import kaze from './cars/kaze.webp';
 import r32 from './cars/r32.webp';
 import oni from './cars/oni.webp';
 import yuki from './cars/yuki.webp';
+import streife from './cars/streife.webp';
 import miata from './cars/miata.webp';
 import kei from './cars/kei.webp';
 import king from './cars/king.webp';
@@ -17,7 +18,7 @@ import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { coat, paint, basic, poly, INK } from './carparts.js';
 import { arcade } from './shader.js';
 
-const PICS = { hachi, kaze, r32, oni, yuki, miata, kei, king, delo, kaefer }, Q = 2000, HW = 1.05; // HW: halbe Breite der Lampenbilder in Metern
+const PICS = { hachi, kaze, r32, oni, yuki, miata, kei, king, delo, kaefer, streife }, Q = 2000, HW = 1.05; // HW: halbe Breite der Lampenbilder in Metern
 export const X2 = [-1, 1], lerp = (a, b, t) => a + (b - a) * t, ss = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); }, range = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => a + (b - a) * i / n);
 let raw, head, base;
 function open() { if (raw) return; raw = inflateSync(data); const n = new DataView(raw.buffer, raw.byteOffset).getUint32(0, true); head = JSON.parse(new TextDecoder().decode(raw.subarray(4, 4 + n))); base = 4 + n + (4 - n % 4) % 4; }

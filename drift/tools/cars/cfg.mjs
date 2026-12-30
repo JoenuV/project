@@ -28,4 +28,6 @@ export const CFG={
    return l<1.25&&rgb[0]<rgb[2]*1.45?'p:12141d':rgb[0]<rgb[2]*1.03?'p:b9c0cf':'p:e6ddc8'}},
  delo:{L:4.32,wheel:3,cls(m,c){const z=c[2]<0?-1.242:1.193,y=c[2]<0?.308:.346;if(m===28||m===31)return'w:14161e';if([1,3,9,10].includes(m)&&Math.abs(c[0])>.6&&Math.hypot(c[2]-z,c[1]-y)<.262)return'w:b7bfcf';
    if([0,6,7,8].includes(m))return'x';if(m===9)return'p:aab3c4';if(m===10||m===27||m===5)return'p:12151e';if(m===18)return'g';if(m===4||m===29)return'h';if(m===11||m===30)return'd';if(m>=12&&m<=14)return't';if(m===15||m===16)return'd';if(m===17)return'p:8d97ad';if(m===19)return'p:1b1f2a';if(m===20)return'p:e2701c';if(m===21)return'p:e6eaf2';if(m===22)return'p:2b2f3c';if(m===23)return'p:a8323c';if(m===25)return'p:2f7a3a';if(m===26)return'p:2c5fb8';return'p:c4ccda'}},
+ // von Hand gebaut (streife.mjs), hier nur, damit pack.mjs es mitnimmt
+ streife:{wheel:1},
 };

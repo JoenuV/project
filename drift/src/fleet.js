@@ -3,6 +3,8 @@
 import * as THREE from 'three';
 import { buildModel, X2 } from './model.js';
 import { Mesh, add, paint, patch } from './carparts.js';
+import { rotMat, arcade } from './shader.js';
+import schrift from './cars/streife_text.webp';
 
 const V = (x, y, z) => X2.map((s) => new THREE.Vector3(s * x, y, z)), make = (id, C, x) => () => Object.assign(buildModel(id, C), x());
 // Scheinwerfer unter einer Klappe: schwarzer Kasten mit Glas, nur zu sehen, wenn die Klappe offen ist
@@ -25,10 +27,20 @@ function lid(m, id, col) {
 }
 const hachi = make('hachi', { pivot: [.71, -1.72], hang: [-.52, 1.13, 0] }, () => ({ pipes: [[-.47, .235, 2.08, .85]], eyes: [.51, .7, -2.0], lamps: V(.56, .67, 2.03) })); export const buildHachi = () => lid(hachi(), 'hachi', 0xeceef4);
 export const buildKaze = () => box(Object.assign(buildModel('kaze', { pivot: [.72, -1.55], lift: .5 }), { pipes: [[.5, .275, 2.08, 1.15]], eyes: [.6, .74, -1.86], lamps: V(.56, .73, 2.0) }), { x: .605, w: .235, z: -1.84, y: .61, lift: .5, col: 0xf5bd18 });
-export const buildR32 = make('r32', { lack: 1, ink: .012 }, () => ({ pipes: [[-.49, .29, 2.13, 1.15]], eyes: [.56, .6, -2.1], lamps: V(.6, .69, 2.12) }));
-const oni = make('oni', { pivot: [.71, -1.63], hang: [-.35, 1.2, 0] }, () => ({ pipes: [[.53, .27, 2.1, .9]], eyes: [.55, .63, -1.98], lamps: V(.55, .64, 2.04) })); export const buildOni = () => lid(oni(), 'oni', 0xeef0f6);
-export const buildYuki = make('yuki', {}, () => ({ pipes: [[-.345, .28, 2.13, 1.1]], eyes: [.57, .635, -1.98], lamps: V(.62, .71, 2.1) }));
+export const buildR32 = make('r32', { lack: 1, ink: .012 }, () => ({ pipes: [[-.49, .29, 2.13, 1.15]], eyes: [.55, .58, -2.05], lamps: V(.6, .69, 2.12) }));
+const oni = make('oni', { pivot: [.71, -1.63], hang: [-.35, 1.2, 0] }, () => ({ pipes: [[.53, .27, 2.1, .9]], eyes: [.54, .608, -1.95], lamps: V(.55, .64, 2.04) })); export const buildOni = () => lid(oni(), 'oni', 0xeef0f6);
+export const buildYuki = make('yuki', {}, () => ({ pipes: [[-.345, .28, 2.13, 1.1]], eyes: [.59, .575, -1.97], lamps: V(.62, .71, 2.1) }));
 export const buildKei = make('kei', {}, () => ({ motor: [.85, .1], pipes: [[-.3, .3, 1.68, .8]], eyes: [.5, .8, -1.68], lamps: V(.62, .47, 1.68) }));
+// Streifenwagen R31: Hauben des Lichtbalkens und die zwei runden Lampen vor dem Grill drehen sich, Schrift auf den Türen wie beim Vorbild von vorn nach hinten
+const dose = (P, N, M, mat) => { const p = [], u = [], c = [], I = []; for (let j = 0; j <= M; j++) for (let i = 0; i <= N; i++) { const [q, x, a] = P(i / N, j / M); p.push(...q); u.push(x, a); c.push(.42, .03, .035); } for (let j = 0; j < M; j++) for (let i = 0; i < N; i++) { const a = j * (N + 1) + i; I.push(a, a + 1, a + N + 2, a, a + N + 2, a + N + 1); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.setIndex(I); g.computeVertexNormals(); return new THREE.Mesh(g, mat); };
+export function buildStreife() {
+  const K = .955, an = { value: 1 }, m = Object.assign(buildModel('streife', { ink: .010, fein: .80, lines: 44 }), { pipes: [[-.478, .222, 2.23, .9]], eyes: [.56, .611, -2.18], lamps: V(.48, .70, 2.16) }), rot = rotMat(an), y = 1.560 * K, z = .18 * K;
+  for (const s of X2) m.body.add(dose((u, v) => { const x = .180 + v * .440, e = Math.sqrt(Math.max(0, 1 - Math.max(0, (v - .90) / .10) ** 3)) + .001, a = u * 6.28319; return [[s * x * K, y + (Math.cos(a) * .098 * e + .010) * K, z + Math.sin(a) * .104 * e * K], v, Math.atan2(0 * s, Math.sin(a)) + (s > 0 ? 0 : .8)]; }, 28, 30, rot));
+  for (const s of X2) { const cx = s * .335 * K, cy = .652 * K, cz = -2.352 * K; m.body.add(dose((u, v) => { const a = u * 6.28319, r = [.050, .052, .050, .036, .0001][Math.round(v * 4)], d = [0, .012, .034, .046, .050][Math.round(v * 4)]; return [[cx + Math.cos(a) * r * K, cy + Math.sin(a) * r * K, cz - d * K], .28, Math.PI + s * .9]; }, 22, 4, rot)); }
+  const t = new THREE.Texture(), im = new Image(); im.onload = () => { t.image = im; t.needsUpdate = true; }; im.src = schrift; t.colorSpace = THREE.NoColorSpace; t.anisotropy = 4; const M = new THREE.MeshBasicMaterial({ map: t, transparent: true, alphaTest: .35, side: THREE.DoubleSide, forceSinglePass: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  for (const s of X2) [-.095, .38, .80].forEach((Z, i) => { const q = new THREE.PlaneGeometry(.135, .150), U = q.attributes.uv; for (let k = 0; k < 4; k++) U.setX(k, (i + U.getX(k)) / 3); const o = new THREE.Mesh(q, M); o.rotation.order = 'YXZ'; o.rotation.set(-.16, s * Math.PI / 2, 0); o.position.set(s * .8285 * K, .782 * K, Z * K); m.body.add(o); });
+  const O = new THREE.Vector3(0, y, z); return Object.assign(m, { sirene: { an, ort: O, licht: X2.map((s) => new THREE.Vector3(s * .40 * K, y, z)) } });
+}
 // Käfer: Motor und Auspuff hinten
 export const buildKaefer = make('kaefer', {}, () => ({ motor: [.9, 1.45], pipes: [[-.15, .31, 1.93, .7], [.15, .31, 1.93, .7]], eyes: [.503, .61, -1.62], lamps: V(.53, .6, 1.72) }));
 export const buildKing = make('king', {}, () => ({ pipes: [[-.4, .24, 1.74, 1.45], [.4, .24, 1.74, 1.45]], eyes: [.55, .67, -1.66], lamps: V(.68, .76, 1.66) }));

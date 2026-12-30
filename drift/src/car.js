@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { arcade } from './shader.js';
 import { buildMiata } from './miata.js';
-import { buildHachi, buildKaze, buildOni, buildYuki, buildR32, buildKing, buildKei, buildKaefer } from './fleet.js';
+import { buildHachi, buildKaze, buildOni, buildYuki, buildR32, buildKing, buildKei, buildKaefer, buildStreife } from './fleet.js';
 import { buildTruck } from './truck.js';
 import { buildDelo } from './delo.js';
-const BUILD = { hachi: buildHachi, kaze: buildKaze, oni: buildOni, yuki: buildYuki, r32: buildR32, king: buildKing, miata: buildMiata, kei: buildKei, truck: buildTruck, delo: buildDelo, kaefer: buildKaefer };
+const BUILD = { hachi: buildHachi, kaze: buildKaze, oni: buildOni, yuki: buildYuki, r32: buildR32, king: buildKing, miata: buildMiata, kei: buildKei, truck: buildTruck, delo: buildDelo, kaefer: buildKaefer, streife: buildStreife };
 // Farben von Scheinwerfern und Nebellampen; Lampen als Bild tragen userData.head
 const HEAD = new Set([0xfff3b0, 0xfff0a8, 0xfffbe4, 0xffe98a, 0xf0cf4a, 0xd9b23a, 0xffffff]);
 // lights(k): 1 = Licht an, 0 = aus (Scheinwerfer dunkles Glas, Rückleuchten dunkelrot). day: am Tag beleuchtet die Sonne das rote Glas, mit Licht leuchtet es noch heller. shine: auf dem Foto am Tag so hell wie beim Bremsen, sonst sähe man es kaum

@@ -27,6 +27,9 @@ export const CARS = [
   { id: 'kei', box: [1.7, .79], name: 'Kei Truck', kind: 'Mid-engine mini truck', note: 'Slow on the straights, slides like a toy.',
     top: 43.5, acc: 9.6, grip: 9.6, slide: 19.8, angle: 0.72, wet: 0.78, stats: [4, 4, 7, 9] },
   // absichtlich viel zu stark. calm = Lenkung bleibt unter diesem Tempo sanft, line = bremst vor Kurven selbst auf fahrbares Tempo
+  // Streifenwagen mit Sirene: solide Limousine, viel Bremse, gutmütig
+  { id: 'streife', box: [2.25, .86], siren: true, name: 'R31 Patrol', kind: 'Police sedan', note: 'Lights on, siren on. Everybody pulls over. Almost.',
+    top: 53, acc: 13, grip: 9.4, slide: 20.5, angle: 0.64, wet: 0.84, brake: 26, calm: 15, stats: [8, 8, 7, 7] },
   { id: 'king', box: [1.72, .86], name: 'Twingo', kind: 'Pocket rocket', note: 'Overpowered. Long live the king.',
     top: 78, acc: 26, grip: 24, slide: 34, angle: 0.62, wet: 1, brake: 32, calm: 26, line: 0.75, stats: [10, 10, 10, 10] },
   // fährt auf Rädern, fly: kann auf Knopfdruck abheben (glide). Zeitsprung bei 88 Meilen pro Stunde: main.js (flux) und time.js

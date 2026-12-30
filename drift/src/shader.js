@@ -6,7 +6,7 @@ export const NATUR = Object.fromEntries(['uBaum', 'uBaumN', 'uBlu', 'uStrA', 'uS
 export const U = {
   uCar: { value: new THREE.Vector3() }, uF: { value: new THREE.Vector3(0, 0, -1) }, uR: { value: new THREE.Vector3(1, 0, 0) },
   uBox: { value: new THREE.Vector2(.92, 2) }, // eigenes Auto: halbe Breite und Länge für Schatten und Rücklicht
-  uCam: { value: new THREE.Vector3() }, uBrake: { value: 0 }, uFire: { value: 0 }, uOn: { value: 1 }, uVorn: { value: 0 }, uWet: { value: 0 }, uT: { value: 0 }, uBlaze: { value: 0 }, uChar: { value: 0 }, // uBlaze: Feuerschein um das Auto, uChar: verkohlt
+  uCam: { value: new THREE.Vector3() }, uBrake: { value: 0 }, uFire: { value: 0 }, uOn: { value: 1 }, uVorn: { value: 0 }, uSir: { value: new THREE.Vector4() }, uWet: { value: 0 }, uT: { value: 0 }, uBlaze: { value: 0 }, uChar: { value: 0 }, // uBlaze: Feuerschein um das Auto, uChar: verkohlt
   uKlar: { value: 0 }, // klarer Himmel in «Realistic»: 1 am schönen Tag
   uNah: { value: new THREE.Vector2(-2, -1) }, // bis hier und ab hier: 3D-Baum, Bild vom Baum. Negativ: nur Bilder (Pixel)
   uFace: { value: 0 }, // 1 im Fotomodus: Bilder von Bäumen und Schildern drehen sich zur Kamera
@@ -21,10 +21,12 @@ export const U = {
 export const skins = []; export const skin = (f) => { skins.push(f); if (skins.on) f(true); };
 const common = `
 uniform float uRetro; uniform sampler2D uGrit;
-uniform vec3 uCar,uF,uR,uCam,uFog; uniform vec2 uBox; uniform float uVorn,uBrake,uFire,uOn,uWet,uT,uBlaze,uChar,uHaze,uDay; varying vec3 vP;
+uniform vec3 uCar,uF,uR,uCam,uFog; uniform vec2 uBox; uniform vec4 uSir; uniform float uVorn,uBrake,uFire,uOn,uWet,uT,uBlaze,uChar,uHaze,uDay; varying vec3 vP;
 float h1(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i),h1(i+vec2(1,0)),f.x),mix(h1(i+vec2(0,1)),h1(i+vec2(1,1)),f.x),f.y);}
 float sq(float a){return a*a;}
+// Rundumlicht: zwei Strahlen, die sich gegenläufig drehen. uSir: Ort auf dem Dach, w an
+float drehlicht(vec3 q){float a=atan(q.x,q.z),t=uT*8.8;return pow(max(0.,cos(a-t)),10.)+pow(max(0.,cos(a+t+1.6)),10.);}
 // Ring eines Regentropfens im Feld um q: xy Abstand zur Mitte, z Alter 0..1, w Endradius. Ort, Grösse und Pause sind jedes Mal andere, sonst liegen die Ringe in Reihen
 vec4 ring(vec2 q,float k){vec2 i=floor(q);float a=uT*1.4+h1(i+k*17.3)*9.,n=mod(floor(a),97.),R=.14+.26*h1(i+n*1.3+5.);vec2 z=vec2(h1(i+n*1.7+3.1),h1(i.yx+n*2.3+11.7));return vec4(fract(q)-mix(vec2(R),vec2(1.-R),z),h1(i+n*.71+k)<.62?fract(a):1.,R);}
 float ringe(vec2 p){float o=0.;p=mat2(.83,.56,-.56,.83)*p;for(int i=0;i<2;i++){vec4 g=ring(p,float(i));o+=smoothstep(.05,.0,abs(length(g.xy)-g.z*g.w))*(1.-g.z)*(1.-g.z);p=mat2(.62,-.78,.78,.62)*p*1.37+3.1;}return o;}
@@ -37,7 +39,7 @@ vec3 litN(vec3 c,vec3 p,float n){float l=band(clamp(lamp(p)+(n-.5)*.14,0.,1.25))
  float r=uOn*smoothstep(1.7,4.4,z)*exp(-max(z-2.,0.)/(2.8+uBrake*1.6))*exp(-x*x/(2.+z*.8))*smoothstep(3.,.0,abs(L.y));
  c+=c*vec3(3.4,3.2,1.9)*l+vec3(.34,.32,.15)*l*l;
  if(uBlaze>.01)c+=(c*2.4+.05)*vec3(1.,.5,.14)*(1.-.68*uRetro)*band(min(1.25,uBlaze*exp(-dot(L,L)/48.)));
- return c+(vec3(.40,.026,.032)+c*vec3(1.5,.1,.1))*band(r)*(.6+uBrake*.7)+vec3(1.,.42,.07)*band(r)*uFire*.8;}
+ return c+(vec3(.40,.026,.032)+c*vec3(1.5,.1,.1))*band(r)*(.6+uBrake*.7)+vec3(1.,.42,.07)*band(r)*uFire*.8+(uSir.w>.01?(c*vec3(1.35,.08,.07)+vec3(.12,.006,.006))*band(min(.85,drehlicht(p-uSir.xyz)*uSir.w*exp(-length(p.xz-uSir.xz)*.075)))*(1.-.75*uDay):vec3(0.));}
 // Am Tag: die dunkel gemalten Farben im Sonnenlicht, Grün wärmer, zu Helles wird weiss
 vec3 sunny(vec3 c){if(uRetro>.5)return min(c*vec3(2.2,2.14,2.04),1.)*(1.-.2*uWet);float g=clamp((c.g-max(c.r,c.b)*1.05)/max(c.g,.02)*5.,0.,1.);vec3 x=c*mix(vec3(2.4,2.3,2.15),vec3(2.9,2.65,1.4),g);float m=max(x.r,max(x.g,x.b));x/=max(1.,m);return mix(x,vec3(1.),clamp((m-1.7)*.16,0.,.55))*(1.-.2*uWet);}
 // Schatten des eigenen Autos und Schein von Bremslicht und Feuer am Tag
@@ -236,6 +238,10 @@ export const shoreMat = () => mat(`
  gl_FragColor=vec4(fog(c,vP),1.);`, { head: water, real: SEA + `float x=vU.x,s=vU.y,j=vn(vec2(s*.11,x*.05))*3.,w=sin(uT*.55+vn(vec2(s*.02,1.))*5.)*1.3,fo=0.;for(int i=0;i<4;i++){float o=float(i)*4.2+w*(1.-float(i)*.2)+j+1.2,q=vn(vec2(s*.7+float(i)*9.,x*.9-uT*.3));fo=max(fo,smoothstep(1.,.45,abs(x-o)*(1.6+float(i)*.7)+q*.7));}fo*=smoothstep(24.,12.,x)*(.6+.6*texture2D(uGrit,vP.xz*.8).r);c=mix(mix(vec3(.62,.60,.47),c,smoothstep(0.,11.,x)),vec3(.92),fo);gR=mix(gR,.8,fo);gl_FragColor=vec4(haze(pbr(lin(c),vP),vP),mix(.05,1.,fo));` });
 // lack = 1: glänzender schwarzer Lack, spiegelt Lichterband am Horizont, Himmel und Kanten
 // Innenseite des Blechs ist schwarz: so sieht man durch Spalten nie durch das Auto hindurch
+// Rote Hauben von Lichtbalken und Frontlampen: Glas mit sich drehenden Spiegeln dahinter. vU.x: Lage entlang der Haube 0..1, vU.y: Richtung der Oberfläche
+export const rotMat = (an) => mat(`
+ vec3 N=normalize(vN),V=normalize(uCam-vP);if(dot(N,V)<0.)N=-N;float t=uT*8.8,g=0.;for(int i=0;i<2;i++){float s=i==0?.28:.74,d=vU.x-s,w=i==0?t:-t+2.1;g+=exp(-d*d*26.)*pow(max(0.,cos(vU.y-w)),5.);}g*=uAn;
+ float hl=.5+.5*dot(N,normalize(vec3(-.4,.8,.3))),sp=pow(max(0.,dot(reflect(-V,N),normalize(vec3(-.35,.8,-.5)))),40.),ri=.86+.14*step(.5,fract(vU.x*26.));vec3 c=vec3(.50,.030,.035)*(.30+.75*hl)*ri*mix(.55,1.25,uDay)+vec3(1.,.8,.8)*sp*.6+vec3(1.,.09,.06)*g*1.5+vec3(1.,.62,.50)*pow(g,3.)*1.0; gl_FragColor=vec4(c,1.);`, { head: 'uniform float uAn;', uniforms: { uAn: an }, real: `start();vec3 V=normalize(uCam-vP);float t=uT*8.8,g=0.;for(int i=0;i<2;i++){float s=i==0?.28:.74,d=vU.x-s,w=i==0?t:-t+2.1;g+=exp(-d*d*26.)*pow(max(0.,cos(vU.y-w)),5.);}g*=uAn;float ri=.80+.20*step(.5,fract(vU.x*26.));gR=.10;vec3 o=pbr(vec3(.34,.006,.008)*ri,vP)+vec3(.30,.004,.004)*.10*uDay;o+=vec3(9.,.30,.18)*g*(.22+.78*g)*mix(1.,.62,uDay);gl_FragColor=vec4(haze(o,vP),1.);` });
 export const carMat = (lack = 0) => mat(`
  if(!gl_FrontFacing){gl_FragColor=vec4(.028,.035,.059,1.);return;}
  vec3 N=normalize(vN); float l=dot(N,normalize(vec3(-.45,.8,.3))); vec3 V=normalize(uCam-vP);
