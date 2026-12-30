@@ -126,8 +126,8 @@ function boot() {
   const korn = () => (photo || ink.calm ? 0 : Math.floor(performance.now() / 45) % 61); // beim Fahren lebt das Filmkorn, sonst sähe es aus wie Schmutz auf der Scheibe
   // Schärfe: im Foto rund um das Auto, beim Fahren auch die nahe Strasse davor, sonst sieht man die Kurve nicht. Vom Fahrersitz aus ist nur die Ferne weich
   const mitteA = new THREE.Vector3(), imBild = () => { mitteA.copy(model.root.position).project(cam); return mitteA.z < 1 && Math.abs(mitteA.x) < 1 && Math.abs(mitteA.y) < 1; }; // fliegt die Kamera frei, bleibt das Auto scharf, solange es im Bild ist
-  const innen = () => !photo && mode === 'drive' && riding() && view > 1, punkt = () => (photo && !(photo.free && imBild()) ? photo.weit ?? 8 : innen() ? 6 : cam.position.distanceTo(model.root.position)), schaerfe = () => (photo ? [2.4, 2.4] : innen() ? [99, 22] : hoch > .5 ? [7, 13] : [2.4, 18]), proben = () => (fein ? 150 : photo ? 44 : px ? 28 : bild === 'normal' ? [22, 20, 18, 15, 12, 10][level()] : 20);
-  let lab = null, labor = null, entW = null; const kammer = () => { const w = entW = photo ? photo.w : spielW, on = !!lab?.an(w) || (w && (lab ??= new Lab()).an(w)), z = on && w.blur > .004, G = gl.domElement; if (px) tiefe(pixel.rt, !!z); else if (bild === 'retro' && film) tiefe(film.rt, !!z); labor = null; if (!on || (bild === 'normal' && !(real?.ready && real.ok))) return;
+  const innen = () => !photo && mode === 'drive' && riding() && view > 1, punkt = () => (photo && !(photo.free && imBild()) ? photo.weit ?? 8 : innen() ? 6 : cam.position.distanceTo(model.root.position)), schaerfe = () => (photo ? [2.4, 2.4] : innen() ? [99, 22] : hoch > .5 ? [5, 9] : [2.4, 18]), proben = () => (fein ? 150 : photo ? 44 : px ? 28 : bild === 'normal' ? [22, 20, 18, 15, 12, 10][level()] : 20);
+  let lab = null, labor = null, entW = null; const kammer = () => { const w = entW = photo ? photo.w : spielW && weich && hoch > .01 ? { ...spielW, blur: Math.min(1, weich * (1 + .6 * hoch)) } : spielW, /* von oben ist alles kleiner, da braucht es mehr */ on = !!lab?.an(w) || (w && (lab ??= new Lab()).an(w)), z = on && w.blur > .004, G = gl.domElement; if (px) tiefe(pixel.rt, !!z); else if (bild === 'retro' && film) tiefe(film.rt, !!z); labor = null; if (!on || (bild === 'normal' && !(real?.ready && real.ok))) return;
     const b = G.width, h = G.height; if (px) { lab.out.setSize(b, h); labor = (t, d) => { lab.entwickle(gl, t, d, cam, w, punkt(), proben(), lab.out, b, h, korn(), ...schaerfe()); return lab.out.texture; }; } else { lab.klein(!photo && w.blur > .004); lab.rt.setSize(b, h); labor = lab.rt; } };
   const fertig = () => { if (labor?.isWebGLRenderTarget) lab.entwickle(gl, labor.texture, entW.blur > .004 ? (bild === 'retro' ? film.rt : real.main).depthTexture : null, cam, entW, punkt(), proben(), null, labor.width, labor.height, korn(), ...schaerfe()); };
   const draw = () => (leer = false, dress(), stage(), frisch(), baeume3(), kammer(), malen0(), fertig());
@@ -141,7 +141,7 @@ function boot() {
     { const k = Math.round((car.s - DACH[0]) / 60), an = sun < .5 && !track.fly && mode !== 'garage' && track.scene?.(k) === 'tank'; if (an) { const q = track.at(k * 60 + DACH[0]); U.uDach.value.set(q.x + Math.cos(q.a) * DACH[1], q.y + DACH[2], q.z + Math.sin(q.a) * DACH[1], 1.3 * (1 - sun * 2)); } else U.uDach.value.w = 0; } // Licht der Tankstelle auf den Autos
     if (!echt) { echt = true; looks(true, scene); U.uDeep.value = real.ao.texture; } frisch(); const kids = scene.children.length + (dressed ? 1e4 : 0) + crowd.used.size * 100; if (kids !== teile || !(++takt % 40)) { teile = kids; realize(scene); } /* später gebaute Teile */
     const b = track.fly ? 'stadt' : track.biome(spot()), t = performance.now(), dt = clamp((t - real0) / 1000, .004, .05), city = b === 'stadt' || b === 'himmel' ? 1 : 0; real0 = t; cityK += (city - cityK) * (photo || mode === 'garage' ? 1 : .03); const boxes = [[car, model], ...(foe ? [[foe, foeM]] : []), ...(flow ? flow.cars.slice(0, 4).map((c) => [c, models[c.model]]) : [])].map(([c, m]) => ({ id: m.root.id, m: m.root.matrixWorld, size: [c.spec.box[1] + .22, 1.35, c.spec.box[0] + .25] }));
-    real.render(gl, scene, cam, { tief: photo?.free ? track.at(spot()).y : car.y, dt, ziel: labor, gain: mode === 'garage' ? 2.3 : 1, day: early() ? .5 : sun, wet: rainK, city: track.fly && track.lift(car.s) > 38 ? cityK * .25 : cityK, still: !!photo || mode === 'pause' || mode === 'garage' || ink.calm, mirror: rainK > .05 || b === 'reis' || b === 'strand' || b === 'stadt' || b === 'vorort', near: !!city, close: mode === 'garage' || (photo && !photo.free), boxes, chunks: world.chunks.values(), hide: [dome, heaven, times.dusk, shades.o, ghosts.o, ...beams, ...trails.map((q) => q.o)] });
+    real.render(gl, scene, cam, { vor: photo ? 0 : hoch * 14, tief: photo?.free ? track.at(spot()).y : car.y, dt, ziel: labor, gain: mode === 'garage' ? 2.3 : 1, day: early() ? .5 : sun, wet: rainK, city: track.fly && track.lift(car.s) > 38 ? cityK * .25 : cityK, still: !!photo || mode === 'pause' || mode === 'garage' || ink.calm, mirror: rainK > .05 || b === 'reis' || b === 'strand' || b === 'stadt' || b === 'vorort', near: !!city, close: mode === 'garage' || (photo && !photo.free), boxes, chunks: world.chunks.values(), hide: [dome, heaven, times.dusk, shades.o, ghosts.o, ...beams, ...trails.map((q) => q.o)] });
   }
   const home = {}; // Strecke der Garage, bleibt beim Autowechsel stehen
   function setup(seed) {
@@ -341,18 +341,27 @@ function boot() {
         cam.position.set(p.x - Math.sin(w) * r2, p.y + h2, p.z + Math.cos(w) * r2); cam.up.set(0, 1, 0); aim.lerp(at3.set(p.x + Math.cos(w) * sx, p.y + (port ? -.7 : .75), p.z + Math.sin(w) * sx), e);
         if (blown || track.akina) { const q = track.at(p.s ?? car.s), X = Math.cos(q.a), Z = Math.sin(q.a), l = (cam.position.x - q.x) * X + (cam.position.z - q.z) * Z, o = clamp(l, -5, 5) - l; cam.position.x += X * o; cam.position.z += Z * o; } // auf der Strasse bleiben, daneben stehen Mauer und Bäume
       }
-      const oben = drohne(dt, port, v); if (riding()) ride(dt, port, v, k); else { const f = ((port ? 64 : 50) + v * 11 + (car.boost > 0 ? 6 : 0)) * (1 - oben) + (port ? 60 : 44) * oben; cam.lookAt(aim); cam.fov = fovCut ? f : cam.fov + (f - cam.fov) * k; fovCut = false; }
+      const oben = drohne(dt, port, v); if (riding()) ride(dt, port, v, k); else { const f = ((port ? 64 : 50) + v * 11 + (car.boost > 0 ? 6 : 0)) * (1 - oben) + (port ? 56 : 48) * oben; cam.lookAt(aim); cam.fov = fovCut ? f : cam.fov + (f - cam.fov) * k; fovCut = false; }
     }
     settle();
   }
   // Drohne: hoch über der Strasse hinter dem Auto. Sie folgt dem Verlauf der Strasse und nicht dem Heck, so sieht man den ganzen Drift. Unter einem Dach taucht sie ab
-  const weg0 = new THREE.Vector3(), weg1 = new THREE.Vector3(); function drohne(dt, port, v) {
+  const weg0 = new THREE.Vector3(), blick0 = new THREE.Vector3(); let schau = 0; function drohne(dt, port, v) {
     const an = view === DROHNE && mode === 'drive' && !park && !blown, dach = an && [-20, -5, 10, 25, 40, 55].some((m) => track.scene?.(Math.floor((car.s + m) / 60)) === 'galerie'), ziel = an && !dach ? 1 : 0;
-    hoch = clamp(hoch + clamp(ziel - hoch, -dt * 1.1, dt * .8), 0, 1); if (hoch < .001) { fern = null; return 0; }
-    const e = hoch * hoch * (3 - 2 * hoch), H = (port ? 25 : 21) + v * 4, R = (port ? 15 : 13) + v * 3, a = track.at(Math.max(0, car.s - R)), b = track.at(car.s + 11 + v * 6), q = track.at(car.s), D = car.d * .55, E = car.d * .35;
-    // Ort und Blickpunkt immer vom Auto aus gemessen und geglättet, damit es ruhig in der Mitte bleibt
-    weg0.set(a.x + Math.cos(a.a) * D - car.x, H, a.z + Math.sin(a.a) * D - car.z); weg1.set((b.x + Math.cos(b.a) * E - car.x) * .55, (b.y - q.y) * .4, (b.z + Math.sin(b.a) * E - car.z) * .55); const g = 1 - Math.exp(-dt * 3.2); if (!fern) fern = [weg0.clone(), weg1.clone()]; fern[0].lerp(weg0, g); fern[1].lerp(weg1, g);
-    const w = ink.calm ? 0 : shake * .5; cam.position.lerp(weg0.copy(fern[0]).add(at3.set(car.x + (Math.random() - .5) * w, car.y, car.z + (Math.random() - .5) * w)), e); aim.lerp(weg1.copy(fern[1]).add(at3.set(car.x, car.y, car.z)), e); cam.up.lerp(at3.set(0, 1, 0), e).normalize(); return e;
+    hoch = clamp(hoch + clamp(ziel - hoch, -dt * 1.1, dt * .8), 0, 1); if (hoch < .001) { fern = null; schau = 0; return 0; }
+    const e = hoch * hoch * (3 - 2 * hoch), H = (port ? 22 : 19) + v * 2.5, R = (port ? 25 : 22) + v * 3, a = track.at(Math.max(0, car.s - R)), D = car.d * .55, w = ink.calm ? 0 : shake * .5;
+    // Ort immer vom Auto aus gemessen und geglättet, damit es ruhig bleibt. In der Haarnadel nicht zu nah heran
+    weg0.set(a.x + Math.cos(a.a) * D - car.x, 0, a.z + Math.sin(a.a) * D - car.z); { const l = weg0.length() || 1; weg0.multiplyScalar(Math.max(l, R * .8) / l); } weg0.y = H; if (!fern) fern = weg0.clone(); fern.lerp(weg0, 1 - Math.exp(-dt * 3.2));
+    // Blick: das Auto bleibt fest im unteren Drittel, dazu schaut die Kamera zur Hälfte dorthin, wo die Strasse in 40 bis 70 m ist. So sieht man auch in der Kurve, was entgegenkommt
+    const f = track.at(car.s + 42 + v * 26), hin = (x, z) => Math.atan2(x - fern.x, -(z - fern.z)), th = hin(0, 0), breit = Math.atan(Math.tan((port ? 28 : 24) * Math.PI / 180) * cam.aspect), dreh = clamp(Math.atan2(Math.sin(hin(f.x - car.x, f.z - car.z) - th), Math.cos(hin(f.x - car.x, f.z - car.z) - th)) * .62, -breit * .66, breit * .66);
+    schau += (dreh - schau) * (1 - Math.exp(-dt * 2.6)); const yaw = th + schau, neig = Math.atan2(fern.y, Math.hypot(fern.x, fern.z)) - (port ? .188 : .194), L = 40;
+    const x = car.x + (Math.random() - .5) * w, z = car.z + (Math.random() - .5) * w; cam.position.lerp(at3.set(x + fern.x, car.y + fern.y, z + fern.z), e); blick0.set(x + fern.x + Math.sin(yaw) * Math.cos(neig) * L, car.y + fern.y - Math.sin(neig) * L, z + fern.z - Math.cos(yaw) * Math.cos(neig) * L); aim.lerp(blick0, e); cam.up.lerp(at3.set(0, 1, 0), e).normalize(); return e;
+  }
+  // Von oben: ein gelber Pfeil am Rand zeigt Gegenverkehr, der noch ausserhalb des Bildes ist
+  const kommt = $('kommt'); let kommtAn = false; function warnen() {
+    let c = null; if (hoch > .6 && mode === 'drive' && flow) for (const o of flow.cars) if (o.dir < 0 && !o.crashed && o.s > car.s + 4 && o.s < car.s + 170 && (!c || o.s < c.s)) c = o;
+    if (c) { const P = mitteA.set(c.x, c.y + .6, c.z).project(cam), um = P.z > 1 ? -1 : 1, W0 = W(), H0 = Hh(), port = H0 > W0, oben = port ? 168 : 70, x = (P.x * um * .5 + .5) * W0, y = (.5 - P.y * um * .5) * H0; if (P.z < 1 && x > 8 && x < W0 - 8 && y > (port ? 60 : 30)) c = null; else { const X = clamp(x, 34, W0 - 34), Y = clamp(y, oben, H0 * .55), nah = c.s - car.s < 80; kommt.style.transform = `translate(${X.toFixed(0)}px,${Y.toFixed(0)}px) rotate(${(Math.atan2(y - Y || -1, x - X) * 57.3 + 90).toFixed(0)}deg)`; kommt.classList.toggle('nah', nah); } }
+    if (!!c !== kommtAn) { kommtAn = !!c; kommt.toggleAttribute('hidden', !kommtAn); }
   }
   let duck = 0; // hohe Kamera des Sattelzugs: in der Galerie unter das Dach
   const NEARBY = { back: 0, up: 0, far: 0 }; // Abstand der Kamera
@@ -749,6 +758,7 @@ function boot() {
       ink.draw(dt, bild !== 'pixel' || hoch > .3 ? 0 : mode === 'drive' ? clamp((car.v - 18) / 28, 0, 1) * .85 + (car.boost > 0 ? .4 : 0) + launch * .9 : mode === 'count' ? Math.max(0, 1 - ct * 2.6) * .9 + (count < 1 ? ct * .5 : 0) : opening ? clamp(car.v / 30, 0, 1) * .5 + (opening.t > NAME ? Math.exp(-(opening.t - NAME) * 5) * .9 : 0) : 0, W() / 2, Hh() * (opening ? .55 : .36));
       // Hinter offenen Einstellungen reichen zwei Bilder pro Sekunde, sonst bremst das Zeichnen jeden Tipp. In der Garage in Realistic jedes zweite Bild
       const zu = !!document.body.dataset.panel && mode !== 'drive'; malT -= dt; if (mode === 'count' || (mode === 'garage' && !zu && performance.now() - getippt > 1500)) vorladen(); if (zu ? malT <= 0 && maleNoch > 0 : !(echt && mode === 'garage' && held === null && !opening && !photo && (halb = !halb))) { draw(); malT = .4; maleNoch = zu ? maleNoch - 1 : 2; }
+      warnen();
       if (zu) return; if (mode === 'drive') regeln(roh);
     } else { engines(0, false); if (photo) frozen(dt); else if (leer) draw(); } // Handy in der Pause gedreht
   }
