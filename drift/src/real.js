@@ -47,9 +47,11 @@ function load(name, done) {
 // Für die Schattenkarte zählt nur die Tiefe: ein leeres Material statt der ganzen Lichtrechnung, Blätter mit Ausschnitt
 const bare = new THREE.ShaderMaterial({ side: THREE.DoubleSide, vertexShader: 'void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'void main(){gl_FragColor=vec4(1.);}' });
 const cutOut = (m) => (m.userData.cut ??= new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { tMap: m.uniforms.tMap, uBaum: NATUR.uBaum, uBaumN: NATUR.uBaumN, uBlu: NATUR.uBlu }, vertexShader: 'attribute vec3 color;varying vec2 u;varying vec3 c;void main(){u=uv;c=color;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `uniform sampler2D tMap;varying vec2 u;varying vec3 c;\n#define ART ${m.userData.art ?? 0}\n${PICK}\nvoid main(){vec3 n;float e;if(pick(u,c,n,e).a<.4)discard;gl_FragColor=vec4(1.);}` }));
+// wahr: das echte Material jedes Teils, solange es das Hilfsmaterial trägt. Bricht ein Bild mittendrin ab, blieben Auto und Strasse sonst für immer weiss. So holt sich jedes Teil sein Material beim nächsten Mal zurück
+const wahr = new WeakMap(), hilfe = new WeakSet([bare]), heil = (o) => { const m = o.material; if (!m || Array.isArray(m) || !hilfe.has(m) || !wahr.has(o)) return; const [echt, n] = wahr.get(o); o.material = echt; if (n) o.geometry.drawRange.count = n; };
 function casters(scene) {
-  const l = [], walk = (o) => { if (!o.visible) return; const m = o.material; if (m) { if (m.userData?.schatten) { l.push([o, m, o.geometry.drawRange.count]); o.material = m.userData.schatten; o.geometry.drawRange.count = o.userData.voll[0]; } else if (m.userData?.twin) { l.push([o, null]); o.visible = false; } /* nah wirft der 3D-Baum den Schatten */ else if (o.isMesh && !o.isInstancedMesh && !Array.isArray(m) && m.depthWrite && m.visible && !m.transparent && !o.geometry.isInstancedBufferGeometry) { l.push([o, m]); o.material = m.userData.leaf ? cutOut(m) : bare; } else { l.push([o, null]); o.visible = false; } } for (const c of o.children) walk(c); };
-  for (const c of scene.children) walk(c); return () => { for (const [o, m, n] of l) if (m) { o.material = m; if (n) o.geometry.drawRange.count = n; } else o.visible = true; };
+  const l = [], tausch = (o, m, neu, n) => { hilfe.add(neu); wahr.set(o, [m, n]); l.push([o, m, n]); o.material = neu; }, walk = (o) => { if (!o.visible) return; heil(o); const m = o.material; if (m) { if (m.userData?.schatten && o.userData.voll) { tausch(o, m, m.userData.schatten, o.geometry.drawRange.count); o.geometry.drawRange.count = o.userData.voll[0]; } else if (m.userData?.twin) { l.push([o, null]); o.visible = false; } /* nah wirft der 3D-Baum den Schatten */ else if (o.isMesh && !o.isInstancedMesh && !Array.isArray(m) && m.depthWrite && m.visible && !m.transparent && !o.geometry.isInstancedBufferGeometry) tausch(o, m, m.userData.leaf ? cutOut(m) : bare); else { l.push([o, null]); o.visible = false; } } for (const c of o.children) walk(c); };
+  const back = () => { for (const [o, m, n] of l) if (m) { o.material = m; if (n) o.geometry.drawRange.count = n; } else o.visible = true; }; try { for (const c of scene.children) walk(c); } catch (e) { back(); throw e; } return back;
 }
 const quad = 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}';
 const REC = `precision highp float;varying vec2 u;uniform highp sampler2D tZ;uniform mat4 uInv;uniform vec3 uCam;
@@ -125,13 +127,15 @@ export class Real {
     U.uSunDir.value.set(...a.dir.map((v, i) => mix(v, b.dir[i]))).normalize(); U.uKlar.value = Math.max(0, day * 2 - 1) * (1 - wet); U.uSunCol.value.set(...a.sun.map((v, i) => mix(v * a.gain * a.key, b.sun[i] * b.gain * b.key)));
     const sk = A === 'nacht' && B === 'neon' ? 0 : m; S.a.value = (A === 'neon' ? SKY.nacht : a).back; S.b.value = b.back; S.m.value = sk; const na = A === 'neon' ? SKY.nacht : a; S.ka.value.set(na.k, na.top, na.gain); S.kb.value.set(b.k, b.top, b.gain); S.night.value = Math.max(0, 1 - day * 2); this.day = day; this.wet = wet;
   }
+  // Bricht ein Schritt ab, steht danach trotzdem alles wieder richtig, und nur dieses eine Bild fehlt
+  render(gl, scene, cam, o) { try { this.zeichne(gl, scene, cam, o); } catch (e) { this.pannen = (this.pannen ?? 0) + 1; this.panne = String(e?.message ?? e).slice(0, 90); scene.matrixWorldAutoUpdate = gl.autoClear = true; this.sky.visible = false; for (const q of this.weg ?? []) q.visible = true; this.fix.da = this.fix.job = null; gl.setRenderTarget(null); if (this.pannen < 4) console.warn('Realistic', e); } }
   // o: {dt, still, day, wet, city, boxes: [{id, m (Matrix), size}], hide: [], look}
-  render(gl, scene, cam, o) {
+  zeichne(gl, scene, cam, o) {
     const C = this.c, only = this.only, on = (k) => (only ? only === k : !this.off[k] && !this.spar?.[k]); if (!this.sky.parent) scene.add(this.sky); this.weather(o.day, o.wet, o.city);
     cam.updateMatrixWorld(); const night = 1 - o.day; { const n = Math.min(1, Math.max(0, (night - .3) / .4)), k = n * n * (3 - 2 * n); U.uBeam.value.set(1.6 + 5.9 * k, .3 + .4 * k, .60 * night, .9 + .1 * k); } U.uAir.value = .62 + .38 * (1 - o.day) + .2 * o.wet * o.day; U.uReal.value = 1;
     // Kamera ohne Ort: weit weg vom Start wäre es sonst zu ungenau
     this.v.copy(cam.matrixWorldInverse).setPosition(0, 0, 0); C.uVP.value.multiplyMatrices(cam.projectionMatrix, this.v); C.uInv.value.copy(C.uVP.value).invert(); const jump = this.fresh || cam.position.distanceTo(this.was) > 12; if (jump) { this.prev.copy(C.uVP.value); this.was.copy(cam.position); this.objs.clear(); } C.uPrev.value.copy(this.prev); C.uMove.value.copy(cam.position).sub(this.was); this.fresh = false;
-    const hid = []; for (const q of o.hide) if (q?.visible) { q.visible = false; hid.push(q); }
+    const hid = this.weg = []; for (const q of o.hide) if (q?.visible) { q.visible = false; hid.push(q); }
     // 1. Schatten: scharf dort, wo die Kamera hinschaut, in ganzen Bildpunkten verschoben, damit die Ränder nicht flimmern
     this.sky.visible = false; if (on('schatten')) this.shade(gl, scene, cam, o); else U.uShadowK.value.w = 0;
     // 2. Szene
@@ -162,12 +166,12 @@ export class Real {
     // Nächste Karte vorbereiten, in Fahrtrichtung vorausgesetzt
     if (cache) {
       const A = F.da; if (!F.job && (!da || Math.max(Math.abs(x - A.x), Math.abs(y - A.y)) > M * .3)) { const vor = (v) => Math.round(Math.max(-1, Math.min(1, v / 14)) * M * .85); F.job = { x: x + vor(vx), y: y + vor(vy), z, set: new Set(), todo: chunks.filter((g) => nah(g, R * 1.5 + M * t * 2)), neu: true, to: F.maps[F.da?.to === F.maps[0] ? 1 : 0] }; }
-      const J = F.job; if (J) { gl.autoClear = false; gl.setRenderTarget(J.to); if (J.neu) { gl.clear(); J.neu = false; } this.aim(F.cam, R + M * t, J.x, J.y, J.z, t); const g = J.todo.shift(); if (g?.parent) { const back = casters(g); gl.render(g, F.cam); back(); J.set.add(g); } if (!J.todo.length) { F.da = J; F.job = null; } if (Math.max(Math.abs(x - J.x), Math.abs(y - J.y)) > M && F.job) F.job = null; gl.autoClear = ac; }
+      const J = F.job; if (J) { gl.autoClear = false; gl.setRenderTarget(J.to); if (J.neu) { gl.clear(); J.neu = false; } this.aim(F.cam, R + M * t, J.x, J.y, J.z, t); const g = J.todo.shift(); if (g?.parent) { const back = casters(g); try { gl.render(g, F.cam); } finally { back(); } J.set.add(g); } if (!J.todo.length) { F.da = J; F.job = null; } if (Math.max(Math.abs(x - J.x), Math.abs(y - J.y)) > M && F.job) F.job = null; gl.autoClear = ac; }
     }
     U.uShadow.value = this.leer.depthTexture; const cold = [], weg = (g) => { if (g.visible) { g.visible = false; cold.push(g); } }; for (const g of chunks) if (da || !nah(g, R * 1.5)) weg(g);
     this.aim(L, R, x, y, da ? da.z : z, t); gl.setRenderTarget(this.sun);
     if (da) { gl.autoClear = false; const m = this.mCopy; m.uniforms.t.value = da.to.depthTexture; m.uniforms.o.value.set(x - da.x + M, y - da.y + M); this.q.material = m; gl.render(this.scene, this.ortho); } else gl.autoClear = true;
-    const back = casters(scene); gl.render(scene, L); back(); for (const g of cold) g.visible = true; gl.autoClear = ac;
+    try { const back = casters(scene); try { gl.render(scene, L); } finally { back(); } } finally { for (const g of cold) g.visible = true; gl.autoClear = ac; }
     U.uShadow.value = this.sun.depthTexture; U.uShadowM.value.set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1).multiply(L.projectionMatrix).multiply(L.matrixWorldInverse); U.uShadowK.value.set(1 / this.res, t * 1.6 + .012, .9 / 259, 1); this.treffer = (this.treffer ?? 0) + !!da; this.alle = (this.alle ?? 0) + 1;
   }
   soft(a, b, k) { const s = this.mSoft.uniforms; s.t.value = a.texture; s.d.value.set(k / this.w, 0); this.pass(this.mSoft, b, k); s.t.value = b.texture; s.d.value.set(0, k / this.h); this.pass(this.mSoft, a, k); }
