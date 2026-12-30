@@ -115,7 +115,7 @@ export class Real {
   // Stufe 0: alles. Je höher, desto weniger Proben, zuletzt fallen ganze Schritte weg. Die Auflösung regelt main.js (STUFEN)
   stufe(l) {
     if (this.level === l) return; this.level = l; this.mOut.uniforms.uN.value = [13, 9, 9, 7, 5, 5][l]; this.mVol.uniforms.uN.value = [14, 12, 9, 8, 6, 6][l]; this.mSsr.uniforms.uN.value = [24, 22, 18, 16, 16, 16][l];
-    this.spar = { spiegel: l > 3, ao: l > 3, bewegung: l > 4, luft: l > 4 }; const n = l > 3 ? 0 : this.small ? 2 : 4; if (this.main.samples !== n) { this.main.dispose(); this.main.samples = n; }
+    this.spar = { spiegel: l > 3, ao: l > 3, bewegung: l > 4, luft: l > 4 }; const n = this.small ? 2 : l > 3 ? 0 : 4; /* am Handy kostet die Glättung fast nichts, ohne sie werden die Kanten treppig */ if (this.main.samples !== n) { this.main.dispose(); this.main.samples = n; }
   }
   pass(m, to, k = 1) { this.c.px.value.set(k / this.w, k / this.h); this.q.material = m; this.gl.setRenderTarget(to); this.gl.render(this.scene, this.ortho); }
   // Welcher Himmel gerade gilt: day 0..1, wet 0..1, city 0..1. Zwei HDRI werden ineinander geblendet
@@ -153,7 +153,7 @@ export class Real {
   // Die nächste Karte entsteht nebenher, ein Streckenabschnitt pro Bild. Nur was sich bewegt, wird jedes Bild gezeichnet. Dreht sich die Sonne oder passt die Karte nicht, wird alles direkt gezeichnet
   shade(gl, scene, cam, o) {
     const L = this.light, R = o.close ? 15 : 30, t = 2 * R / this.res, D = U.uSunDir.value, key = `${D.x},${D.y},${D.z},${R}`, F = this.fix, chunks = o.chunks ? [...o.chunks] : [];
-    cam.getWorldDirection(this.f); this.f.y = 0; this.f.normalize(); this.p.copy(cam.position).addScaledVector(this.f, R * .72); this.aim(L, R, 0, 0, 0, t); this.p.applyMatrix4(this.v.copy(L.matrixWorld).setPosition(0, 0, 0).transpose());
+    cam.getWorldDirection(this.f); this.f.y = 0; this.f.normalize(); this.p.copy(cam.position).addScaledVector(this.f, R * .72); if (o.tief !== undefined) this.p.y = Math.min(this.p.y, o.tief + 5); /* hohe Kamera: der Schatten gehört dorthin, wo sie hinschaut, auf den Boden */ this.aim(L, R, 0, 0, 0, t); this.p.applyMatrix4(this.v.copy(L.matrixWorld).setPosition(0, 0, 0).transpose());
     const x = Math.round(this.p.x / t), y = Math.round(this.p.y / t), z = this.p.z;
     const mitte = cam.position.clone().addScaledVector(this.f.copy(cam.getWorldDirection(this.f)).setY(0).normalize(), R * .72), nah = (g, r) => { const d = g.userData.mid ??= new THREE.Box3().setFromObject(g).getBoundingSphere(new THREE.Sphere()); return Math.hypot(d.center.x - mitte.x, d.center.z - mitte.z) <= d.radius + r; };
     const vx = x - (F.x ?? x), vy = y - (F.y ?? y); F.x = x; F.y = y; const still = F.key === key; F.key = key; F.ruhig = still ? F.ruhig + 1 : 0; if (!still) { F.da = F.job = null; }

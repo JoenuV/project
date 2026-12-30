@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { Mesh, add, paint, basic } from './carparts.js';
 
-export const VIEWS = ['Chase', 'Fixed', 'Hood', 'Driver'];
+export const VIEWS = ['Chase', 'Fixed', 'Hood', 'Driver', 'Drone'];
 // Masse je Auto (vorn ist -z): cut Unterkante der Frontscheibe [y, z], roof Oberkante [y, z], w halbe Breite innen, eye Augen (rechts, Japan), dash Höhe des Armaturenbretts,
 // hood Kamera auf der Haube [y, z], back feste Kamera hinten [y, z], red Farbe der Zeiger und der Marke am Lenkrad
 export const SEATS = {

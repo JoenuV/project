@@ -124,7 +124,8 @@ function boot() {
   const setzFilter = (f) => { filter = f === 'mein' && !mein ? 0 : f; spielW = filter === 'mein' ? { ...glatt(), ...mein, blur: weich } : filter || weich ? { ...glatt(), filter: filter / (FILTER.length - 1), blur: weich } : null; store.set('filter', filter); }; setzFilter(filter);
   const korn = () => (photo || ink.calm ? 0 : Math.floor(performance.now() / 45) % 61); // beim Fahren lebt das Filmkorn, sonst sähe es aus wie Schmutz auf der Scheibe
   // Schärfe: im Foto rund um das Auto, beim Fahren auch die nahe Strasse davor, sonst sieht man die Kurve nicht. Vom Fahrersitz aus ist nur die Ferne weich
-  const innen = () => !photo && mode === 'drive' && riding() && view > 1, punkt = () => photo?.weit ?? (innen() ? 6 : cam.position.distanceTo(model.root.position)), schaerfe = () => (photo ? [2.4, 2.4] : innen() ? [99, 22] : [2.4, 18]), proben = () => (fein ? 150 : photo ? 44 : px ? 28 : bild === 'normal' ? [22, 20, 18, 15, 12, 10][level()] : 20);
+  const mitteA = new THREE.Vector3(), imBild = () => { mitteA.copy(model.root.position).project(cam); return mitteA.z < 1 && Math.abs(mitteA.x) < 1 && Math.abs(mitteA.y) < 1; }; // fliegt die Kamera frei, bleibt das Auto scharf, solange es im Bild ist
+  const innen = () => !photo && mode === 'drive' && riding() && view > 1, punkt = () => (photo && !(photo.free && imBild()) ? photo.weit ?? 8 : innen() ? 6 : cam.position.distanceTo(model.root.position)), schaerfe = () => (photo ? [2.4, 2.4] : innen() ? [99, 22] : hoch > .5 ? [7, 13] : [2.4, 18]), proben = () => (fein ? 150 : photo ? 44 : px ? 28 : bild === 'normal' ? [22, 20, 18, 15, 12, 10][level()] : 20);
   let lab = null, labor = null, entW = null; const kammer = () => { const w = entW = photo ? photo.w : spielW, on = !!lab?.an(w) || (w && (lab ??= new Lab()).an(w)), z = on && w.blur > .004, G = gl.domElement; if (px) tiefe(pixel.rt, !!z); else if (bild === 'retro' && film) tiefe(film.rt, !!z); labor = null; if (!on || (bild === 'normal' && !(real?.ready && real.ok))) return;
     const b = G.width, h = G.height; if (px) { lab.out.setSize(b, h); labor = (t, d) => { lab.entwickle(gl, t, d, cam, w, punkt(), proben(), lab.out, b, h, korn(), ...schaerfe()); return lab.out.texture; }; } else { lab.klein(!photo && w.blur > .004); lab.rt.setSize(b, h); labor = lab.rt; } };
   const fertig = () => { if (labor?.isWebGLRenderTarget) lab.entwickle(gl, labor.texture, entW.blur > .004 ? (bild === 'retro' ? film.rt : real.main).depthTexture : null, cam, entW, punkt(), proben(), null, labor.width, labor.height, korn(), ...schaerfe()); };
@@ -139,7 +140,7 @@ function boot() {
     { const k = Math.round((car.s - DACH[0]) / 60), an = sun < .5 && !track.fly && mode !== 'garage' && track.scene?.(k) === 'tank'; if (an) { const q = track.at(k * 60 + DACH[0]); U.uDach.value.set(q.x + Math.cos(q.a) * DACH[1], q.y + DACH[2], q.z + Math.sin(q.a) * DACH[1], 1.3 * (1 - sun * 2)); } else U.uDach.value.w = 0; } // Licht der Tankstelle auf den Autos
     if (!echt) { echt = true; looks(true, scene); U.uDeep.value = real.ao.texture; } frisch(); const kids = scene.children.length + (dressed ? 1e4 : 0) + crowd.used.size * 100; if (kids !== teile || !(++takt % 40)) { teile = kids; realize(scene); } /* später gebaute Teile */
     const b = track.fly ? 'stadt' : track.biome(spot()), t = performance.now(), dt = clamp((t - real0) / 1000, .004, .05), city = b === 'stadt' || b === 'himmel' ? 1 : 0; real0 = t; cityK += (city - cityK) * (photo || mode === 'garage' ? 1 : .03); const boxes = [[car, model], ...(foe ? [[foe, foeM]] : []), ...(flow ? flow.cars.slice(0, 4).map((c) => [c, models[c.model]]) : [])].map(([c, m]) => ({ id: m.root.id, m: m.root.matrixWorld, size: [c.spec.box[1] + .22, 1.35, c.spec.box[0] + .25] }));
-    real.render(gl, scene, cam, { dt, ziel: labor, gain: mode === 'garage' ? 2.3 : 1, day: early() ? .5 : sun, wet: rainK, city: track.fly && track.lift(car.s) > 38 ? cityK * .25 : cityK, still: !!photo || mode === 'pause' || mode === 'garage' || ink.calm, mirror: rainK > .05 || b === 'reis' || b === 'strand' || b === 'stadt' || b === 'vorort', near: !!city, close: mode === 'garage' || (photo && !photo.free), boxes, chunks: world.chunks.values(), hide: [dome, heaven, times.dusk, shades.o, ghosts.o, ...beams, ...trails.map((q) => q.o)] });
+    real.render(gl, scene, cam, { tief: photo?.free ? track.at(spot()).y : car.y, dt, ziel: labor, gain: mode === 'garage' ? 2.3 : 1, day: early() ? .5 : sun, wet: rainK, city: track.fly && track.lift(car.s) > 38 ? cityK * .25 : cityK, still: !!photo || mode === 'pause' || mode === 'garage' || ink.calm, mirror: rainK > .05 || b === 'reis' || b === 'strand' || b === 'stadt' || b === 'vorort', near: !!city, close: mode === 'garage' || (photo && !photo.free), boxes, chunks: world.chunks.values(), hide: [dome, heaven, times.dusk, shades.o, ghosts.o, ...beams, ...trails.map((q) => q.o)] });
   }
   const home = {}; // Strecke der Garage, bleibt beim Autowechsel stehen
   function setup(seed) {
@@ -195,10 +196,10 @@ function boot() {
   const others = () => sun < .5 || (!!photo && own > .5);
   function dazzle() { // Schein in der Linse, nur solange die Kamera von vorn ins Licht schaut. Auf dem Foto auch rot von hinten und bei allen anderen Autos
     const l = [], side = (p, h) => { const dx = cam.position.x - p.x, dz = cam.position.z - p.z; return (Math.sin(h) * dx - Math.cos(h) * dz) / (Math.hypot(dx, dz) || 1); }, white = (p, h) => { const f = clamp((side(p, h) - .1) / .7, 0, 1); if (f > 0) l.push([p, f * glim * (ink.calm ? .6 : 1) * (1 - .2 * sun)]); }, red = (p, h) => { const f = clamp((-side(p, h) - .15) / .6, 0, 1); if (f > 0) l.push([p, -f * .8]); };
-    if ((mode === 'count' || opening || photo || mode === 'garage') && glim > .02 && (photo || sun < .5)) {
+    const quer = mode === 'drive' && !photo ? Math.cos(head(car) - car.phi) : 1; if ((mode === 'count' || opening || photo || mode === 'garage' || quer < .35) && glim > .02 && (photo || sun < .5)) { // beim Fahren nur, wenn das Auto sich dreht oder rückwärts rollt
       const day = photo && sun > .5 && others(); for (const [c, m, on] of [[car, model, own > .5], ...(foe ? [[foe, foeM, others()]] : []), ...(day && flow ? flow.cars.filter((c) => !c.crashed).map((c) => [c, models[c.model], true]) : [])]) if (on) { for (const { o, c: q } of m.lens) white(o.localToWorld(q.clone()), head(c)); if (photo || (mode === 'garage' && !opening)) for (const q of m.lamps) red(m.body.localToWorld(q.clone()), head(c)); }
       if (day) for (const c of flow?.jam ?? []) { const u = crowd.used.get(c.id); if (!u || c.crashed) continue; const m = crowd.models[c.kind], [x, y, z] = m.eyes ?? [.54, .62, -2.1]; for (const g of [-1, 1]) white(new THREE.Vector3(g * x, y, z - .1).applyMatrix4(u.g.matrix), c.phi); for (const q of m.lamps) red(q.clone().applyMatrix4(u.g.matrix), c.phi); }
-    } const near = ([p]) => (p.x - cam.position.x) ** 2 + (p.z - cam.position.z) ** 2; if (l.length > 64) l.sort((a, b) => near(a) - near(b)); const sanft = photo || (mode === 'garage' && !opening); flare.set(sanft ? [] : l); shine.set(sanft ? l : []);
+    } const near = ([p]) => (p.x - cam.position.x) ** 2 + (p.z - cam.position.z) ** 2; if (l.length > 64) l.sort((a, b) => near(a) - near(b)); U.uVorn.value += ((quer < .35 ? 1 : 0) - U.uVorn.value) * .15; /* rollt das Auto rückwärts auf die Kamera zu, sieht man sonst nur den dunklen Fleck gleich vor der Stossstange */ const sanft = quer < .35 || photo || (mode === 'garage' && !opening); flare.set(sanft ? [] : l); shine.set(sanft ? l : []);
   }
   function throwBeam(i, m) { beams[i].matrix.copy(m.root.matrixWorld); beams[i].matrixWorldNeedsUpdate = true; }
   function stellen(c, m, dt) { // ein Auto auf die Strasse stellen
@@ -232,7 +233,7 @@ function boot() {
   // Fotomodus: Bilder drehen sich zur Kamera. Am Tag liegt unter dem Rand der Welt weites Land bis zum Horizont, so ist das Tal am Berg grün
   let land = null, sandy = null, landY = 0;
   function stage() {
-    U.uFace.value = photo ? 1 : 0; const dry = early(), on = !!track && !track.fly && (dry ? !!photo?.free : sun > .02); if (land) land.visible = on; if (!on) return;
+    U.uFace.value = photo ? 1 : 0; const dry = early(), on = !!track && !track.fly && (dry ? !!photo?.free || hoch > .02 : sun > .02 || hoch > .02); if (land) land.visible = on; if (!on) return;
     if (!land) { const g = new THREE.CircleGeometry(700, 48); g.rotateX(-Math.PI / 2); g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(1), 3)); land = new THREE.Mesh(g, landMat()); land.frustumCulled = false; land.renderOrder = -8; sandy = [land.material, world.m.sand]; scene.add(land); landY = NaN; }
     land.material = sandy[+dry]; const s = spot(); let y = Infinity; for (const m of [-120, 0, 110, 220, 330]) { const q = Math.min(track.length, Math.max(0, s + m)), P = LAND[track.biome(q)] ?? LAND.stadt; y = Math.min(y, track.at(q).y + Math.min(-1.8, P.l2, P.r2) - 1.4); } landY = !(Math.abs(landY - y) < 60) || y < landY ? y : landY + (y - landY) * .01; land.position.set(cam.position.x, landY, cam.position.z);
   }
@@ -282,7 +283,7 @@ function boot() {
   for (const t of ['pointerup', 'pointercancel']) addEventListener(t, (e) => fingers.delete(e.pointerId)); addEventListener('blur', () => fingers.clear());
   $('gl').addEventListener('wheel', (e) => { if (photo) photo.zoom(Math.exp(-clamp(e.deltaY, -80, 80) * .003)); }, { passive: true });
   // Perspektiven beim Fahren (src/cabin.js): Verfolger, fest hinten über dem Auto, Motorhaube, Fahrer. Nur beim Fahren selbst, davor und danach zeigt die Kamera das Auto von aussen
-  let view = clamp(store.get('blick', 0) | 0, 0, 3), dressed = null; const riding = () => view > 0 && !photo && !blown && (mode === 'drive' || (mode === 'pause' && pause.was === 'drive') || (mode === 'count' && ink.calm));
+  let view = clamp(store.get('blick', 0) | 0, 0, VIEWS.length - 1), dressed = null, hoch = 0, fern = null; const DROHNE = 4, riding = () => view > 0 && view < DROHNE && !photo && !blown && (mode === 'drive' || (mode === 'pause' && pause.was === 'drive') || (mode === 'count' && ink.calm));
   const cabin = () => (model.cabin ??= new Cabin(model, CARS[sel].id));
   function dress() { const on = view === 3 && !!track && riding(); rain.u.uN.value = on ? 2 : 0; if (dressed && (!on || dressed !== model)) { dressed.cabin.show(false); dressed = null; } if (on) { cabin().show(true); dressed = model; } }
   function nextView() { if (mode !== 'drive') return; view = (view + 1) % VIEWS.length; store.set('blick', view); snd.start(); snd.hit(2200, .04, .35); toast(VIEWS[view] + ' view'); fovCut = true; } let fovCut = false;
@@ -339,9 +340,18 @@ function boot() {
         cam.position.set(p.x - Math.sin(w) * r2, p.y + h2, p.z + Math.cos(w) * r2); cam.up.set(0, 1, 0); aim.lerp(at3.set(p.x + Math.cos(w) * sx, p.y + (port ? -.7 : .75), p.z + Math.sin(w) * sx), e);
         if (blown || track.akina) { const q = track.at(p.s ?? car.s), X = Math.cos(q.a), Z = Math.sin(q.a), l = (cam.position.x - q.x) * X + (cam.position.z - q.z) * Z, o = clamp(l, -5, 5) - l; cam.position.x += X * o; cam.position.z += Z * o; } // auf der Strasse bleiben, daneben stehen Mauer und Bäume
       }
-      if (riding()) ride(dt, port, v, k); else { const f = (port ? 64 : 50) + v * 11 + (car.boost > 0 ? 6 : 0); cam.lookAt(aim); cam.fov = fovCut ? f : cam.fov + (f - cam.fov) * k; fovCut = false; }
+      const oben = drohne(dt, port, v); if (riding()) ride(dt, port, v, k); else { const f = ((port ? 64 : 50) + v * 11 + (car.boost > 0 ? 6 : 0)) * (1 - oben) + (port ? 60 : 44) * oben; cam.lookAt(aim); cam.fov = fovCut ? f : cam.fov + (f - cam.fov) * k; fovCut = false; }
     }
     settle();
+  }
+  // Drohne: hoch über der Strasse hinter dem Auto. Sie folgt dem Verlauf der Strasse und nicht dem Heck, so sieht man den ganzen Drift. Unter einem Dach taucht sie ab
+  const weg0 = new THREE.Vector3(), weg1 = new THREE.Vector3(); function drohne(dt, port, v) {
+    const an = view === DROHNE && mode === 'drive' && !park && !blown, dach = an && [-20, -5, 10, 25, 40, 55].some((m) => track.scene?.(Math.floor((car.s + m) / 60)) === 'galerie'), ziel = an && !dach ? 1 : 0;
+    hoch = clamp(hoch + clamp(ziel - hoch, -dt * 1.1, dt * .8), 0, 1); if (hoch < .001) { fern = null; return 0; }
+    const e = hoch * hoch * (3 - 2 * hoch), H = (port ? 25 : 21) + v * 4, R = (port ? 15 : 13) + v * 3, a = track.at(Math.max(0, car.s - R)), b = track.at(car.s + 11 + v * 6), q = track.at(car.s), D = car.d * .55, E = car.d * .35;
+    // Ort und Blickpunkt immer vom Auto aus gemessen und geglättet, damit es ruhig in der Mitte bleibt
+    weg0.set(a.x + Math.cos(a.a) * D - car.x, H, a.z + Math.sin(a.a) * D - car.z); weg1.set((b.x + Math.cos(b.a) * E - car.x) * .55, (b.y - q.y) * .4, (b.z + Math.sin(b.a) * E - car.z) * .55); const g = 1 - Math.exp(-dt * 3.2); if (!fern) fern = [weg0.clone(), weg1.clone()]; fern[0].lerp(weg0, g); fern[1].lerp(weg1, g);
+    const w = ink.calm ? 0 : shake * .5; cam.position.lerp(weg0.copy(fern[0]).add(at3.set(car.x + (Math.random() - .5) * w, car.y, car.z + (Math.random() - .5) * w)), e); aim.lerp(weg1.copy(fern[1]).add(at3.set(car.x, car.y, car.z)), e); cam.up.lerp(at3.set(0, 1, 0), e).normalize(); return e;
   }
   let duck = 0; // hohe Kamera des Sattelzugs: in der Galerie unter das Dach
   const NEARBY = { back: 0, up: 0, far: 0 }; // Abstand der Kamera
@@ -423,7 +433,7 @@ function boot() {
   function effects(dt) {
     engine(dt);
     const h = head(car), rx = Math.cos(h), rz = Math.sin(h), slip = car.spin ? .8 : car.drift ? Math.abs(car.beta) : 0, lit = clamp((car.v - 14) / 22, 0, 1) * (.45 + slip) + .3 * clamp((car.kraft - .6) / .35, 0, 1); // Lichtstreifen werden erst bei starkem Bremsen kräftiger
-    model.lamps.forEach((l, i) => { v3.copy(l).applyMatrix4(model.body.matrixWorld); trails[i].update(v3, rx, rz, Math.min(1, lit) * (lamp === false && !car.braking ? 0 : 1) * (1 - .9 * sun) * (track.fly ? 1 : 1 - car.air)); });
+    model.lamps.forEach((l, i) => { v3.copy(l).applyMatrix4(model.body.matrixWorld); trails[i].update(v3, rx, rz, Math.min(1, lit) * clamp(Math.cos(h - car.phi) * 2 - .3, 0, 1) /* rückwärts lägen sie vor dem Auto */ * (lamp === false && !car.braking ? 0 : 1) * (1 - .9 * sun) * (track.fly ? 1 : 1 - car.air)); });
     const air = hovers(model), skid = !air && (launch > .25 || car.drift || car.spin || (car.blockiert && !park && !car.pit)); smokeT -= dt; if (model.flux) flux(dt);
     [2, 3].forEach((w, i) => {
       v3.setFromMatrixPosition(model.wheels[w].st.matrixWorld); v3.y = track.at(car.s - 1.2).y + .02; skids.add(i, skid ? v3 : null, rx, rz);
@@ -737,13 +747,13 @@ function boot() {
       if (mode === 'drive') tick(dt); else if (mode === 'garage' || mode === 'count') { rainy(dt); pose(dt); if (opening) overture(dt); } else if (mode === 'end' && blown) burnt(dt); else if (mode === 'end' && duel) { for (let n = teilen(dt), i = 0; i < n; i++) duel.step(dt / n); world.update(car.s, 1, BACK); pose(dt); effects(dt); foeFx(dt); } else if (mode === 'end') { park.step(dt); world.update(car.s, 1, BACK); pose(dt); effects(dt); if (park.done) { if (document.body.dataset.mode === 'arrive') finish(); lights(dt); } }
       burnout(dt); exhaust(dt); fires(dt); puffs.update(dt); blaze.update(dt); bursts.update(dt); camera(dt); if (api.kamera) { api.kamera(cam, car, track); settle(); } pyro.u.uNear.value = api.kamera || mode !== 'drive' ? 1 : riding() && view > 1 ? .95 : 2.1; pyro.update(dt, cam); air(dt); flashed(dt); rain.u.uC.value.copy(cam.position); rain.u.uV.value.set(-Math.sin(car.phi) * car.v, 0, Math.cos(car.phi) * car.v); hud();
       const live = mode === 'drive' || mode === 'count' || (mode === 'end' && !blown && (car.v > 2 || (!!park && !park.done))); const ct = Math.ceil(count) - count; engines(dt, live);
-      ink.draw(dt, bild !== 'pixel' ? 0 : mode === 'drive' ? clamp((car.v - 18) / 28, 0, 1) * .85 + (car.boost > 0 ? .4 : 0) + launch * .9 : mode === 'count' ? Math.max(0, 1 - ct * 2.6) * .9 + (count < 1 ? ct * .5 : 0) : opening ? clamp(car.v / 30, 0, 1) * .5 + (opening.t > NAME ? Math.exp(-(opening.t - NAME) * 5) * .9 : 0) : 0, W() / 2, Hh() * (opening ? .55 : .36));
+      ink.draw(dt, bild !== 'pixel' || hoch > .3 ? 0 : mode === 'drive' ? clamp((car.v - 18) / 28, 0, 1) * .85 + (car.boost > 0 ? .4 : 0) + launch * .9 : mode === 'count' ? Math.max(0, 1 - ct * 2.6) * .9 + (count < 1 ? ct * .5 : 0) : opening ? clamp(car.v / 30, 0, 1) * .5 + (opening.t > NAME ? Math.exp(-(opening.t - NAME) * 5) * .9 : 0) : 0, W() / 2, Hh() * (opening ? .55 : .36));
       // Hinter offenen Einstellungen reichen zwei Bilder pro Sekunde, sonst bremst das Zeichnen jeden Tipp. In der Garage in Realistic jedes zweite Bild
       const zu = !!document.body.dataset.panel && mode !== 'drive'; malT -= dt; if (mode === 'count' || (mode === 'garage' && !zu && performance.now() - getippt > 1500)) vorladen(); if (zu ? malT <= 0 && maleNoch > 0 : !(echt && mode === 'garage' && held === null && !opening && !photo && (halb = !halb))) { draw(); malT = .4; maleNoch = zu ? maleNoch - 1 : 2; }
       if (zu) return; if (mode === 'drive') regeln(roh);
     } else { engines(0, false); if (photo) frozen(dt); else if (leer) draw(); } // Handy in der Pause gedreht
   }
-  const api = { bot: null, kamera: null, brennen: () => ignite(), knall: () => explode(), stich: (k) => pops(k), feuer: () => fire, get state() { return { photo, view, inside: !!dressed, real, get stufe() { return level(); }, era: ERAS[era].year, leap, cool, mode, car, model, run, foe, duel, track, world, flow, rains, info: gl.info.render }; } }; window.nightpass = api;
+  const api = { cam, bot: null, kamera: null, brennen: () => ignite(), knall: () => explode(), stich: (k) => pops(k), feuer: () => fire, get state() { return { photo, view, inside: !!dressed, real, get stufe() { return level(); }, era: ERAS[era].year, leap, cool, mode, car, model, run, foe, duel, track, world, flow, rains, info: gl.info.render }; } }; window.nightpass = api;
   for (const t of ['resize', 'orientationchange', 'pageshow']) addEventListener(t, () => { neu = true; }); if (window.ResizeObserver) new ResizeObserver(() => { neu = true; }).observe($('mass')); window.visualViewport?.addEventListener('resize', () => { neu = true; }); resize(); garage(); open(); for (const t of ['pointerdown', 'touchstart']) $('op').addEventListener(t, (e) => { if (e.cancelable) e.preventDefault(); e.stopPropagation(); skip(); }, { passive: false }); requestAnimationFrame(frame);
 }
 // Lichtkegel des Gegners auf der Strasse

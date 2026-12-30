@@ -453,7 +453,7 @@ test('Eigene Orte: es kommen nur die gewählten zu ihrer Zeit, alle gleich oft, 
 });
 
 test('Perspektiven: jedes Auto hat einen Platz für Fahrer, Haube und Kamera hinten, im Drift dreht der Blick zur Fahrtrichtung', () => {
-  assert.deepEqual(VIEWS, ['Chase', 'Fixed', 'Hood', 'Driver']);
+  assert.deepEqual(VIEWS, ['Chase', 'Fixed', 'Hood', 'Driver', 'Drone']);
   for (const { id, box } of CARS) { const S = SEATS[id]; assert.ok(S, id); const [x, y, z] = S.eye; const side = id === 'miata' ? -1 : 1 /* beim Miata ist das Lenkrad im 3D-Modell links */; assert.ok(x * side > .2 && x * side < S.w - .2, id + ' sitzt auf der falschen Seite'); assert.ok(y > S.cut[0] + .1 && y < S.roof[0], id + ' Augen zwischen Brett und Dach'); assert.ok(z > S.roof[1] && z < 1 && S.cut[1] < S.roof[1]);
     for (const port of [false, true]) for (const v of [1, 2, 3]) { const q = seat(v, id, 0, port), l = seat(v, id, .7, port), r = seat(v, id, -.7, port); assert.ok([...q.at, q.yaw, q.pitch, q.fov].every(Number.isFinite)); assert.ok(l.yaw <= q.yaw && r.yaw >= q.yaw && Math.abs(l.yaw) < .7); if (v === 1) { assert.ok(q.at[2] > box[0] && q.at[1] > 2.9, id + ' hinten oben'); if (!port) assert.ok(!l.yaw); } } }
   assert.ok(turnOf({ drift: 1, beta: .7, steer: 0 }) < -1 && turnOf({ drift: 0, beta: 0, steer: 1 }) > 1); // Gegenlenken im Drift

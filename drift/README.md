@@ -51,6 +51,8 @@ Tempo: jedes Bild rechnet genau seine eigene Zeit (`teilen`, `glatte` in `src/ma
 
 Unschärfe beim Fahren (`weich`, `schaerfe`, `proben` in `src/main.js`): Auto und nahe Strasse bleiben scharf. DeLorean: `feinNormalen` rechnet die Normalen beim Laden aus der Form, der Schlauch kommt aus `tools/cars/schlauch.py`.
 
+Drohnen-Ansicht (`drohne` in `src/main.js`): folgt der Strasse, taucht unter Galerien ab. Rückwärts: `uVorn` und `dazzle` lassen die Scheinwerfer zur Kamera strahlen.
+
 Filter beim Fahren (`setzFilter` in `src/main.js`, `FARBEN` in `src/lab.js`): ein Filter aus dem Fotomodus oder der eigene Look von dort («Use in game»). Verkehr im Fotomodus aus: `leeren`.
 
 Bremse (`bremse` in `src/main.js`, `druck` und `lastig` in `src/physics.js`): 0 bis 1 statt an/aus, beim Halten steigend, nach oben schieben sofort voll. Leicht gebremst dreht das Auto enger ein.
