@@ -11,7 +11,7 @@ export const JAM = { first: [900, 2600], gap: [2600, 3400], n: [6, 5] };
 export const FRONTAL = 30, BRUSH = 8; // Wucht: ab FRONTAL explodiert ein rauchendes Auto, ab BRUSH fängt es Feuer
 
 export class Traffic {
-  constructor(track, level = 'low', rnd = Math.random) { this.track = track; this.rnd = rnd; this.cars = []; this.level = level; this.kinds = null; this.id = 0; this.start(0); } // kinds: [Werte, Art] der Autos im Stau, null = kein Stau
+  constructor(track, level = 'low', rnd = Math.random) { this.track = track; this.rnd = rnd; this.cars = []; this.level = level; this.kinds = null; this.polizei = null; this.most = MOST; this.id = 0; this.start(0); } // kinds: [Werte, Art] der Autos im Stau, null = kein Stau
   start(s) { this.cars = []; this.jam = []; this.jamAt = this.level === 'high' ? s + JAM.first[0] + this.rnd() * JAM.first[1] : Infinity; this.next = s + this.draw('first'); this.lead = s + this.draw('first') * 1.2; } // next: nächstes Auto entgegen, lead: nächstes in gleicher Richtung
   draw(k) { const L = LEVELS[this.level]; return L ? L[k][0] + this.rnd() * L[k][1] : Infinity; }
   // Umschalten während der Fahrt: wer schon unterwegs ist verschwindet bei «off», Unfallwagen bleiben stehen
@@ -24,11 +24,11 @@ export class Traffic {
   // Ein Schritt nach dem des Spielers. pick() liefert [Werte, Modell] des nächsten Autos, null = keine neuen.
   // Gibt bei einem Zusammenstoss { car, b: Wucht, before: Schaden davor } zurück, sonst null
   step(me, dt, pick) {
-    const wait = this.kinds && me.s >= this.jamAt; if (pick && wait && !this.jam.length && this.track.length > me.s + AHEAD + 130 && this.cars.every((c) => c.s < me.s + 20)) this.block(me.s);
-    if (pick && !wait && !this.jam.length && this.cars.length < MOST && this.track.length > me.s + AHEAD + 20) for (const [k, dir] of [['next', -1], ['lead', 1]]) { const l = this.cars.filter((c) => c.dir === dir); if (me.s >= this[k] && l.length < EACH && l.every((c) => c.s < me.s + AHEAD - 30) && this.fair(me, dir)) { this.spawn(me.s, ...pick(), dir); this[k] = me.s + this.draw('gap') * (dir < 0 ? 1 : 1.25); break; } }
+    const P = this.polizei, sperre = P && me.s >= P.at, wait = sperre || (this.kinds && me.s >= this.jamAt); if (pick && wait && !this.jam.length && this.track.length > me.s + AHEAD + 130 && this.cars.every((c) => c.s < me.s + 20)) sperre ? this.sperren(me.s, P) : this.block(me.s);
+    if (pick && !wait && !this.jam.length && this.cars.length < this.most && this.track.length > me.s + AHEAD + 20) for (const [k, dir] of [['next', -1], ['lead', 1]]) { const l = this.cars.filter((c) => c.dir === dir); if (me.s >= this[k] && l.length < EACH && l.every((c) => c.s < me.s + AHEAD - 30) && this.fair(me, dir)) { this.spawn(me.s, ...pick(), dir); this[k] = me.s + this.draw('gap') * (dir < 0 ? 1 : 1.25); break; } }
     let hit = null;
     for (const c of this.cars) hit = this.move(c, me, dt) ?? hit;
-    if (this.jam.length) { for (const c of this.jam) hit = this.creep(c, me, dt) ?? hit; this.jam = this.jam.filter((c) => me.s - c.s < 34); if (!this.jam.length) this.jamAt = me.s + JAM.gap[0] + this.rnd() * JAM.gap[1]; }
+    if (this.jam.length) { for (const c of this.jam) hit = this.creep(c, me, dt) ?? hit; this.jam = this.jam.filter((c) => me.s - c.s < 34); if (!this.jam.length) { if (this.level === 'high') this.jamAt = Math.max(this.jamAt, me.s) + JAM.gap[0] + this.rnd() * JAM.gap[1]; if (P) P.at = me.s + 420 + this.rnd() * 520; } }
     const gone = (c) => me.s - c.s > 30 || c.s > me.s + AHEAD + 40 || c.s > this.track.length - 20; if (this.cars.some(gone)) this.cars = this.cars.filter((c) => !gone(c));
     return hit;
   }
@@ -37,7 +37,12 @@ export class Traffic {
       const [spec, kind] = this.kinds[Math.floor(this.rnd() * this.kinds.length)], c = { id: --this.id, track: this.track, spec, kind, dir, back: dir < 0, wet: 0, s: at, d: (dir < 0 ? SIDE : SLOW) + (this.rnd() - .5) * .4, v: 0, x: 0, y: 0, z: 0, phi: 0, beta: 0, alt: 0, harm: 0, crashed: 0, skew: 0, rx: 0, rz: 0, h: 0, fly: 0, boom: 0, t: i * .35 * dir };
       this.place(c); this.jam.push(c); at += 8.4 + this.rnd() * 1.6; }
   }
-  creep(c, me, dt) { c.t += dt; c.v = c.crashed ? 0 : Math.max(0, 1.5 * Math.sin(c.t * .5)); if (c.crashed) c.crashed += dt; c.s += c.dir * c.v * dt; this.place(c); return this.contact(c, me, dt); } // ruckt langsam vorwärts
+  // Strassensperre (src/chase.js): zwei Streifenwagen quer auf einer Fahrbahn, auf der anderen kommt man durch
+  sperren(s, P) {
+    const dir = this.rnd() < .5 ? -1 : 1, turn = this.rnd() < .5 ? -1 : 1; [[0, 3.05, 1.42], [7.5, 2.6, 1.72]].forEach(([u, d, a]) => {
+      const c = { id: --this.id, track: this.track, spec: P.spec, kind: P.kind, steht: true, dir, back: turn > 0, wet: 0, s: s + AHEAD + u, d: -dir * d, v: 0, x: 0, y: 0, z: 0, phi: 0, beta: 0, alt: 0, harm: 0, crashed: 0, skew: a * turn, rx: 0, rz: 0, h: 0, fly: 0, boom: 0, t: 0 }; this.place(c); this.jam.push(c); });
+  }
+  creep(c, me, dt) { c.t += dt; c.v = c.crashed || c.steht ? 0 : Math.max(0, 1.5 * Math.sin(c.t * .5)); if (c.crashed) c.crashed += dt; c.s += c.dir * c.v * dt; this.place(c); return this.contact(c, me, dt); } // ruckt langsam vorwärts
   // Es bleibt immer eine Spur frei: nichts Neues, wenn der Spieler dann links und rechts zugleich ein Auto neben sich hätte
   fair(me, dir) {
     const when = (d, q) => q / Math.max(6, me.v - d * (d < 0 ? 17 : 14)), t = when(dir, AHEAD); return this.cars.every((c) => c.dir === dir || c.crashed || c.s < me.s || Math.abs(when(c.dir, c.s - me.s) - t) > 2.4);

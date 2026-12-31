@@ -28,7 +28,7 @@ export class Crowd {
       let u = this.used.get(c.id); if (!u) { u = { g: this.take(c.kind), k: c.kind }; u.g.visible = true; this.used.set(c.id, u); } seen.add(c.id); const near = (c.x - eye.x) ** 2 + (c.z - eye.z) ** 2 < 5200;
       if (u.near !== near) { u.near = near; for (const o of u.g.parts) { o.visible = near || (o.kind !== 'ink' && o.kind !== 'line'); } } // Konturen nur in der Nähe
       const g = c.fly ? 0 : (track.at(c.s + 2).y - c.y) / 2 * (c.back ? -1 : 1); e.set(c.rx + Math.atan(g), -c.phi, c.rz, 'YXZ'); q.setFromEuler(e); u.g.matrix.compose(v.set(c.x, c.y + c.h + MID, c.z), q, one).multiply(A.makeTranslation(0, -MID, 0)); u.g.matrixWorldNeedsUpdate = true;
-      { const L = c.spec.box[0], W = c.spec.box[1] * .68; for (const x of [-W, W]) glow.push([v.set(x, c.back ? .72 : .78, c.back ? -L - .1 : L + .1).applyMatrix4(u.g.matrix).toArray(), c.back]); }
+      { const L = c.spec.box[0], W = c.spec.box[1] * .68; for (const x of [-W, W]) glow.push([v.set(x, c.back ? .72 : .78, c.back ? -L - .1 : L + .1).applyMatrix4(u.g.matrix).toArray(), c.back]); if (c.steht) for (const x of [-.42, .42]) if ((performance.now() * .0042 + (x > 0 ? 1 : 0)) % 2 < 1.1) for (let i = 0; i < 2; i++) glow.push([v.set(x, 1.52, .17).applyMatrix4(u.g.matrix).toArray(), false]); /* Strassensperre: Rundumlicht, false ist rot */ }
     }
     for (const [id, u] of this.used) if (!seen.has(id)) { u.g.visible = false; this.pool[u.k].push(u.g); this.used.delete(id); } this.lamps.set(this.day ? [] : glow);
   }

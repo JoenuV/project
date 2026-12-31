@@ -11,28 +11,32 @@ export function rivalSpec(own, me, form = 0.94) {
   s.base = { top: s.top, acc: s.acc, slide: s.slide, brake: s.brake ?? 17 }; return s;
 }
 
+// Spur frei halten: liegt etwas im Weg, auf die andere Seite
+const frei = (c, want, dinge) => { const v = Math.max(8, c.v); let o = null; for (const q of dinge) { const ds = q.s - c.s, zu = v - (q.dir ?? 1) * (q.v ?? 0); if (ds > -5 && ds < 10 + Math.max(0, zu) * 1.9 && (!o || q.s < o.s)) o = q; } return o && Math.abs(o.d - want) < 2.9 ? (o.d > 0 ? Math.min(want, o.d - 3.5) : Math.max(want, o.d + 3.5)) : want; };
 // Fahrer: folgt seiner Spur, schneidet Kurven leicht, driftet wenn der Griff nicht reicht, macht Platz
 // fair 0..1: hält das Rennen spannend. Liegt er vorn, nimmt er auch in den Kurven Tempo heraus, liegt er weit hinten, holt er auf
-export function rivalDriver(fair = 0) {
+// plan: eigene Absicht statt des Rennens (src/chase.js), gibt Tempo (pace), Spur (want) und wie schnell er quer wechselt (rate), dazu höchstens vmax. dinge: was im Weg steht
+export function rivalDriver(fair = 0, plan = null) {
   let lane = null, drift = false;
-  return (c, foe, dt) => {
+  return (c, foe, dt, dinge = []) => {
     const { track: T, spec } = c, v = c.v, w = 1 + (spec.wet - 1) * c.wet, here = T.at(c.s), kn = T.at(c.s + v * 0.12).k;
     // Tempo: etwas schneller, wenn er zurückliegt, etwas langsamer, wenn er enteilt
-    const gap = c.s - foe.s, pace = clamp(1 - gap * (gap > 0 ? 0.0045 + 0.0035 * fair : 0.0045 - 0.002 * fair), 0.78 - 0.16 * fair, 1.06 + 0.16 * fair);
-    spec.top = spec.base.top * pace; spec.acc = spec.base.acc * pace; const curve = lerp(1, clamp(pace, 0.7, 1.12), fair); spec.slide = spec.base.slide * curve;
+    const gap = c.s - foe.s; let pace = clamp(1 - gap * (gap > 0 ? 0.0045 + 0.0035 * fair : 0.0045 - 0.002 * fair), 0.78 - 0.16 * fair, 1.06 + 0.16 * fair), want = 0, rate0 = 3.2, enge = fair, vmax = 99;
+    if (plan) { want = clamp(T.at(c.s + v * 0.9).k * 110, -1, 1) * 2; ({ pace, want, rate: rate0, vmax = 99 } = plan(c, foe, v, want, dt)); want = frei(c, want, dinge); enge = .6; }
+    spec.top = spec.base.top * pace; spec.acc = spec.base.acc * pace; const curve = lerp(1, clamp(pace, 0.7, 1.12), enge); spec.slide = spec.base.slide * curve;
     if (lane === null) lane = c.d;
-    let want = c.s < 60 ? c.d : clamp(T.at(c.s + v * 0.9).k * 110, -1, 1) * 2;
+    if (!plan) want = c.s < 60 ? c.d : clamp(T.at(c.s + v * 0.9).k * 110, -1, 1) * 2;
     const ds = foe.s - c.s, reachS = 9 + Math.max(0, v - foe.v) * 1.4;
-    if (ds > -8 && ds < reachS && c.s >= 60) want = Math.abs(c.d - foe.d) > 2.6 && Math.abs(ds) < 6 ? foe.d + Math.sign(c.d - foe.d) * 3.3 : foe.d > 0 ? foe.d - 3.4 : foe.d + 3.4;
+    if (!plan && ds > -8 && ds < reachS && c.s >= 60) want = Math.abs(c.d - foe.d) > 2.6 && Math.abs(ds) < 6 ? foe.d + Math.sign(c.d - foe.d) * 3.3 : foe.d > 0 ? foe.d - 3.4 : foe.d + 3.4;
     if (foe.done) want = foe.d > 0 ? -LANE : LANE;
-    lane += clamp(clamp(want, -3.7, 3.7) - lane, -3.2 * dt, 3.2 * dt);
+    lane += clamp(clamp(want, -3.7, 3.7) - lane, -rate0 * dt, rate0 * dt);
     const rel = c.phi - here.a, aim = clamp(((lane - c.d) * 1.1) / Math.max(v, 12), -0.3, 0.3);
     const rate = v * kn + (aim - rel) * 2.4, lat = (Math.max(v, spec.calm ?? 9) * (rate - c.k * v * 0.36)) / w;
     if (!drift) drift = v > 13 && Math.abs(lat) > spec.grip * 0.92 && Math.abs(kn) > 0.007;
     else if (Math.abs(kn) < 0.004 || lat * (c.drift || lat) < spec.slide * 0.04) drift = false;
     let far = 0; for (let i = 0; i < 7; i++) far = Math.max(far, Math.abs(T.at(c.s + v * i * 0.2).k));
     const steer = c.drift ? lock(lat / spec.slide) : drift ? Math.sign(lat) : lat / spec.grip;
-    return { steer: clamp(steer, -1, 1), drift, brake: far * v * v * 0.64 > spec.slide * w * 0.95 };
+    return { steer: clamp(steer, -1, 1), drift, brake: v > vmax || far * v * v * 0.64 > spec.slide * w * 0.95 };
   };
 }
 

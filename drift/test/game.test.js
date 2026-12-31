@@ -20,6 +20,8 @@ import { slide, lens, blend, STOP, NAME, OUT, END, FAR } from '../src/opening.js
 import { forecast, dryBeach } from '../src/weather.js';
 import { ENGINES, GEARS, Motor, Tyres, loop, squeal } from '../src/engine.js';
 import { Traffic, outcome } from '../src/traffic.js';
+import { Chase, chaseSpec } from '../src/chase.js';
+import { chase } from './chase.mjs';
 import { rng } from '../src/rng.js';
 import { readFileSync } from 'node:fs';
 import { load, size } from '../src/houses.js';
@@ -562,4 +564,12 @@ test('Akina mit Fahrhilfe: ein Mensch gewinnt oft, aber nicht immer, und es blei
   const H = 1 / 120, lauf = (id, s, M) => { const spec = CARS[id], T = new Akina(s), me = newCar(T, spec, false, -LANE), foe = newCar(T, rivalSpec(CARS[(id + s) % CARS.length], spec, 1), false, LANE), D = new Duel(me, foe, 1); me.assist = 1; let i = 0; for (; i < 120 * 400 && !D.tMe; i++) { step(me, M(me, H), H); D.step(H); } assert.ok(D.tMe, spec.id + ' kommt nicht an'); return [D.won, me.s - foe.s]; };
   let won = 0, lazy = 0; const n = 6; for (let i = 0; i < n; i++) { const [w, gap] = lauf(i, i + 1, mensch(i + 40)); won += w; assert.ok(gap < 260, 'zu einfach ' + gap); if (i < 3) lazy += lauf(i, i + 1, () => ({ steer: 0, drift: false, brake: false }))[0]; }
   console.log('Akina: Mensch gewinnt', won, 'von', n, ', ohne Lenken', lazy, 'von 3'); assert.ok(won >= n / 2 && lazy <= 1);
+});
+
+test('Verfolgungsjagd: wer trödelt wird gefasst, wer gut fährt hängt die Streife ab, Raser lassen sich stellen, Sperren lassen eine Fahrbahn frei', () => {
+  const lahm = (id) => { const T = new Track(5, false), a = newCar(T, { ...CARS[carAt(id)] }, false, -2.4, 56), C = new Chase(a), b = newCar(T, chaseSpec(CARS[carAt('streife')], a.spec, 1, false), false, 1.4, 6); C.enter(b); let t = 0; for (; t < 40 && !C.news.length; t += 1 / 120) { T.ensure(a.s + 900); step(a, { steer: Math.max(-1, Math.min(1, (T.at(a.s + 6).a - a.phi) * 3)), brake: a.v > 6 }, 1 / 120); C.step(1 / 120); assert.ok(C.gap < 14, 'Streife fährt davon: ' + C.gap); } assert.equal(C.news[0], 'busted'); return t; };
+  for (const id of ['hachi', 'king', 'kei']) assert.ok(lahm(id) < 25, id);
+  for (const [id, seed] of [['hachi', 31], ['kei', 62], ['oni', 93]]) { const r = chase(CARS[carAt(id)], seed, { bis: 160 }); assert.ok(r.count >= 1 && r.end !== 'kaputt', id + ' ' + JSON.stringify(r)); assert.ok(r.near / r.t > .1, 'die Streife ist nie nah: ' + id); }
+  for (const seed of [31, 62]) { const r = chase(CARS[carAt('streife')], seed, { hunt: true, bis: 90 }); assert.ok(r.count >= 1, 'kein Raser gestellt'); }
+  const T = new Track(9, false); T.ensure(3000); const F = new Traffic(T, 'off'), a = newCar(T, { ...CARS[0] }, false, -2.4, 400); a.v = 30; F.polizei = { at: 0, spec: CARS[carAt('streife')], kind: 0 }; F.step(a, 1 / 120, () => [CARS[3], 3]); assert.equal(F.jam.length, 2); const g = -F.jam[0].dir; for (const c of F.jam) { assert.ok(c.d * g > 0, 'Sperre auf zwei Fahrbahnen'); assert.ok(Math.abs(c.d) - c.spec.box[0] > .2, 'ragt über die Mitte'); }
 });
