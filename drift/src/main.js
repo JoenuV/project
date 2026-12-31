@@ -86,7 +86,8 @@ function boot() {
   // Das iPhone meldet mitten im Spiel plötzlich eine andere Höhe, und innerHeight widerspricht dabei der Fläche, auf der die Seite wirklich liegt. Darum wird ein festes Element gemessen (#mass).
   // Tempo vor Schönheit: jede Stufe zeichnet weniger Bildpunkte, in Realistic auch weniger Proben (real.js, stufe). Welche Stufe ein Gerät schafft, merkt sich das Spiel für jeden Look
   const HANDY = matchMedia('(pointer: coarse)').matches, STUFEN = { normal: [1, .88, .77, .67, .58, .5], retro: [1, .85, .72, .62], pixel: [1] }, stufen = { ...store.get('tempo', {}) }; let zahl = 0, lahm = 0, summe = 0, warten = 40, ruhig = 0, dreissig = false, erst = 0, rauf = -1e5; const zuFrueh = {};
-  const level = () => clamp(stufen[bild] | 0, 0, STUFEN[bild].length - 1); if (!('normal' in stufen)) stufen.normal = HANDY ? 1 : 0;
+  // Im Fotomodus zählt das Bild und nicht das Tempo: dort nie tiefer als Stufe 1, egal wie weit es beim Fahren hinunterging
+  const level = () => Math.min(photo ? 1 : 9, clamp(stufen[bild] | 0, 0, STUFEN[bild].length - 1)); if (!('normal' in stufen)) stufen.normal = HANDY ? 1 : 0;
   function setzStufe(l) { stufen[bild] = l; store.set('tempo', stufen); neu = true; ruhig = 0; warten = 24; }
   function regeln(roh) { // roh: gemessene Dauer des letzten Bildes. Fällt ein Drittel der Bilder aus, geht es sofort eine Stufe tiefer, hinauf erst nach acht ruhigen Sekunden
     if (roh > .25) { warten = 24; zahl = lahm = summe = 0; return; } if (warten > 0) { warten--; return; } zahl++; summe += roh; if (roh > .0225) lahm++; if (zahl < 40 && lahm < 14) return;
@@ -245,8 +246,8 @@ function boot() {
   function shoot(on) {
     if (on === !!photo) return; const inn = mode === 'garage';
     if (on) { if (!inn && (mode !== 'pause' || pause.was !== 'drive')) return; close(); snd.start(); const big = 1, port = cam.aspect < 1; photo = new Eye(inn ? orb : car.d - car.beta > 0 ? -.72 : .72, inn ? Math.max(.08, tilt) : .13, port, big); photo.bild = bild; photo.sun = null; photo.w = Object.fromEntries(Object.entries(REGLER).map(([k, r]) => [k, r[1]])); photo.w.time = sun; photo.w.rain = rainK; if (spielW) for (const k of [...FARBEN, 'blur']) photo.w[k] = spielW[k]; /* das Foto beginnt so, wie das Spiel gerade aussieht */ photo.f0 = photo.f; photo.nass = rainK; photo.old = [cam.position.clone(), cam.quaternion.clone(), cam.up.clone(), cam.fov]; held = null; fingers.clear(); keys.clear(); $('camt').classList.toggle('off', store.get('fotos', 0) > 2); }
-    else { leeren(false); const { bild: p, old: o, sun: s, free: f } = photo; if (photo.auto) lamp = null; if (rainK !== photo.nass) { rainK = photo.nass; rainy(0); } if (inn) { orb = photo.turn; idle = 0; spin = 0; } photo = null; if (f && !inn) world.update(car.s, 99, BACK); if (p !== bild) paintAs(p); cam.position.copy(o[0]); cam.quaternion.copy(o[1]); cam.up.copy(o[2]); cam.fov = o[3]; settle(); if (s !== null || f) air(0, 99); trails.forEach((t) => (t.o.material.opacity = 1)); if (!inn) { pose(0); air(0); draw(); } }
-    document.body.classList.toggle('photo', on); txt('cp', BILDER[bild]); document.body.classList.remove('mehr'); if (on) waehle('time'); else zeigRahmen();
+    else { leeren(false); const { bild: p, old: o, sun: s, free: f } = photo; if (photo.auto) lamp = null; if (rainK !== photo.nass) { rainK = photo.nass; rainy(0); } if (inn) { orb = photo.turn; idle = 0; spin = 0; } photo = null; resize(); if (f && !inn) world.update(car.s, 99, BACK); if (p !== bild) paintAs(p); cam.position.copy(o[0]); cam.quaternion.copy(o[1]); cam.up.copy(o[2]); cam.fov = o[3]; settle(); if (s !== null || f) air(0, 99); trails.forEach((t) => (t.o.material.opacity = 1)); if (!inn) { pose(0); air(0); draw(); } }
+    document.body.classList.toggle('photo', on); txt('cp', BILDER[bild]); document.body.classList.remove('mehr'); if (on) { resize(); waehle('time'); } else zeigRahmen();
   }
   // Zwei Finger schieben die Kamera frei durch die Welt, die Strecke wird um sie herum weitergebaut. Am Computer auch WASD oder Pfeile, Q und E
   function wander(dt) {
@@ -543,7 +544,7 @@ function boot() {
     const near = o && live ? clamp(1 - Math.abs(o.s - car.s) / far, 0, 1) ** 2 * (foe ? .8 : 1) : 0, side = o ? ((o.x - car.x) * Math.cos(car.phi) + (o.z - car.z) * Math.sin(car.phi)) / 9 : 0; snd.foe(id, r, l, near, o ? (o.s > car.s ? 1 : -1) * (car.v - (o.dir ?? 1) * o.v) : 0, side);
   }
   // Anzeige der Jagd: Abstand, Punkte, Balken bis zur Festnahme, Stufe. Rot, wenn die Streife dran ist
-  function tafel() {
+  let lang = false; function tafel() {
     const g = Math.abs(jagd.gap), da = !!foe; txt('tl', jagd.hunt ? 'Speeder' : 'Police'); txt('time', da ? Math.round(g) + ' m' : '- - -'); $('tb').classList.toggle('low', da && !jagd.hunt && g < 25 && mode === 'drive'); txt('sl', 'Score'); txt('score', num(run.score)); txt('dist', 'Heat ' + jagd.heat);
     const P = $('prog'); P.style.setProperty('--m', (jagd.meter * 100).toFixed(1) + '%'); P.classList.toggle('voll', jagd.meter > .7);
   }
@@ -552,6 +553,7 @@ function boot() {
     document.body.classList.toggle('race', vs); if (jagd) tafel(); else { txt('tl', duel ? 'Place' : way ? 'Garage' : free ? mph ? 'Miles' : 'Km driven' : 'Time'); txt('sl', duel ? 'Gap' : 'Score');
     if (duel) { const g = duel.gap, end = duel.end, first = duel.tFoe ? false : g >= 0; txt('time', first ? '1/2' : '2/2'); $('tb').classList.toggle('low', !first && mode === 'drive'); txt('score', (g < 0 ? '-' : '+') + num(Math.abs(g)) + ' m'); txt('dist', num(Math.max(0, end - car.s)) + ' m'); $('pm').style.left = clamp(car.s / end, 0, 1) * 100 + '%'; $('pf').style.left = clamp(foe.s / end, 0, 1) * 100 + '%'; }
     else { const left = way ? Math.max(0, track.home + APPROACH - car.s) : run.gate - car.s; txt('time', way ? num(left) : free ? weit(car.s, 1) : run.time.toFixed(1)); $('time').parentElement.classList.toggle('low', !way && run.time < 8 && mode === 'drive'); txt('score', num(run.score)); txt('dist', free && !way ? '' : num(Math.max(0, left)) + ' m'); } }
+    { const l = !way && !duel && run.score >= 1e6; if (l !== lang) { lang = l; $('score').classList.toggle('lang', l); } } // ab einer Million kleiner, sonst fehlt die letzte Ziffer
     const hp = clamp(1 - car.harm, 0, 1), H = $('hp'), pc = Math.ceil(hp * 100); if (H.ariaValueNow !== String(pc)) { H.ariaValueNow = pc; H.firstElementChild.firstElementChild.style.width = pc + '%'; H.className = hp <= 1 - SMOKE ? (hp <= .3 ? 'low' : 'mid') : ''; }
     const on = run.chain > 0; $('chain').classList.toggle('on', on); if (on) { txt('mult', 'x' + run.mult); txt('pts', num(run.chain)); txt('deg', Math.round(Math.abs(car.beta) * 57.3) + '°'); }
     const c = track.corners.find((c) => c.end - 10 > car.s), d = c ? c.s - car.s : 999, show = mode === 'drive' && d < (c?.pin ? 190 : 130); $('note').classList.toggle('on', show);

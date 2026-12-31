@@ -45,8 +45,8 @@ vec3 pbr(vec3 alb,vec3 p){
  float w=gT*.6,wr=max(0.,(nl+w)/(1.+w));vec3 sun=uSunCol*.3183;
  vec3 c=dif*(amb(N)*gA+sun*wr*sh+gE);
  if(gT>0.)c+=dif*vec3(1.25,1.2,.7)*gT*(sun*sh*(pow(max(dot(-V,uSunDir),0.),4.)*1.6+.35*max(-nl,0.))+amb(-N)*.3);
- vec3 R=reflect(-V,N);vec2 ab=brdf(r,nv);vec3 F=f0*ab.x+ab.y;float hz=clamp(1.+1.4*R.y,.25,1.);c+=env(R,r*(1.7-.7*r)*6.5)*F*gA*mix(1.,hz,step(.3,r));c+=uSunCol*max(nl,0.)*sh*min(ggx(N,V,uSunDir,r),30.)*F/max(ab.x+ab.y,.05)*.9*vec3(1.);
- if(uOn>.01){vec3 L,h=head(p,L);float k=max(dot(N,L),0.);k=mix(k,(k+.35)/1.35,gT);k=.16*step(0.,dot(N,L))+.84*sqrt(k);c+=dif*h*k+h*k*min(ggx(N,V,L,max(r,.12)),6.)*F*.25;
+ vec3 R=reflect(-V,N);vec2 ab=brdf(r,nv);vec3 F=f0*ab.x+ab.y;float hz=clamp(1.+1.4*R.y,.25,1.);float bl=gT>.05?.22:1.;/* Laub: viele kleine Flächen in alle Richtungen, als ein Spiegel gerechnet würde es bei Regen grau */c+=env(R,r*(1.7-.7*r)*6.5)*F*gA*bl*mix(1.,hz,step(.3,r));c+=uSunCol*max(nl,0.)*sh*min(ggx(N,V,uSunDir,r),30.)*F/max(ab.x+ab.y,.05)*.9*vec3(1.);
+ if(uOn>.01){vec3 L,h=head(p,L);float k=max(dot(N,L),0.);k=mix(k,(k+.35)/1.35,gT);k=.16*step(0.,dot(N,L))+.84*sqrt(k);c+=dif*h*k+h*k*min(ggx(N,V,L,max(r,.12)),6.)*F*.25*bl;
   vec3 q=p-uCar;float z=max(2.-uBox.y-dot(q,uF),0.),x=dot(q,uR);c+=dif*vec3(1.,.05,.03)*uOn*uBeam.y*(.5+1.6*uBrake)*smoothstep(1.9,2.8,z)*exp(-max(z-2.,0.)/(2.2+uBrake*2.))*exp(-x*x/(2.+z*.8))*smoothstep(3.,0.,abs(q.y));}
  else if(uBrake>.01){vec3 q=p-uCar;float z=max(2.-uBox.y-dot(q,uF),0.),x=dot(q,uR);c+=dif*vec3(1.,.05,.03)*uBeam.y*uBrake*smoothstep(1.9,2.8,z)*exp(-max(z-2.,0.)/3.)*exp(-x*x/(2.+z*.8))*smoothstep(3.,0.,abs(q.y));}
  if(uFire>.01){vec3 q=p-uCar+uF*2.35-vec3(0.,.35,0.);float e=dot(q,q);c+=dif*vec3(1.,.44,.13)*uFire*5.*(.25+.75*max(dot(N,-q)/sqrt(e+.01),0.))/(.35+e*1.5)*smoothstep(26.,4.,e);} // Schein der Auspuffflamme
