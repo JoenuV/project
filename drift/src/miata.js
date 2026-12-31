@@ -37,7 +37,7 @@ function fahrer() {
   add(g, M, .006, false, .7, -.6); merge(g); return g;
 }
 export function buildMiata() {
-  const m = box(buildModel('miata', { pivot: [.735, -1.44], lift: .52 }), { x: .515, w: .235, z: -1.755, y: .625, lift: .52, col: RED }), { body } = m, ink = basic(INK);
+  const m = box(buildModel('miata', { pivot: [.735, -1.44], lift: .52 }), { lift: .52, col: RED }), { body } = m, ink = basic(INK);
   const crew = fahrer();
   crew.position.set(-.36, -.06, .1); // links, dort ist im 3D-Modell das Lenkrad
   // Verdeck als Daumenkino: Bild 0 = offen, letztes Bild = am Scheibenrahmen eingerastet, die Seitenscheiben fahren am Schluss hoch

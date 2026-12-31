@@ -30,11 +30,12 @@ float shadow(vec3 p,vec3 n){if(uShadowK.w<.5)return 1.;vec3 s=(uShadowM*vec4(p+n
  if(e4>3.999)return 1.;if(e4<.001)return 1.-rim; // ringsum gleich: fertig, nur am Rand des Schattens wird genau gerechnet
  float far=0.;for(int i=0;i<4;i++){float a=float(i)*1.5708+.6;far+=1.-texture(uShadow,vec3(s.xy+vec2(cos(a),sin(a))*w,s.z-uShadowK.z));}far*=.25;
  float r=mix(t*.75,t*4.6,far),o=0.;for(int i=0;i<9;i++){float f=float(i)+.5,a=f*2.39996,q=sqrt(f/9.);o+=texture(uShadow,vec3(s.xy+vec2(cos(a),sin(a))*q*r,s.z));}return mix(1.,o/9.,rim);}
-// feine Unebenheiten aus einer Höhe h (Meter), weiter weg blenden sie aus, damit nichts flimmert
-void bump(float h,float fade){vec3 a=dFdx(vP),b=dFdy(vP),r1=cross(b,gN),r2=cross(gN,a);float d=dot(a,r1);vec3 g=sign(d)*(dFdx(h)*r1+dFdy(h)*r2)*fade;gN=normalize(abs(d)*gN-g);}
+// feine Unebenheiten aus einer Höhe h (Meter), weiter weg blenden sie aus, damit nichts flimmert.
+// Steigungen aus vQ (Ort ab Kamera): vP ist Kilometer vom Start weg so grob gerundet, dass zwei Bildpunkte nah an der Kamera denselben Ort haben. Dann ist alles null und normalize ergibt kaputte, weisse Punkte
+void bump(float h,float fade){vec3 a=dFdx(vQ),b=dFdy(vQ),r1=cross(b,gN),r2=cross(gN,a);float d=dot(a,r1);vec3 g=sign(d)*(dFdx(h)*r1+dFdy(h)*r2)*fade,n=abs(d)*gN-g;float l=dot(n,n);if(l>1e-30)gN=n*inversesqrt(l);}
 // Relief aus einem echten Oberflächenbild: t.xy Normale, uv dieselben Koordinaten wie beim Lesen
 uniform sampler2D uStrA,uStrN,uGraA,uGraN,uFelA,uFelN,uMauA,uMauN;
-void relief(vec4 t,vec2 uv,float k){vec3 a=dFdx(vP),b=dFdy(vP);vec2 p=dFdx(uv),q=dFdy(uv);vec3 r1=cross(b,gN),r2=cross(gN,a),T=r1*p.x+r2*q.x,B=r1*p.y+r2*q.y;float m=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-20));vec2 n=(t.xy*2.-1.)*k;gN=normalize(gN+(T*n.x+B*n.y)*m);}
+void relief(vec4 t,vec2 uv,float k){vec3 a=dFdx(vQ),b=dFdy(vQ);vec2 p=dFdx(uv),q=dFdy(uv);vec3 r1=cross(b,gN),r2=cross(gN,a),T=r1*p.x+r2*q.x,B=r1*p.y+r2*q.y;float m=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-20));vec2 n=(t.xy*2.-1.)*k;gN=normalize(gN+(T*n.x+B*n.y)*m);}
 void start(){gN=normalize(vN);vec3 v=uCam-vP;if(dot(gN,v)<0.)gN=-gN;gR=.85;gM=0.;gT=0.;gA=1.;gE=vec3(0.);gW=0.;}
 vec2 brdf(float r,float nv){vec4 a=r*vec4(-1.,-.0275,-.572,.022)+vec4(1.,.0425,1.04,-.04);float b=min(a.x*a.x,exp2(-9.28*nv))*a.x+a.y;return vec2(-1.04,1.04)*b+a.zw;}
 float ggx(vec3 N,vec3 V,vec3 L,float r){vec3 H=normalize(V+L);float nh=max(dot(N,H),0.),a=max(r*r,.002),q=nh*nh*(a*a-1.)+1.,D=a*a/(3.14159*q*q),vh=max(dot(V,H),.05);return D/(4.*vh*vh*(r+.5));}
@@ -55,7 +56,7 @@ vec3 pbr(vec3 alb,vec3 p){
 // Dunst: die Farbe kommt aus dem Himmel in dieser Richtung, gegen die Sonne heller
 // Himmel mit dunkler Baumreihe am Horizont: das spiegelt sich in Lack und Scheiben
 vec3 umg(vec3 d,float l){vec3 c=env(d,l);float h=.05+.22*texture2D(uGrit,vec2(atan(d.x,-d.z)*1.2,.37)).a;return mix(c,(amb(vec3(0.,.3,0.))+uSunCol*.12)*vec3(.050,.056,.036),smoothstep(h+.018,h-.018,d.y)*smoothstep(-.06,.0,d.y)*.90);}
-vec3 haze(vec3 c,vec3 p){vec3 d=p-uCam;float l=length(d),k=1.-exp(-pow(l*mix(mix(.0040,.0020,uDay),.0062,uWet)*(uHaze*.9+.1),1.5));if(k<.0015)return c;d/=l;vec3 f=env(vec3(d.x,max(d.y,.03)+.02,d.z),5.)*uAir;f+=uSunCol*mix(.02,.010,uKlar)*pow(max(dot(d,uSunDir),0.),6.);return mix(c,f,k);}
+vec3 haze(vec3 c,vec3 p){c=min(max(vec3(0.),c),vec3(400.));/* fängt ungültige Zahlen ab, sonst macht der Schein daraus weisse Flecken */vec3 d=p-uCam;float l=length(d),k=1.-exp(-pow(l*mix(mix(.0040,.0020,uDay),.0062,uWet)*(uHaze*.9+.1),1.5));if(k<.0015)return c;d/=l;vec3 f=env(vec3(d.x,max(d.y,.03)+.02,d.z),5.)*uAir;f+=uSunCol*mix(.02,.010,uKlar)*pow(max(dot(d,uSunDir),0.),6.);return mix(c,f,k);}
 float dist(){return distance(vP,uCam);}
 `;
 const GRASS = `vec4 g=texture2D(uGrit,vP.xz*.36),g2=texture2D(uGrit,vP.xz*.055),g3=texture2D(uGrit,vP.xz*1.9),r=texture2D(uGrit,vec2(vP.x+vP.z,vP.y*1.5)*.085),q=texture2D(uGrit,vec2(vP.x-vP.z,vP.y*1.3)*.31+.2);`;
@@ -82,7 +83,7 @@ export const REAL = {
   ground: `start();if(gN.y<0.)gN=-gN;float D=dist();${GRASS}vec2 gu=vP.xz/2.7,fu=vec2(vP.x*.8+vP.z*.6,vP.y*1.05)/6.5;vec4 gn=texture2D(uGraN,gu),fn=texture2D(uFelN,fu);vec3 e=mix(texture2D(uGraA,gu).rgb,texture2D(uGraA,vP.zx/9.1+.3).rgb,.35)*mix(vec3(.42,.64,.27),vec3(.62,.74,.34),smoothstep(.34,.74,g2.a+(g.a-.5)*.5))*(.80+.40*g.r)*mix(vec3(1.),vC,.06),f=mix(texture2D(uFelA,fu).rgb,texture2D(uFelA,fu.yx*.37+.6).rgb,.3)*(.72+.5*g2.a);
    if(vC.r<.5)e*=vec3(.50,.46,.40);f=mix(f,vec3(.25,.29,.13)*(.6+.8*g.r),.6*smoothstep(.52,.76,g2.a+gN.y*.28));float k=smoothstep(.62,.80,gN.y+(g.a-.5)*.30+(fn.b-.8)*.4);e=mix(f,e,k);gT=.30*k;gR=mix(fn.b,min(1.,gn.b*1.25),k);if(uWet>.01){e*=1.-.32*uWet;gR=mix(gR,gR*.62,uWet*.7);}gA=.78+.22*g.r;if(k>.5)relief(gn,gu,1.5);else relief(fn,fu,1.9);gl_FragColor=vec4(haze(pbr(lin(min(e,vec3(.9))),vP),vP),1.);`,
   // Bäume und Büsche sind Bilder: die Normale wird wie bei einer Kugel gewölbt, Licht scheint durch die Blätter
-  sprite: `vec3 nr;float echt;vec4 t=pick(vU,vC,nr,echt);float D=dist();if(t.a<mix(.46,.28,smoothstep(12.,90.,D)))discard;start();vec3 c=t.rgb*min(vC,vec3(1.35));float m=max(t.r,max(t.g,t.b)),pink=echt>1.5?smoothstep(.02,.10,min(t.r-t.g,t.b-t.g*.98)):0.,grn=max(smoothstep(0.,.05,t.g-max(t.r,t.b)*.92),pink);vec2 dx=dFdx(vU),q=fract(vU*vec2(4.,2.))-.5;vec3 X=normalize(dFdx(vP)*dFdy(vU).y-dFdy(vP)*dx.y+vec3(1e-6)),V=normalize(uCam-vP),up=vec3(0.,1.,0.);if(dot(X,cross(up,V))<0.)X=-X;float hf=texture2D(uGrit,vU*7.).r;
+  sprite: `vec3 nr;float echt;vec4 t=pick(vU,vC,nr,echt);float D=dist();if(t.a<mix(.46,.28,smoothstep(12.,90.,D)))discard;start();vec3 c=t.rgb*min(vC,vec3(1.35));float m=max(t.r,max(t.g,t.b)),pink=echt>1.5?smoothstep(.02,.10,min(t.r-t.g,t.b-t.g*.98)):0.,grn=max(smoothstep(0.,.05,t.g-max(t.r,t.b)*.92),pink);vec2 dx=dFdx(vU),q=fract(vU*vec2(4.,2.))-.5;vec3 X=normalize(dFdx(vQ)*dFdy(vU).y-dFdy(vQ)*dx.y+vec3(1e-6)),V=normalize(uCam-vP),up=vec3(0.,1.,0.);if(dot(X,cross(up,V))<0.)X=-X;float hf=texture2D(uGrit,vU*7.).r;
    if(echt>.5){vec2 n=nr.xy*2.-1.;
 #if ART>1
      n=vec2(hf-.5,texture2D(uGrit,vU*9.+.3).r-.5)*1.3;nr.b=.55+.45*smoothstep(.1,.7,m);

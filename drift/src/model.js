@@ -20,6 +20,8 @@ import { arcade } from './shader.js';
 
 const PICS = { hachi, kaze, r32, oni, yuki, miata, kei, king, delo, kaefer, streife }, Q = 2000, HW = 1.05; // HW: halbe Breite der Lampenbilder in Metern
 export const X2 = [-1, 1], lerp = (a, b, t) => a + (b - a) * t, ss = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); }, range = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => a + (b - a) * i / n);
+// Höhe einer Klappe über (x, z): t sind Dreiecke [9 Zahlen je Stück]. Ausserhalb null
+export const hoehe = (t) => (x, z) => { let y = null; for (let i = 0; i < t.length; i += 9) { const ax = t[i], az = t[i + 2], bx = t[i + 3] - ax, bz = t[i + 5] - az, cx = t[i + 6] - ax, cz = t[i + 8] - az, d = bx * cz - cx * bz; if (Math.abs(d) < 1e-9) continue; const px = x - ax, pz = z - az, u = (px * cz - cx * pz) / d, v = (bx * pz - px * bz) / d; if (u < -.001 || v < -.001 || u + v > 1.001) continue; const h = t[i + 1] + (t[i + 4] - t[i + 1]) * u + (t[i + 7] - t[i + 1]) * v; if (y === null || h > y) y = h; } return y; };
 let raw, head, base;
 function open() { if (raw) return; raw = inflateSync(data); const n = new DataView(raw.buffer, raw.byteOffset).getUint32(0, true); head = JSON.parse(new TextDecoder().decode(raw.subarray(4, 4 + n))); base = 4 + n + (4 - n % 4) % 4; }
 // Material je Farbe für «Realistic» (uv.x): 0 Lack, 1 Kunststoff, 3 Metall
@@ -64,15 +66,18 @@ export function buildModel(id, C = {}) {
   const lamp = (map, kind) => arcade(new THREE.MeshBasicMaterial({ map, side: THREE.DoubleSide }), kind), tail = lamp(pic.dim, 'tail'), plate = lamp(pic.dim, 'lamp'), front = lamp(pic.dim, 'lamp'); front.userData.head = true; front.color.setRGB(1.75, 1.7, 1.55);
   const mats = { g: glass(), t: tail, d: plate, h: front, n: basic(0x7fdcff) }, s = net(h.body, false, C.matt), groups = [body, null, null];
   const pods = C.pivot ? [1, 2].map((k) => { const g = new THREE.Group(); g.position.set(0, ...C.pivot); body.add(g); groups[k] = g; return g; }) : [];
+  // Der Schacht unter der Klappe hat in den Dateien eine Spitze, die durch den geschlossenen Deckel sticht: alles unter dem Deckel mindestens 3 cm tief legen
+  const deckel = []; if (C.lift) { let o = 0; for (const [k, q, n] of h.body.parts) { if (q && k === 'p') deckel.push(...piece(s, o, n).attributes.position.array); o += n * 3; } } const drauf = hoehe(deckel);
   for (const pod of [0, 1, 2]) for (const kind of ['p', 'g', 't', 'd', 'h', 'n']) {
-    let o = 0; const list = []; for (const [k, q, n] of h.body.parts) { if (k === kind && (groups[1] ? q : 0) === pod) list.push(piece(s, o, n, k === 'g' ? shine : 'htd'.includes(k) ? face : null, pod ? [0, ...C.pivot] : null)); o += n * 3; } if (!list.length) continue; const g = join(list);
+    let o = 0; const list = []; for (const [k, q, n] of h.body.parts) { if (k === kind && (groups[1] ? q : 0) === pod) list.push(piece(s, o, n, k === 'g' ? shine : 'htd'.includes(k) ? face : null, pod ? [0, ...C.pivot] : null)); o += n * 3; } if (!list.length) continue; const g = join(list); if (!pod && kind === 'p' && deckel.length) { const P = g.attributes.position.array, K = g.attributes.color.array; for (let i = 0; i < P.length; i += 3) if (P[i + 2] < -1.2 && K[i] + K[i + 1] + K[i + 2] < .12) { const y = drauf(P[i], P[i + 2]); if (y !== null && P[i + 1] > y - .03) P[i + 1] = y - .03; } }
+    if (kind === 'g') feinNormalen(g, .5);
     if (kind === 'p' && C.fein) feinNormalen(g, C.fein, C.matt);
     if (kind === 'p') coat(groups[pod], g, { t: C.ink ?? .013, lack: C.lack ?? 0, lines: C.lines ?? 34 }); else groups[pod].add(new THREE.Mesh(g, mats[kind]));
   }
   // Räder: alle vier aus einem, links gedreht
   const rad = net(h.wheel, true), wg = piece(rad, 0, h.wheel.t / 3), tg = tyre(...h.tyre, h.R), wheels = h.w.map(([x, y, z]) => { const st = new THREE.Group(), sp = new THREE.Group(), q = new THREE.Group(); st.position.set(x, y, z); st.add(sp); sp.add(q); if (x < 0) q.rotation.y = Math.PI; coat(q, wg, { t: .003, lines: 0 }); coat(q, tg, { t: .008, lines: 0, lack: -.6 }); const cap = new THREE.Mesh(inner, basic(0x0a0c12)); cap.scale.setScalar(h.tyre[2] + .01); cap.position.x = lerp(h.tyre[0], h.tyre[1], .25); cap.rotation.y = -Math.PI / 2; q.add(cap); if (Math.abs(y / h.R - 1) > .03) q.scale.setScalar(y / h.R); (C.air ? body : root).add(st); return { st, sp, front: z < 0 }; });
-  const m = { root, body, pivot: C.pivot, wheels, tails: [tail], R: h.R, plate, pods, brake(on) { tail.map = on ? pic.hot : pic.dim; } };
-  if (C.hang) m.pop = (k) => { for (const g of pods) { g.rotation.x = lerp(C.hang[0], 0, k); g.scale.z = lerp(C.hang[1], 1, k); g.position.y = C.pivot[0] + lerp(C.hang[2], 0, k); } };
+  const m = { deckel, root, body, pivot: C.pivot, wheels, tails: [tail], R: h.R, plate, pods, brake(on) { tail.map = on ? pic.hot : pic.dim; } };
+  if (C.hang) m.pop = (k) => { for (const g of pods) { g.rotation.x = lerp(C.hang[0], C.auf ?? 0, k); /* auf: weiter offen als in der Datei */ g.scale.z = lerp(C.hang[1], 1, k); g.position.y = C.pivot[0] + lerp(C.hang[2], 0, k); } };
   if (C.lift) m.pop = (k) => { for (const g of pods) { g.rotation.x = lerp(0, C.lift, k); g.children.forEach((o) => { if (o.userData.lamp) o.visible = k > .03; }); } };
   return m;
 }

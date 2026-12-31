@@ -48,9 +48,11 @@ class Buf {
     const n = this.p.length / 3, r = col[0], g = col[1], l = col[2]; this.p.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2], d[0], d[1], d[2]); this.u.push(uv[0], uv[1], uv[2], uv[3], uv[4], uv[5], uv[6], uv[7]); this.c.push(r, g, l, r, g, l, r, g, l, r, g, l);
     this.i.push(n, n + 1, n + 2, n, n + 2, n + 3);
   }
+  // Jedes Netz bekommt seinen eigenen Nullpunkt (o). In Weltkoordinaten rundet die Grafikkarte weit weg vom Start auf Millimeter bis Zentimeter, dann stechen übereinanderliegende Flächen durcheinander. Tafeln (side) rechnen selbst mit Weltkoordinaten
   mesh(mat) {
+    const o = this.b || !this.p.length ? null : [0, 1, 2].map((k) => Math.round(this.p[k])); if (o) for (let i = 0; i < this.p.length; i += 3) { this.p[i] -= o[0]; this.p[i + 1] -= o[1]; this.p[i + 2] -= o[2]; }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.u, 2)); if (this.b) { while (this.b.length < this.p.length / 3 * 2) this.b.push(0); g.setAttribute('side', new THREE.Float32BufferAttribute(this.b, 2)); }
-    g.setIndex(this.i); normalen(g); g.computeBoundingSphere(); const m = new THREE.Mesh(g, mat); m.matrixAutoUpdate = false; if (mat.userData.leaf) m.renderOrder = 50; return m; // steht still. Blätter nach allem Festen: was hinter einer Mauer steht, wird so gar nicht erst berechnet
+    g.setIndex(this.i); normalen(g); g.computeBoundingSphere(); const m = new THREE.Mesh(g, mat); if (o) { m.position.set(...o); m.updateMatrix(); } m.matrixAutoUpdate = false; if (mat.userData.leaf) m.renderOrder = 50; return m; // steht still. Blätter nach allem Festen: was hinter einer Mauer steht, wird so gar nicht erst berechnet
   }
 }
 

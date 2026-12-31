@@ -68,11 +68,12 @@ export function suburbTex() {
 export const uv = ([a, b, w, h], v0 = 0, v1 = 1, u0 = 0, u1 = 1) => { const e = 3, X = (u) => (a + e + (w - 2 * e) * u) / 2048, Y = (v) => 1 - (b + h - e - (h - 2 * e) * v) / 2048; return [X(u0), Y(v0), X(u1), Y(v0), X(u1), Y(v1), X(u0), Y(v1)]; };
 export const PATH = HALF_W + 2.1; // hier beginnen die Grundstücke
 // Vorplatz zum Hineinfahren (Rastplatz, Tankstelle): Belag mit Lampenlicht, Stützmauer, Leitplanke; open: von Knoten bis Knoten nur eine niedrige Mauer
-export function apron({ T, i0, n, W, pt, solid, tube }, lights, open, low = .42) {
+// hoch: Höhe der Fläche. Unter dem Asphalt der Tankstelle liegt sie tiefer: sie ist anders geteilt, in Kurven und am Hang stiesse sie sonst durch
+export function apron({ T, i0, n, W, pt, solid, tube }, lights, open, low = .42, hoch = .02) {
   const E = (k) => bay(k * 2), glow = (k, d) => lights.reduce((s, [a, b]) => s + Math.exp(-(((k - a) * 2) ** 2 + (d - b) ** 2) / 14), 0);
     for (let k = 0; k < n; k++) { const D = E(k), F = E(k + 1); if (!D && !F) continue; const a = T.node(i0 + k), b = T.node(i0 + k + 1), q = (d0, h0, d1, h1, e0, e1, c) => solid.quad(pt(a, d0, h0), pt(a, d1, h1), pt(b, e1, h1), pt(b, e0, h0), undefined, c);
-      for (let m = 0; m < 5; m++) { const u = m / 5, v = (m + 1) / 5, x = (D + .3) * (u + v) / 2, g = Math.min(1, glow(k + .5, -W - x)); q(-W - (D + .3) * u, .02, -W - (D + .3) * v, .02, -W - (F + .3) * u, -W - (F + .3) * v, [.17 + g * .42, .18 + g * .36, .21 + g * .2].map((c) => c * (k % 2 ? 1 : 1.06))); }
-      q(-W - D - .3, .02, -W - D - .3, -3.5, -W - F - .3, -W - F - .3, [.24, .25, .29]); // Stützmauer darunter
+      for (let m = 0; m < 5; m++) { const u = m / 5, v = (m + 1) / 5, x = (D + .3) * (u + v) / 2, g = Math.min(1, glow(k + .5, -W - x)); q(-W - (D + .3) * u, hoch, -W - (D + .3) * v, hoch, -W - (F + .3) * u, -W - (F + .3) * v, [.17 + g * .42, .18 + g * .36, .21 + g * .2].map((c) => c * (k % 2 ? 1 : 1.06))); }
+      q(-W - D - .3, hoch, -W - D - .3, -3.5, -W - F - .3, -W - F - .3, [.24, .25, .29]); // Stützmauer darunter
       if (k >= open[0] && k < open[1]) { q(-W - D - .1, 0, -W - D - .1, low, -W - F - .1, -W - F - .1, [.5, .51, .54]); q(-W - D - .1, low, -W - D - .35, low, -W - F - .1, -W - F - .35, [.6, .61, .64]); } // niedrige Mauer vor dem Haus, sonst Leitplanke
       else { const o = (z) => [-W - .1 - D - z, -W - .1 - F - z]; for (const [z, h0, y, h1, c] of [[0, .42, 0, .46, [.02, .025, .05]], [.02, .46, .1, .56, [.36, .42, .56]], [.1, .56, .02, .64, [.55, .62, .76]], [.02, .64, .1, .74, [.36, .42, .56]], [.1, .74, 0, .84, [.55, .62, .76]], [0, .84, 0, .89, [.02, .025, .05]]]) q(o(z)[0], h0, o(y)[0], h1, o(z)[1], o(y)[1], c); if (k % 2 === 0) tube(i0 + k, -W - .22 - D, -.3, .8, .06, [.25, .29, .4], .06, 4); }
     }
@@ -163,7 +164,7 @@ export function belag({ T, i0, W, pt, solid, zapf, wall }, L) {
 }
 // plant(i, d): eine Pflanze des Ortes beim Knoten i, d Meter neben der Mitte (fehlt in der Stadt). wall: Höhe der Mauer unter dem Asphalt, wo das Gelände tiefer liegt
 export function buildTank({ T, i0, n, W, pt, solid, tube, zapf, plant, wall = 0 }) {
-  apron({ T, i0, n, W, pt, solid, tube }, [], [4, 26], .12);
+  apron({ T, i0, n, W, pt, solid, tube }, [], [4, 26], .12, -.22);
   const e = (q) => { const c = T.node(i0 + q); return [c.x - Math.cos(c.a) * VORN, c.y, c.z - Math.sin(c.a) * VORN]; }, a = e(9), b = e(22), l = Math.hypot(b[0] - a[0], b[2] - a[2]), x = (b[0] - a[0]) / l, z = (b[2] - a[2]) / l, m = [0, 1, 2].map((k) => (a[k] + b[k]) / 2); let back = 0; for (let q = 9; q <= 22; q++) { const p = e(q); back = Math.max(back, (p[0] - m[0]) * z - (p[2] - m[2]) * x); }
   const o = [m[0] + z * back, m[1] + .03, m[2] - x * back], tilt = (b[1] - a[1]) / l; put(zapf, 'tankhell', o, x, z, 1, [4, 4, 4], 1, tilt); put(zapf, 'tankaussen', o, x, z, 1, undefined, 1, tilt); // am Hang folgt alles der Neigung der Strasse
   const s = [o[0] + x * -10.45 + z * .75, o[1] - 10.45 * tilt, o[2] + z * -10.45 - x * .75], w = 1.2, c = Math.cos(w), k = Math.sin(w); put(zapf, 'tankschild', s, x * c - z * k, z * c + x * k, 1, [4, 4, 4]); // Preisschild, zur Fahrbahn gedreht, damit man es beim Heranfahren liest

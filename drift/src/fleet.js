@@ -1,7 +1,7 @@
 // Die Autos aus den 3D-Dateien (src/model.js): was sie ausser der Form noch brauchen. Masse in Metern, vorn ist -z.
 // pipes Auspuff [x, y, z, Grösse der Flamme], lamps Rücklichtbahnen, eyes Schein der Scheinwerfer (rechts), pivot/hang/lift Klappscheinwerfer
 import * as THREE from 'three';
-import { buildModel, X2 } from './model.js';
+import { buildModel, X2, hoehe, range } from './model.js';
 import { Mesh, add, paint, patch } from './carparts.js';
 import { rotMat, arcade } from './shader.js';
 import schrift from './cars/streife_text.webp';
@@ -9,12 +9,20 @@ import schrift from './cars/streife_text.webp';
 const V = (x, y, z) => X2.map((s) => new THREE.Vector3(s * x, y, z)), make = (id, C, x) => () => Object.assign(buildModel(id, C), x());
 // Scheinwerfer unter einer Klappe: schwarzer Kasten mit Glas, nur zu sehen, wenn die Klappe offen ist
 let glas; const lens = () => { if (!glas) { glas = paint(128, 72, (x, w, h) => { x.fillStyle = '#10131b'; x.fillRect(0, 0, w, h); const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#ffffff'); g.addColorStop(.5, '#dfe5ee'); g.addColorStop(1, '#aeb7c8'); x.fillStyle = g; x.beginPath(); x.roundRect(6, 6, w - 12, h - 12, 8); x.fill(); x.strokeStyle = 'rgba(90,100,125,.5)'; x.lineWidth = 2; for (let i = 14; i < w - 10; i += 9) { x.beginPath(); x.moveTo(i, 8); x.lineTo(i, h - 8); x.stroke(); } x.fillStyle = 'rgba(255,255,255,.85)'; x.beginPath(); x.ellipse(w / 2, h / 2, 17, 13, 0, 0, 7); x.fill(); }); glas.userData.head = true; glas.color.setRGB(1.5, 1.46, 1.35); } return glas; };
-// je Klappe: Mitte x, Breite w, Vorderkante [z, y] geschlossen, lift Winkel offen. Gebaut in der offenen Stellung: Front senkrecht, Seiten bis unter die Haube
-export function box(m, { x, w, z, y, lift, col }) {
-  m.pods.forEach((g, i) => { const s = i ? 1 : -1, o = g.position, M = new Mesh(), cx = s * x, dz = z - o.z, dy = y - o.y, c = Math.cos(lift), n = Math.sin(lift), F = [dy * c - dz * n - .008, dz * c + dy * n + .012], low = dy - .05, h = w / 2, T = .02, mid = [cx, (F[0] + low) / 2, F[1] / 2];
-    for (const q of [-1, 1]) M.quad([cx + q * h, F[0], F[1]], [cx + q * h, -.01, 0], [cx + q * h, -.12, 0], [cx + q * h, low, F[1]], 0x12151d, mid); // Seiten
-    M.quad([cx - h, F[0], F[1]], [cx + h, F[0], F[1]], [cx + h, low, F[1]], [cx - h, low, F[1]], 0x0d0f16, mid); M.quad([cx - h - .006, F[0] + .012, F[1] - .008], [cx + h + .006, F[0] + .012, F[1] - .008], [cx + h + .006, F[0] - T, F[1] - .008], [cx - h - .006, F[0] - T, F[1] - .008], col, mid); // Front, Rand der Klappe
-    const k = new THREE.Group(), e = h * .84, a = F[0] - T - .008, b = Math.max(low + .03, a - .115), f = F[1] - .006; add(k, M, .008, true); k.add(patch([[[cx + e, b, f], [cx - e, b, f], [cx - e, a, f], [cx + e, a, f]]], lens())); k.rotation.x = -lift; k.userData.lamp = true; g.add(k); (m.lens ??= []).push({ o: k, c: new THREE.Vector3(cx, (a + b) / 2, f) }); }); m.pop(0); return m;
+// Gehäuse unter der Klappe, aus der Form des Deckels abgeleitet: es bleibt überall 1,4 cm innerhalb seines Randes, sonst stehen schwarze Ecken heraus. Gebaut in der offenen Stellung (Drehung lift): Front senkrecht, Seiten bis unter die Haube
+export function box(m, { lift, col }) {
+  const c = Math.cos(lift), n = Math.sin(lift), RAND = .014;
+  m.pods.forEach((g, i) => {
+    const s = i ? 1 : -1, o = g.position, zu = [], auf = [], T = m.deckel; for (let q = 0; q < T.length; q += 9) if (T[q] * s > 0) for (let v = 0; v < 9; v += 3) { const x = T[q + v], y = T[q + v + 1] - o.y, z = T[q + v + 2] - o.z; zu.push(x, y, z); auf.push(x, y * c - z * n, y * n + z * c); }
+    const Z = hoehe(zu), A = hoehe(auf), xs = auf.filter((_, q) => q % 3 === 0), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...auf.filter((_, q) => q % 3 === 2)), M = new Mesh();
+    const vorn = (x) => { for (let z = z0; z < 0; z += .003) if (A(x, z) !== null) return z; return null; }, breit = (z) => { let a = null, b = null; for (let x = x0; x <= x1; x += .003) if (A(x, z) !== null) { a ??= x; b = x; } return a === null || b - a < .05 ? null : [a + RAND, b - RAND]; };
+    const kern = [.2, .35, .5, .65, .8].map((q) => vorn(x0 + (x1 - x0) * q)).filter((v) => v !== null), F = Math.max(...kern) + .012, R = [], E = -.03; for (let q = 0; q <= 7; q++) { const z = F + (E - F) * q / 7, b = breit(z); if (b) R.push([z, ...b]); }
+    const mid = [(x0 + x1) / 2, -.04, (F + E) / 2], top = (x, z) => (A(x, z) ?? A(x, z + .01) ?? 0) - .010, low = (x, z) => { for (const w of [0, .02, .05, .09]) { const y = Z(x, z * c + w); if (y !== null) return Math.min(y - .07, top(x, z) - .004); } return Math.min(-.07, top(x, z) - .004); };
+    for (let q = 0; q < R.length - 1; q++) for (const k of [1, 2]) { const [a, b] = [R[q], R[q + 1]], P = (r, f) => [r[k], f(r[k], r[0]), r[0]]; M.quad(P(a, top), P(b, top), P(b, low), P(a, low), 0x12151d, mid); } // Seiten
+    const [f, a, b] = R[0], N = 6, X = (q) => a + (b - a) * q / N, un = Math.min(low(a, f), low(b, f)); for (let q = 0; q < N; q++) M.quad([X(q), top(X(q), f), f], [X(q + 1), top(X(q + 1), f), f], [X(q + 1), un, f], [X(q), un, f], 0x0d0f16, mid); // Front
+    for (let q = 0; q < 12; q++) { const p = (k) => { const x = x0 + .004 + (x1 - x0 - .008) * k / 12, z = vorn(x); return z === null ? null : [x, A(x, z), z]; }, u = p(q), v = p(q + 1); if (u && v) M.quad([u[0], u[1], u[2] - .001], [v[0], v[1], v[2] - .001], [v[0], v[1] - .013, v[2] - .001], [u[0], u[1] - .013, u[2] - .001], col, mid); } // Blechkante des Deckels
+    const k = new THREE.Group(), l = a + .016, r = b - .016, ob = Math.min(...range(l, r, 6).map((x) => top(x, f))) - .012, u = Math.max(un + .025, ob - .115), y = f - .006; add(k, M, .006, true); k.add(patch([[[r, u, y], [l, u, y], [l, ob, y], [r, ob, y]]], lens())); k.rotation.x = -lift; k.userData.lamp = true; g.add(k); (m.lens ??= []).push({ o: k, c: new THREE.Vector3((l + r) / 2, (ob + u) / 2, y) });
+  }); m.pop(0); return m;
 }
 // Geschlossener Deckel, genau der Haube ringsum nachgeformt (tools/cars/deckel.py): x innen und aussen, dann Zeilen von vorn nach hinten mit [Höhe, -z] in mm.
 // Die Klappe der 3D-Datei ist gebogen und passt geschlossen nicht in die Haube, darum liegt bei Licht aus dieser Deckel drin
@@ -26,9 +34,9 @@ function lid(m, id, col) {
   const g = m.lid = new THREE.Group(); add(g, M, 0, true, .9); m.body.add(g); m.pop = (k) => { const zu = k < .1; g.visible = zu; for (const q of m.pods) q.visible = !zu; pop(k); }; m.pop(0); return m;
 }
 const hachi = make('hachi', { pivot: [.71, -1.72], hang: [-.52, 1.13, 0] }, () => ({ pipes: [[-.47, .235, 2.08, .85]], eyes: [.51, .7, -2.0], lamps: V(.56, .67, 2.03) })); export const buildHachi = () => lid(hachi(), 'hachi', 0xeceef4);
-export const buildKaze = () => box(Object.assign(buildModel('kaze', { pivot: [.72, -1.55], lift: .5 }), { pipes: [[.5, .275, 2.08, 1.15]], eyes: [.6, .74, -1.86], lamps: V(.56, .73, 2.0) }), { x: .605, w: .235, z: -1.84, y: .61, lift: .5, col: 0xf5bd18 });
+export const buildKaze = () => box(Object.assign(buildModel('kaze', { pivot: [.72, -1.55], lift: .5 }), { pipes: [[.5, .275, 2.08, 1.15]], eyes: [.6, .74, -1.86], lamps: V(.56, .73, 2.0) }), { lift: .5, col: 0xf5bd18 });
 export const buildR32 = make('r32', { lack: 1, ink: .012 }, () => ({ pipes: [[-.49, .29, 2.13, 1.15]], eyes: [.55, .58, -2.05], lamps: V(.6, .69, 2.12) }));
-const oni = make('oni', { pivot: [.71, -1.63], hang: [-.35, 1.2, 0] }, () => ({ pipes: [[.53, .27, 2.1, .9]], eyes: [.54, .608, -1.95], lamps: V(.55, .64, 2.04) })); export const buildOni = () => lid(oni(), 'oni', 0xeef0f6);
+const oni = make('oni', { pivot: [.71, -1.63], hang: [-.35, 1.2, 0], auf: .30 }, () => ({ pipes: [[.53, .27, 2.1, .9]], eyes: [.54, .608, -1.95], lamps: V(.55, .64, 2.04) })); export const buildOni = () => lid(oni(), 'oni', 0xeef0f6);
 export const buildYuki = make('yuki', {}, () => ({ pipes: [[-.345, .28, 2.13, 1.1]], eyes: [.59, .575, -1.97], lamps: V(.62, .71, 2.1) }));
 export const buildKei = make('kei', {}, () => ({ motor: [.85, .1], pipes: [[-.3, .3, 1.68, .8]], eyes: [.5, .8, -1.68], lamps: V(.62, .47, 1.68) }));
 // Streifenwagen R31: Hauben des Lichtbalkens und die zwei runden Lampen vor dem Grill drehen sich, Schrift auf den Türen wie beim Vorbild von vorn nach hinten

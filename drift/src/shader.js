@@ -52,7 +52,7 @@ vec3 raw(vec3 c,vec3 p){if(uDay>.998)return sunlit(c*(1.-.16*uWet),p);return mix
 vec3 fog(vec3 c,vec3 p){float d=distance(p,uCam);return mix(c,mix(uFog,vec3(dot(uFog,vec3(.3,.59,.11))),uRetro*uDay*.6),1.-exp(-pow(d*mix(.0058,.0082,uWet)*uHaze,1.6)));}
 `;
 const NAH = 'float nah(vec2 p){return 1.-smoothstep(uNah.x,uNah.y,distance(p,uCam.xz));}\n', WECHSEL = 'fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))'; // gleiches Muster für beide, so ergänzen sie sich beim Überblenden
-const vs = `attribute vec3 color; attribute vec2 side; uniform float uFace; uniform vec3 uCam; varying vec3 vP,vC,vN; varying vec2 vU;
+const vs = `attribute vec3 color; attribute vec2 side; uniform float uFace; uniform vec3 uCam; varying vec3 vP,vQ,vC,vN; varying vec2 vU;
 #ifdef TWIN
 uniform vec2 uNah;varying float vF;${NAH}#endif
 void main(){
@@ -60,9 +60,9 @@ void main(){
 vF=nah(position.xz-side);
 #endif
 vec3 p=position;float l=length(side);if(uFace>.5&&l>.01){vec2 c=p.xz-side,d=c-uCam.xz;float e=max(.01,length(d));d/=e;vec2 r=vec2(-d.y,d.x);p.xz=c+r*l*(dot(r,side)<0.?-1.:1.);if(e<2.4)p.y-=99.;}
- vec4 w=modelMatrix*vec4(p,1.);vP=w.xyz;vC=color;vN=normalize(mat3(modelMatrix)*normal);vU=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`; // nicht über w: weit weg vom Start wäre das zu ungenau, Scheiben und Blech flackern
+ vec4 w=modelMatrix*vec4(p,1.);vP=w.xyz;vQ=vP-uCam;vC=color;vN=normalize(mat3(modelMatrix)*normal);vU=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`; // nicht über w: weit weg vom Start wäre das zu ungenau, Scheiben und Blech flackern
 const mat = (frag, o = {}) => { const m = new THREE.ShaderMaterial({ uniforms: { ...U, ...o.uniforms }, vertexShader: (o.twin ? '#define TWIN\n' : '') + (o.vs ?? vs), side: o.side ?? THREE.DoubleSide,
-  fragmentShader: `precision highp float;${common} varying vec3 vC,vN; varying vec2 vU; ${o.head || ''}
+  fragmentShader: `precision highp float;${common} varying vec3 vQ,vC,vN; varying vec2 vU; ${o.head || ''}
 #ifdef REAL
 ${LIGHT}
 #endif
@@ -193,10 +193,10 @@ export const spriteMat = (map, soft, art = 0, twin = false) => pair(mat(`${twin 
 
  { real: (twin ? `if(${WECHSEL}<vF)discard;` : '') + REAL.sprite, cut: true, twin, art, uniforms: { tMap: { value: map } }, head: 'uniform sampler2D tMap;\n#define ART ' + art + (twin ? '\nvarying float vF;\n' + PICK : '\n#ifdef REAL\n' + PICK + '\n#endif\n') }), map, soft);
 // 3D-Baum: iP Ort und Höhe, iQ Drehung, Breite, Helligkeit (negativ: Kirschblüte). k: Verdeckung, Art des Laubs in Achteln (0 Holz), Rang. Weiter weg fallen Büschel mit hohem Rang weg
-const baumVs = `attribute vec3 k;attribute vec4 iP,iQ;uniform vec3 uCam;uniform vec2 uNah;uniform float uT;varying vec3 vP,vC,vN,vO;varying vec2 vU;varying vec3 vK;varying float vF;
+const baumVs = `attribute vec3 k;attribute vec4 iP,iQ;uniform vec3 uCam;uniform vec2 uNah;uniform float uT;varying vec3 vP,vQ,vC,vN,vO;varying vec2 vU;varying vec3 vK;varying float vF;
 ${NAH}void main(){float d=distance(iP.xyz,uCam),art=floor(k.y*8.+.5);vF=nah(iP.xz);if(vF<=0.||(art>.5&&k.z>mix(1.,.5,smoothstep(24.,48.,d)))){gl_Position=vec4(2.,2.,2.,1.);return;}
  if(art>.5&&iQ.w<0.)art=4.;vK=vec3(k.x,art,k.z);vO=position*iP.w;vec3 p=position*vec3(iQ.z,1.,iQ.z)*iP.w;p.xz=mat2(iQ.x,iQ.y,-iQ.y,iQ.x)*p.xz;if(art>.5)p.xz+=vec2(sin(uT*1.1+iP.x+position.y*7.),cos(uT*.9+iP.z+position.x*9.))*.004*iP.w*position.y;
- vN=normal;vN.xz=mat2(iQ.x,iQ.y,-iQ.y,iQ.x)*normal.xz;vP=iP.xyz+p;vC=vec3(abs(iQ.w));vU=uv;gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*(vP-cameraPosition),1.);}`;
+ vN=normal;vN.xz=mat2(iQ.x,iQ.y,-iQ.y,iQ.x)*normal.xz;vP=iP.xyz+p;vQ=vP-uCam;vC=vec3(abs(iQ.w));vU=uv;gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*(vP-cameraPosition),1.);}`;
 const baumKopf = `uniform sampler2D uLaub,uRinde;varying vec3 vO,vK;varying float vF;
 vec4 baum(float b){if(vK.y<.5){vec3 n=abs(vN);vec3 c=mix(texture2D(uRinde,vO.xy*.45).rgb,texture2D(uRinde,vO.zy*.45).rgb,step(n.z,n.x));return vec4(c,1.);}float a=floor(vK.y+.5)-1.;vec2 z=vec2(mod(a,2.),a<1.5?1.:0.);return texture2D(uLaub,(clamp(vU,.004,.996)+z)*.5,b);}
 `;
@@ -259,18 +259,19 @@ export const carMat = (lack = 0) => mat(`
 // Scheiben, Leuchten und Leisten der Autos sind einfache Flächen. Im 2000er-Look bekommen sie Licht wie in den alten Automatenspielen:
 // glass: dunkel getönt, nur Himmel und Horizont spiegeln sich, nichts Gemaltes mehr. lamp: Bild hinter gewölbtem Glas. trim: Kunststoff mit Licht und Schatten
 const KIND = { glass: 1, lamp: 2, trim: 3, tail: 4 }; // tail: Rücklichter, glühen rot, sobald das Licht an ist. lamp: alles andere (Scheinwerfer, Schild, Blinker)
+// flach: Normale der Fläche. Scheiben nehmen die geglättete aus dem Modell, sonst sieht man die Dreiecke. Aus vR (Ort ab Kamera), weit weg vom Start wäre vW zu grob
 export function arcade(m, kind) {
   const k = KIND[kind]; m.userData.arcade = kind; m.clone = () => arcade(THREE.MeshBasicMaterial.prototype.clone.call(m), kind === 'trim' ? 'lamp' : kind); /* eigene Kopien gibt es nur für Lichter */ m.customProgramCacheKey = () => 'arcade' + (m.blending === THREE.AdditiveBlending ? 0 : k);
   m.onBeforeCompile = (s) => { if (m.blending === THREE.AdditiveBlending) return; // Lichtstrahlen spiegeln nichts
     for (const u of ['uRetro', 'uGrit', 'uDay', 'uCam', 'uWet']) s.uniforms[u] = U[u];
     for (const u of ['uEnvA', 'uEnvB', 'uEnvMix', 'uSH', 'uSunDir', 'uSunCol', 'uBeam']) s.uniforms[u] = U[u];
-    s.vertexShader = s.vertexShader.replace('void main() {', 'varying vec3 vW;void main() {').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=(modelMatrix*vec4(position,1.)).xyz;');
-    s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform float uRetro,uDay,uWet;uniform sampler2D uGrit;uniform vec3 uCam;varying vec3 vW;\n#ifdef REAL\n#define ARC\nuniform highp sampler2D uEnvA,uEnvB;uniform float uEnvMix;uniform vec3 uSH[9],uSunDir,uSunCol;uniform vec4 uBeam;vec3 envA(vec3 d,float l){vec2 u=vec2(atan(d.x,-d.z)*.1591549+.5,acos(clamp(d.y,-1.,1.))*.3183099);return mix(textureLod(uEnvA,u,l).rgb,textureLod(uEnvB,u,l).rgb,uEnvMix);}\n#endif\nvoid main() {').replace('#include <map_fragment>', `#include <map_fragment>
+    s.vertexShader = s.vertexShader.replace('void main() {', 'uniform vec3 uCam;varying vec3 vW,vR,vM;void main() {').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=(modelMatrix*vec4(position,1.)).xyz;vR=vW-uCam;vM=mat3(modelMatrix)*normal;');
+    s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform float uRetro,uDay,uWet;uniform sampler2D uGrit;uniform vec3 uCam;varying vec3 vW,vR,vM;vec3 flach(){vec3 n=cross(dFdx(vR),dFdy(vR));float l=dot(n,n),m=dot(vM,vM);return ' + (k === 1 ? 'm>.1?vM*inversesqrt(m):' : '') + 'l>1e-30?n*inversesqrt(l):vec3(0.,1.,0.);}\n#ifdef REAL\n#define ARC\nuniform highp sampler2D uEnvA,uEnvB;uniform float uEnvMix;uniform vec3 uSH[9],uSunDir,uSunCol;uniform vec4 uBeam;vec3 envA(vec3 d,float l){vec2 u=vec2(atan(d.x,-d.z)*.1591549+.5,acos(clamp(d.y,-1.,1.))*.3183099);return mix(textureLod(uEnvA,u,l).rgb,textureLod(uEnvB,u,l).rgb,uEnvMix);}\n#endif\nvoid main() {').replace('#include <map_fragment>', `#include <map_fragment>
 #ifdef REAL
-      {vec3 V=normalize(uCam-vW),N=normalize(cross(dFdx(vW),dFdy(vW)));if(dot(N,V)<0.)N=-N;vec3 R=reflect(-V,N);float nv=max(dot(N,V),0.),F=.045+.955*pow(1.-nv,5.);vec3 am=uSH[0]+uSH[1]*N.y+uSH[2]*N.z+uSH[3]*N.x,sun=uSunCol*max(dot(N,uSunDir),0.)*.3183,c=diffuseColor.rgb,al=pow(clamp(c,0.,1.),vec3(2.2)),sp=envA(R,.6)*F+uSunCol*F*pow(max(dot(R,uSunDir),0.),900.)*12.;
+      {vec3 V=normalize(uCam-vW),N=flach();if(dot(N,V)<0.)N=-N;vec3 R=reflect(-V,N);float nv=max(dot(N,V),0.),F=.045+.955*pow(1.-nv,5.);vec3 am=uSH[0]+uSH[1]*N.y+uSH[2]*N.z+uSH[3]*N.x,sun=uSunCol*max(dot(N,uSunDir),0.)*.3183,c=diffuseColor.rgb,al=pow(clamp(c,0.,1.),vec3(2.2)),sp=envA(R,.6)*F+uSunCol*F*pow(max(dot(R,uSunDir),0.),900.)*12.;
       ${k === 1 ? 'diffuseColor.rgb=vec3(.010,.013,.016)*(am+sun)+sp*1.15+envA(R,1.2)*(.06+.80*pow(1.-clamp(dot(N,V),0.,1.),4.));' : k === 2 || k === 4 ? `float gl=smoothstep(1.02,1.5,max(c.r,max(c.g,c.b)))+${k === 4 ? 'smoothstep(.30,.62,(c.r-c.g)/max(c.r,.05))*smoothstep(.10,.32,c.r)*(1.15*uBeam.z+.30)' : 'smoothstep(.75,.9,(c.r-c.g)/max(c.r,.05))*(1.4*uBeam.z+.25)'};vec3 e=pow(max(c,0.),vec3(2.2));diffuseColor.rgb=al*(am+sun)*.9+(e+vec3(.10,0.,0.)*step(c.g*2.4,c.r))*gl*2.6+sp*.8;` : 'diffuseColor.rgb=al*(am+sun)+sp*.35;'}}
 #else
-      if(uRetro>.5){vec3 V=normalize(uCam-vW),N=normalize(cross(dFdx(vW),dFdy(vW)));if(dot(N,V)<0.)N=-N;vec3 R=reflect(-V,N);float nv=max(0.,dot(N,V)),l=dot(N,normalize(vec3(-.45,.8,.3))),w=clamp(l*.5+.5,0.,1.);
+      if(uRetro>.5){vec3 V=normalize(uCam-vW),N=flach();if(dot(N,V)<0.)N=-N;vec3 R=reflect(-V,N);float nv=max(0.,dot(N,V)),l=dot(N,normalize(vec3(-.45,.8,.3))),w=clamp(l*.5+.5,0.,1.);
         float q=texture2D(uGrit,R.xz/(abs(R.y)+.6)*.10+vW.xz*.010).a,e=smoothstep(-.10,.10,R.y+(q-.5)*.18);
         vec3 day=mix(vec3(.17,.18,.17),mix(vec3(.80,.84,.86),vec3(.42,.53,.68),smoothstep(0.,.8,R.y))*(.70+.55*q),e),night=mix(vec3(.015,.017,.024),mix(vec3(.20,.23,.33),vec3(.04,.06,.12),smoothstep(0.,.5,R.y))*(.5+q),e),env=mix(night,day,uDay);
         ${k === 1 ? 'float F=.15+.62*pow(1.-nv,2.4),h=vMapUv.y,sw=smoothstep(.30,.62,vMapUv.x*.55+h*.75+(q-.5)*.35)*smoothstep(1.25,.85,vMapUv.x*.55+h*.75);diffuseColor.rgb=mix(vec3(.016,.020,.030),vec3(.046,.054,.062),uDay)*(.7+.5*w)+env*F*(.55+.95*h)*mix(1.7,1.,uDay)+mix(vec3(.030,.036,.055),vec3(.115,.135,.155),uDay)*sw;' : k === 2 || k === 4 ? 'float F=.05+.5*pow(1.-nv,3.);diffuseColor.rgb=diffuseColor.rgb*mix(1.,.62+.50*w,uDay)+env*F*.8;' : 'float F=.03+.34*pow(1.-nv,3.);diffuseColor.rgb=diffuseColor.rgb*mix(.62+.40*w,.46+.74*w,uDay)+env*F*.55;'}
